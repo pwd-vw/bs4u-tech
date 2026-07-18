@@ -1,44 +1,147 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+
+const projects = [
+  {
+    slug: 'pwd',
+    name: 'PWD',
+    domain: 'pwd.bs4u-tech.com',
+    tag: 'Middleware',
+    desc: 'Middleware เชื่อมต่อระบบ Element14 กับ ODOO สำหรับซิงค์ข้อมูลจัดซื้อ/สต๊อกอัตโนมัติ',
+  },
+  {
+    slug: 'iris',
+    name: 'IRIS',
+    domain: 'iris.bs4u-tech.com',
+    tag: 'Worker',
+    desc: 'งานด้าน Microscope Imaging บนบอร์ด Radxa Dragon Q6A เน้นการประมวลผลภาพจากกล้องจุลทรรศน์',
+  },
+  {
+    slug: 'terra',
+    name: 'TERRA',
+    domain: 'terra.bs4u-tech.com',
+    tag: 'Worker',
+    desc: 'แพลตฟอร์ม IoT เกษตรอัจฉริยะ ใช้ ESP32 / Raspberry Pi และเซนเซอร์ต่าง ๆ ส่งข้อมูลขึ้น Cloud',
+    children: [
+      {
+        slug: 'grow',
+        name: 'GROW',
+        parent: 'TERRA',
+        desc: 'ส่วนย่อยของ TERRA เน้นเกษตรโรงเรือน ตรวจวัดสภาพแวดล้อมด้วยเซนเซอร์ และควบคุมอุปกรณ์ในโรงเรือน',
+      },
+    ],
+  },
+  {
+    slug: 'ftia',
+    name: 'FTIA',
+    domain: 'ftia.bs4u-tech.com',
+    tag: 'Worker',
+    desc: 'ประมวลผล Local AI บนเครื่อง สำหรับวิเคราะห์และสรุปข่าวโดยไม่ต้องพึ่งพา Cloud AI ภายนอก',
+  },
+  {
+    slug: 'synthlab',
+    name: 'SynthLab',
+    domain: 'synthlab.bs4u-tech.com',
+    tag: 'Worker',
+    desc: 'บริการให้เช่าเวลาใช้งานเครื่องมือ/ทรัพยากรสำหรับงานทดลองและประมวลผล',
+  },
+];
 ---
-<BaseLayout title="หน้าแรก" description="เรียนรู้และใช้บริการ Computer Vision จากง่ายไปยาก — BS4U Tech">
+<BaseLayout title="หน้าแรก" description="BS4U Tech — ระบบนิเวศโปรเจกต์ IoT, AI และ Computer Vision ภายใต้ bs4u-tech.com">
   <article class="hero">
-    <h1>Computer Vision</h1>
-    <p class="lead">เรียนรู้และฝึกปฏิบัติจากพื้นฐานไปจนถึงการประมวลผลภาพขั้นสูง พร้อมเครื่องมือปรับภาพด้วย filter บนเว็บ</p>
+    <h1>BS4U Tech</h1>
+    <p class="lead">ศูนย์รวมโปรเจกต์ด้าน IoT, Automation และ AI ที่พัฒนาแยกกันเป็น worker ย่อยภายใต้ bs4u-tech.com พร้อมพื้นที่ทดลองและเรียนรู้ Computer Vision</p>
+  </article>
+
+  <section class="projects">
+    <h2 class="section-title">โปรเจกต์ในเครือ</h2>
+    <div class="breadcrumb-note">
+      <span>bs4u-tech.com</span>
+      <span class="sep">›</span>
+      <span>pwd · iris · terra <span class="nested">(› grow)</span> · ftia · synthlab</span>
+    </div>
+    <div class="cards project-cards">
+      {projects.map((p) => (
+        <a href={`https://${p.domain}`} class="card project-card" rel="noopener">
+          <span class="tag">{p.tag}</span>
+          <h3>{p.name}</h3>
+          <p class="domain">{p.domain}</p>
+          <p>{p.desc}</p>
+          {p.children && (
+            <ul class="sub-list">
+              {p.children.map((c) => (
+                <li><strong>{c.name}</strong> — {c.desc}</li>
+              ))}
+            </ul>
+          )}
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <section class="cv-section">
+    <h2 class="section-title">Computer Vision Lab</h2>
+    <p class="lead-small">พื้นที่ทดลองและบทเรียน Computer Vision — เรียนรู้และฝึกปฏิบัติจากพื้นฐานไปจนถึงการประมวลผลภาพขั้นสูง พร้อมเครื่องมือปรับภาพด้วย filter บนเว็บ (ยังไม่ได้ตั้งชื่อโปรเจกต์)</p>
     <div class="cta">
       <a href="/learn/" class="btn btn-primary">เริ่มเรียนหลักสูตร</a>
       <a href="/tools/image-filter/" class="btn btn-secondary">ใช้เครื่องมือ Image Filter</a>
     </div>
-  </article>
-  <section class="cards">
-    <a href="/learn/" class="card">
-      <h2>หลักสูตร</h2>
-      <p>บทเรียนเรียงจากง่ายไปยาก: Intro → Image basics → Filters → Detection → Deep Learning</p>
-    </a>
-    <a href="/tools/" class="card">
-      <h2>เครื่องมือ</h2>
-      <p>อัพโหลดรูป เลือก filter (blur, edge, grayscale, sepia ฯลฯ) แล้วดาวน์โหลดผลลัพธ์</p>
-    </a>
-    <a href="/blog/" class="card">
-      <h2>บล็อก</h2>
-      <p>อ่านบทความสรุปแต่ละบทเรียนและตัวอย่างการประยุกต์ใช้บน Edge AI และ Raspberry Pi</p>
-    </a>
+    <div class="cards">
+      <a href="/learn/" class="card">
+        <h3>หลักสูตร</h3>
+        <p>บทเรียนเรียงจากง่ายไปยาก: Intro → Image basics → Filters → Detection → Deep Learning</p>
+      </a>
+      <a href="/tools/" class="card">
+        <h3>เครื่องมือ</h3>
+        <p>อัพโหลดรูป เลือก filter (blur, edge, grayscale, sepia ฯลฯ) แล้วดาวน์โหลดผลลัพธ์</p>
+      </a>
+      <a href="/blog/" class="card">
+        <h3>บล็อก</h3>
+        <p>อ่านบทความสรุปแต่ละบทเรียนและตัวอย่างการประยุกต์ใช้บน Edge AI และ Raspberry Pi</p>
+      </a>
+    </div>
   </section>
 </BaseLayout>
 
 <style>
   .hero { text-align: center; padding: 2rem 0; }
   .hero h1 { font-size: 2.5rem; margin-bottom: 0.5rem; }
-  .lead { font-size: 1.15rem; color: var(--muted); max-width: 42ch; margin: 0 auto 1.5rem; }
-  .cta { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+  .lead { font-size: 1.15rem; color: var(--muted); max-width: 52ch; margin: 0 auto 1.5rem; }
+  .lead-small { color: var(--muted); max-width: 60ch; margin: 0 0 1.25rem; }
+  .section-title { font-size: 1.4rem; margin: 0 0 0.75rem; }
+  .projects, .cv-section { margin-top: 3rem; }
+
+  .breadcrumb-note {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+    font-size: 0.9rem; color: var(--muted); margin-bottom: 1.5rem;
+    background: var(--surface); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px; padding: 0.6rem 1rem;
+  }
+  .breadcrumb-note .sep { color: var(--accent); }
+  .breadcrumb-note .nested { color: var(--muted); font-style: italic; }
+
+  .cta { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
   .btn { padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 600; display: inline-block; }
   .btn-primary { background: var(--accent); color: #fff; border: none; }
   .btn-primary:hover { background: var(--accent-hover); text-decoration: none; }
   .btn-secondary { background: var(--surface); border: 1px solid rgba(255,255,255,0.15); }
   .btn-secondary:hover { text-decoration: none; border-color: var(--accent); }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem; margin-top: 2rem; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem; }
   .card { background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 1.5rem; transition: border-color 0.2s; }
   .card:hover { border-color: var(--accent); text-decoration: none; }
-  .card h2 { margin: 0 0 0.5rem; font-size: 1.2rem; }
-  .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+  .card h3 { margin: 0 0 0.25rem; font-size: 1.2rem; }
+  .card p { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.95rem; }
+
+  .project-card { position: relative; display: flex; flex-direction: column; }
+  .project-card .tag {
+    position: absolute; top: 1rem; right: 1rem;
+    font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--accent); border: 1px solid var(--accent); border-radius: 999px;
+    padding: 0.15rem 0.6rem;
+  }
+  .project-card .domain { font-size: 0.85rem; color: var(--accent); margin-bottom: 0.5rem; }
+  .sub-list { list-style: none; margin: 0.75rem 0 0; padding: 0.75rem 0 0; border-top: 1px dashed rgba(255,255,255,0.1); font-size: 0.9rem; }
+  .sub-list li { color: var(--muted); }
+  .sub-list strong { color: var(--text); }
 </style>
