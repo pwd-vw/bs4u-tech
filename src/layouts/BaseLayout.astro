@@ -16,6 +16,9 @@ const GA_ID = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={canonical} />
     <title>{title} | BS4U Tech — Computer Vision</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
     {GA_ID && (
       <>
         <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}></script>
@@ -33,7 +36,7 @@ gtag('config', '${GA_ID}');`}
   <body>
     <header class="site-header">
       <nav class="container">
-        <a href="/" class="logo">BS4U Tech</a>
+        <a href="/" class="logo"><span class="logo-mark">⬡</span>BS4U Tech</a>
         <ul>
           <li><a href="/">หน้าแรก</a></li>
           <li><a href="/learn/">หลักสูตร</a></li>
@@ -57,24 +60,64 @@ gtag('config', '${GA_ID}');`}
 
 <style is:global>
   :root {
-    --bg: #0f0f12;
-    --surface: #1a1a20;
-    --text: #e8e8ec;
-    --muted: #888;
-    --accent: #6366f1;
-    --accent-hover: #818cf8;
+    --bg-void: #0e1008;
+    --bg-panel: #161a0c;
+    --bg-surface: #1e2414;
+    --bg-hover: #252e18;
+    --border-dim: rgba(140,160,80,0.14);
+    --border-card: rgba(140,160,80,0.24);
+    --border-bright: rgba(180,200,80,0.55);
+    --cyan: #c8a832;
+    --cyan-dim: rgba(200,168,50,0.65);
+    --cyan-glow: 0 0 12px rgba(200,168,50,0.30);
+    --green: #7ab648;
+    --green-dim: rgba(122,182,72,0.15);
+    --amber: #d4841a;
+    --amber-dim: rgba(212,132,26,0.16);
+    --red: #c23232;
+    --red-dim: rgba(194,50,50,0.15);
+    --text-primary: rgba(235,225,200,0.94);
+    --text-secondary: rgba(197,187,160,0.68);
+    --text-muted: rgba(150,140,110,0.55);
+    --mil-tan: #c4a882;
+    --mil-sand: #d9c9a8;
+    --font-display: 'Rajdhani', sans-serif;
+    --font-ui: 'Inter', sans-serif;
+    --font-data: 'JetBrains Mono', monospace;
+    --font-thai: 'Sarabun', sans-serif;
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --shadow-card: 0 1px 8px rgba(0,0,0,0.5);
+
+    /* legacy aliases used across pages */
+    --bg: var(--bg-void);
+    --surface: var(--bg-panel);
+    --text: var(--text-primary);
+    --muted: var(--text-secondary);
+    --accent: var(--cyan);
+    --accent-hover: var(--mil-sand);
   }
   * { box-sizing: border-box; }
-  html { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  html { font-family: var(--font-thai), var(--font-ui), sans-serif; background: var(--bg-void); color: var(--text-primary); line-height: 1.6; }
   body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { color: var(--accent-hover); text-decoration: underline; }
+  h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.01em; }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { color: var(--mil-sand); text-decoration: underline; }
+  ::selection { background: rgba(200,168,50,0.35); }
   .container { max-width: 900px; margin: 0 auto; padding: 0 1.5rem; }
-  .site-header { background: var(--surface); border-bottom: 1px solid rgba(255,255,255,0.06); }
-  .site-header .container { display: flex; align-items: center; justify-content: space-between; padding-top: 0.75rem; padding-bottom: 0.75rem; }
-  .site-header .logo { font-weight: 700; font-size: 1.25rem; }
-  .site-header ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 1.5rem; }
+  .site-header { position: sticky; top: 0; z-index: 20; background: var(--bg-panel); border-bottom: 1px solid var(--border-card); }
+  .site-header .container { display: flex; align-items: center; justify-content: space-between; padding-top: 0.9rem; padding-bottom: 0.9rem; }
+  .site-header .logo { display: flex; align-items: center; gap: 0.5rem; font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; letter-spacing: 0.05em; color: var(--text-primary); }
+  .site-header .logo:hover { color: var(--text-primary); text-decoration: none; }
+  .site-header .logo-mark { color: var(--cyan); font-size: 1.3rem; }
+  .site-header ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 0.25rem; flex-wrap: wrap; }
+  .site-header ul li a {
+    display: inline-block; padding: 0.4rem 0.7rem; border-radius: var(--radius-sm);
+    color: var(--text-secondary); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em;
+  }
+  .site-header ul li a:hover { color: var(--text-primary); background: var(--bg-hover); text-decoration: none; }
   main { flex: 1; padding: 2rem 0; }
-  .site-footer { background: var(--surface); border-top: 1px solid rgba(255,255,255,0.06); padding: 1.5rem 0; color: var(--muted); font-size: 0.9rem; }
-  .site-footer a { color: var(--muted); }
+  .site-footer { background: var(--bg-panel); border-top: 1px solid var(--border-card); padding: 1.5rem 0; color: var(--text-muted); font-family: var(--font-data); font-size: 0.8rem; }
+  .site-footer a { color: var(--text-muted); }
 </style>
