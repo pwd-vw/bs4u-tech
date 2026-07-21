@@ -2,7 +2,12 @@
  * Admin media API — list / upload / delete objects in the MEDIA_BUCKET R2 bucket.
  * Auth: Authorization: Bearer <ADMIN_TOKEN> (set via `wrangler pages secret put ADMIN_TOKEN`).
  * Objects are keyed as `{track}/{slug}/{filename}` so the key alone carries track + slug.
+ * JPEG/PNG uploads are transcoded to WebP on the way in to keep storage small; SVG and GIF
+ * are stored as-is (SVG is already tiny and vector, GIF may be animated — Photon would flatten it).
  */
+
+// @ts-ignore — Cloudflare Workers/Pages resolve workerd entry
+import { PhotonImage } from "@cf-wasm/photon/workerd";
 
 const TRACKS = ["learn", "blog", "tutorials", "stories"] as const;
 const MAX_SIZE = 8 * 1024 * 1024; // 8MB
@@ -26,9 +31,31 @@ function slugify(input: string): string {
   return input
     .trim()
     .toLowerCase()
+    .replace(/\.[^.]+$/, "") // drop any extension the user typed by mistake
     .replace(/[^a-z0-9-_]+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
+}
+
+const TRANSCODABLE_TYPES = new Set(["image/jpeg", "image/png"]);
+
+/** Transcodes JPEG/PNG to WebP via Photon; other types pass through untouched. */
+async function prepareUpload(
+  file: File
+): Promise<{ bytes: Uint8Array | ArrayBuffer; contentType: string; extension: string }> {
+  if (!TRANSCODABLE_TYPES.has(file.type)) {
+    const ext = file.name.match(/\.[^.]+$/)?.[0]?.toLowerCase() || "";
+    return { bytes: await file.arrayBuffer(), contentType: file.type, extension: ext };
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const img = PhotonImage.new_from_byteslice(bytes);
+  try {
+    const webpBytes = img.get_bytes_webp();
+    return { bytes: webpBytes, contentType: "image/webp", extension: ".webp" };
+  } finally {
+    img.free();
+  }
 }
 
 function toMediaItem(obj: R2Object, baseUrl: string) {
@@ -76,6 +103,7 @@ export const onRequestPost: PagesFunction = async (context) => {
   const file = formData.get("file") as File | null;
   const track = (formData.get("track") as string) || "";
   const slugRaw = (formData.get("slug") as string) || "";
+  const filenameRaw = (formData.get("filename") as string) || "";
 
   if (!file || !(file instanceof File)) {
     return new Response(JSON.stringify({ error: "Missing file" }), { status: 400 });
@@ -95,11 +123,16 @@ export const onRequestPost: PagesFunction = async (context) => {
     return new Response(JSON.stringify({ error: `Unsupported content type: ${contentType}` }), { status: 415 });
   }
 
-  const safeFilename = slugify(file.name.replace(/\.[^.]+$/, "")) + (file.name.match(/\.[^.]+$/)?.[0]?.toLowerCase() || "");
-  const key = `${track}/${slug}/${safeFilename || file.name}`;
+  const { bytes, contentType: finalContentType, extension } = await prepareUpload(file);
 
-  const obj = await env.MEDIA_BUCKET.put(key, await file.arrayBuffer(), {
-    httpMetadata: { contentType },
+  const baseName = filenameRaw ? slugify(filenameRaw) : slugify(file.name);
+  if (!baseName) {
+    return new Response(JSON.stringify({ error: "Invalid filename" }), { status: 400 });
+  }
+  const key = `${track}/${slug}/${baseName}${extension}`;
+
+  const obj = await env.MEDIA_BUCKET.put(key, bytes, {
+    httpMetadata: { contentType: finalContentType },
   });
 
   return new Response(JSON.stringify(toMediaItem(obj, env.MEDIA_PUBLIC_BASE_URL)), {
