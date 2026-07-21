@@ -4,3 +4,15 @@
 name = "bs4u-tech"
 compatibility_date = "2024-01-01"
 pages_build_output_dir = "dist"
+
+# R2 bucket for admin media uploads (used by functions/api/admin/media.ts)
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "pwd-bucket"
+
+# Public base URL that serves objects from the bucket above (R2 custom domain)
+[vars]
+MEDIA_PUBLIC_BASE_URL = "https://asset.bs4u-tech.com"
+
+# Set the admin auth secret with:
+#   npx wrangler pages secret put ADMIN_TOKEN --project-name=bs4u-tech

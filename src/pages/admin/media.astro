@@ -1,0 +1,292 @@
+---
+// Standalone admin page — not linked from public nav, kept out of the sitemap via robots.txt.
+---
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Media Admin | BS4U Tech</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand"><span class="mark">⬡</span>BS4U Tech <span class="admin-tag">ADMIN</span></div>
+        <div class="token-box" id="token-box">
+          <input id="token-input" type="password" placeholder="Admin token" autocomplete="off" />
+          <button id="token-save" type="button">เข้าสู่ระบบ</button>
+        </div>
+      </header>
+
+      <main class="container">
+        <section class="panel">
+          <div class="eyebrow">UPLOAD</div>
+          <h1>อัพโหลดรูปภาพ</h1>
+          <form id="upload-form">
+            <div class="row">
+              <div class="field">
+                <label for="track">Track</label>
+                <select id="track" name="track" required>
+                  <option value="learn">learn</option>
+                  <option value="blog">blog</option>
+                  <option value="tutorials">tutorials</option>
+                  <option value="stories">stories</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="slug">Slug (เช่น 01-intro หรือชื่อโพสต์)</label>
+                <input id="slug" name="slug" type="text" placeholder="01-intro" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="file">ไฟล์รูปภาพ (JPEG / PNG / WEBP / SVG / GIF, สูงสุด 8MB)</label>
+              <input id="file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/svg+xml,image/gif" required />
+            </div>
+            <button type="submit" id="upload-btn" class="btn-primary">อัพโหลด</button>
+            <span id="upload-status" class="status"></span>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="eyebrow">LIBRARY</div>
+          <div class="library-head">
+            <h1>รายการรูปภาพ</h1>
+            <div class="filter">
+              <label for="filter-track">กรองตาม track</label>
+              <select id="filter-track">
+                <option value="">ทั้งหมด</option>
+                <option value="learn">learn</option>
+                <option value="blog">blog</option>
+                <option value="tutorials">tutorials</option>
+                <option value="stories">stories</option>
+              </select>
+              <button id="refresh-btn" type="button" class="btn-secondary">รีเฟรช</button>
+            </div>
+          </div>
+          <div id="grid" class="grid"></div>
+          <button id="load-more" type="button" class="btn-secondary" hidden>โหลดเพิ่ม</button>
+          <p id="empty-msg" class="muted" hidden>ยังไม่มีรูปภาพในหมวดนี้</p>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      const TOKEN_KEY = "bs4u_admin_token";
+      const tokenInput = document.getElementById("token-input") as HTMLInputElement;
+      const tokenSave = document.getElementById("token-save") as HTMLButtonElement;
+      const uploadForm = document.getElementById("upload-form") as HTMLFormElement;
+      const uploadBtn = document.getElementById("upload-btn") as HTMLButtonElement;
+      const uploadStatus = document.getElementById("upload-status")!;
+      const filterTrack = document.getElementById("filter-track") as HTMLSelectElement;
+      const refreshBtn = document.getElementById("refresh-btn") as HTMLButtonElement;
+      const loadMoreBtn = document.getElementById("load-more") as HTMLButtonElement;
+      const grid = document.getElementById("grid")!;
+      const emptyMsg = document.getElementById("empty-msg")!;
+
+      let cursor: string | null = null;
+      let items: any[] = [];
+
+      function getToken(): string {
+        return sessionStorage.getItem(TOKEN_KEY) || "";
+      }
+      function setToken(t: string) {
+        sessionStorage.setItem(TOKEN_KEY, t);
+      }
+      function authHeaders(): Record<string, string> {
+        return { Authorization: `Bearer ${getToken()}` };
+      }
+
+      tokenInput.value = getToken();
+      tokenSave.addEventListener("click", () => {
+        setToken(tokenInput.value.trim());
+        loadMedia(true);
+      });
+
+      function formatSize(bytes: number): string {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function card(item: any): HTMLElement {
+        const el = document.createElement("div");
+        el.className = "card";
+        const isSvg = item.contentType === "image/svg+xml";
+        el.innerHTML = `
+          <div class="thumb">${
+            isSvg
+              ? `<img src="${item.url}" alt="${item.filename}" loading="lazy" />`
+              : `<img src="${item.url}" alt="${item.filename}" loading="lazy" />`
+          }</div>
+          <div class="meta">
+            <div class="filename" title="${item.filename}">${item.filename}</div>
+            <div class="tags"><span class="tag">${item.track}</span><span class="tag">${item.slug}</span></div>
+            <div class="sizeinfo">${formatSize(item.size)} · ${item.contentType || "unknown"}</div>
+            <label class="copyfield">URL
+              <input type="text" readonly value="${item.url}" data-copy />
+            </label>
+            <label class="copyfield">Markdown
+              <input type="text" readonly value="${item.markdown}" data-copy />
+            </label>
+            <div class="actions">
+              <button type="button" data-action="copy-url" class="btn-secondary btn-sm">คัดลอก URL</button>
+              <button type="button" data-action="copy-md" class="btn-secondary btn-sm">คัดลอก .md</button>
+              <button type="button" data-action="delete" class="btn-danger btn-sm">ลบ</button>
+            </div>
+          </div>
+        `;
+        el.querySelector('[data-action="copy-url"]')!.addEventListener("click", () => copy(item.url));
+        el.querySelector('[data-action="copy-md"]')!.addEventListener("click", () => copy(item.markdown));
+        el.querySelector('[data-action="delete"]')!.addEventListener("click", () => deleteItem(item.key, el));
+        return el;
+      }
+
+      async function copy(text: string) {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          /* clipboard permission denied — user can still select the input text manually */
+        }
+      }
+
+      async function deleteItem(key: string, el: HTMLElement) {
+        if (!confirm(`ลบไฟล์ "${key}" ใช่หรือไม่?`)) return;
+        const res = await fetch(`/api/admin/media?key=${encodeURIComponent(key)}`, {
+          method: "DELETE",
+          headers: authHeaders(),
+        });
+        if (res.status === 204) {
+          el.remove();
+        } else {
+          alert("ลบไม่สำเร็จ: " + (await res.text()));
+        }
+      }
+
+      async function loadMedia(reset: boolean) {
+        if (reset) {
+          items = [];
+          cursor = null;
+          grid.innerHTML = "";
+        }
+        const params = new URLSearchParams();
+        if (filterTrack.value) params.set("track", filterTrack.value);
+        if (cursor) params.set("cursor", cursor);
+
+        const res = await fetch(`/api/admin/media?${params.toString()}`, { headers: authHeaders() });
+        if (res.status === 401) {
+          grid.innerHTML = "";
+          emptyMsg.hidden = true;
+          alert("Token ไม่ถูกต้องหรือหมดอายุ กรุณาใส่ Admin token ใหม่");
+          return;
+        }
+        const data = await res.json();
+        cursor = data.cursor;
+        loadMoreBtn.hidden = !cursor;
+        items = items.concat(data.items);
+        for (const item of data.items) grid.appendChild(card(item));
+        emptyMsg.hidden = items.length > 0;
+      }
+
+      refreshBtn.addEventListener("click", () => loadMedia(true));
+      filterTrack.addEventListener("change", () => loadMedia(true));
+      loadMoreBtn.addEventListener("click", () => loadMedia(false));
+
+      uploadForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        uploadBtn.disabled = true;
+        uploadStatus.textContent = "กำลังอัพโหลด...";
+        uploadStatus.className = "status";
+        try {
+          const fd = new FormData(uploadForm);
+          const res = await fetch("/api/admin/media", {
+            method: "POST",
+            headers: authHeaders(),
+            body: fd,
+          });
+          if (res.status === 401) {
+            uploadStatus.textContent = "Token ไม่ถูกต้อง";
+            uploadStatus.className = "status error";
+          } else if (!res.ok) {
+            const err = await res.json().catch(() => ({ error: "Upload failed" }));
+            uploadStatus.textContent = err.error || "อัพโหลดไม่สำเร็จ";
+            uploadStatus.className = "status error";
+          } else {
+            const item = await res.json();
+            grid.prepend(card(item));
+            emptyMsg.hidden = true;
+            uploadStatus.textContent = "อัพโหลดสำเร็จ";
+            uploadStatus.className = "status ok";
+            uploadForm.reset();
+          }
+        } finally {
+          uploadBtn.disabled = false;
+        }
+      });
+
+      loadMedia(true);
+    </script>
+
+    <style is:global>
+      :root {
+        --bg-void: #0e1008; --bg-panel: #161a0c; --bg-surface: #1e2414; --bg-hover: #252e18;
+        --border-dim: rgba(140,160,80,0.14); --border-card: rgba(140,160,80,0.24); --border-bright: rgba(180,200,80,0.55);
+        --cyan: #c8a832; --green: #7ab648; --green-dim: rgba(122,182,72,0.15);
+        --amber: #d4841a; --red: #c23232; --red-dim: rgba(194,50,50,0.15);
+        --text-primary: rgba(235,225,200,0.94); --text-secondary: rgba(197,187,160,0.68); --text-muted: rgba(150,140,110,0.55);
+        --font-display: 'Rajdhani', sans-serif; --font-ui: 'Inter', sans-serif;
+        --font-data: 'JetBrains Mono', monospace; --font-thai: 'Sarabun', sans-serif;
+        --radius-sm: 4px; --radius-md: 8px;
+        --shadow-card: 0 1px 8px rgba(0,0,0,0.5);
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg-void); color: var(--text-primary); font-family: var(--font-thai), var(--font-ui), sans-serif; line-height: 1.6; }
+      h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; margin: 0 0 1rem; }
+      .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+      .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.5rem; background: var(--bg-panel); border-bottom: 1px solid var(--border-card); flex-wrap: wrap; }
+      .brand { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; letter-spacing: 0.05em; display: flex; align-items: center; gap: 0.5rem; }
+      .brand .mark { color: var(--cyan); }
+      .admin-tag { font-family: var(--font-data); font-size: 0.65rem; color: var(--amber); border: 1px solid var(--amber); border-radius: var(--radius-sm); padding: 0.1rem 0.4rem; letter-spacing: 0.08em; }
+      .token-box { display: flex; gap: 0.5rem; }
+      .token-box input { background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.5rem 0.7rem; font-family: var(--font-data); font-size: 0.85rem; width: 220px; }
+      .eyebrow { font-family: var(--font-data); font-size: 0.7rem; letter-spacing: 0.15em; color: var(--text-muted); margin-bottom: 0.4rem; }
+      .panel { background: var(--bg-panel); border: 1px solid var(--border-card); border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: 1.75rem; margin-top: 1.75rem; }
+      .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+      .field { margin-bottom: 1rem; }
+      .field label { display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.3rem; }
+      .field input, .field select, select#filter-track { width: 100%; background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.55rem 0.7rem; font-family: var(--font-ui); font-size: 0.9rem; }
+      button { font-family: var(--font-ui); cursor: pointer; }
+      .btn-primary { background: rgba(200,168,50,0.15); border: 1px solid var(--border-bright); color: var(--cyan); border-radius: var(--radius-sm); padding: 0.6rem 1.3rem; font-weight: 700; font-size: 0.85rem; }
+      .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+      .btn-secondary { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.55rem 1rem; font-size: 0.85rem; }
+      .btn-secondary:hover { border-color: var(--border-bright); color: var(--cyan); }
+      .btn-danger { background: var(--red-dim); border: 1px solid rgba(194,50,50,0.4); color: #f0a0a0; border-radius: var(--radius-sm); padding: 0.4rem 0.8rem; font-size: 0.78rem; }
+      .btn-sm { padding: 0.35rem 0.7rem; font-size: 0.78rem; }
+      .status { margin-left: 0.75rem; font-size: 0.85rem; color: var(--text-secondary); }
+      .status.ok { color: var(--green); }
+      .status.error { color: #f0a0a0; }
+      .library-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; }
+      .library-head h1 { margin: 0; }
+      .filter { display: flex; align-items: center; gap: 0.6rem; }
+      .filter label { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.1rem; }
+      .card { background: var(--bg-surface); border: 1px solid var(--border-card); border-radius: var(--radius-md); overflow: hidden; display: flex; flex-direction: column; }
+      .thumb { background: #000; display: flex; align-items: center; justify-content: center; height: 150px; border-bottom: 1px solid var(--border-card); }
+      .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+      .meta { padding: 0.9rem; display: flex; flex-direction: column; gap: 0.5rem; }
+      .filename { font-family: var(--font-data); font-size: 0.82rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .tags { display: flex; gap: 0.4rem; }
+      .tag { font-family: var(--font-data); font-size: 0.65rem; color: var(--cyan); background: rgba(200,168,50,0.12); border: 1px solid var(--border-card); border-radius: var(--radius-sm); padding: 0.1rem 0.5rem; }
+      .sizeinfo { font-family: var(--font-data); font-size: 0.72rem; color: var(--text-muted); }
+      .copyfield { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.72rem; color: var(--text-muted); }
+      .copyfield input { font-family: var(--font-data); font-size: 0.72rem; background: var(--bg-void); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.35rem 0.5rem; }
+      .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.3rem; }
+      .muted { color: var(--text-muted); font-size: 0.9rem; }
+      #load-more { margin-top: 1.25rem; }
+    </style>
+  </body>
+</html>
