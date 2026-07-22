@@ -2,7 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostNav from '../../components/PostNav.astro';
 import { getDb } from '../../lib/db';
-import { getBlogPost, getRelatedFoundation, renderMarkdown } from '../../lib/content';
+import { getBlogPost, getRelatedFoundation, renderMarkdown, buildFaqJsonLd } from '../../lib/content';
 
 const { slug } = Astro.params;
 const db = getDb(Astro.locals);
@@ -14,8 +14,15 @@ const foundation = await getRelatedFoundation(db, post.related_foundation_id);
 const html = renderMarkdown(post.body_md);
 const prevNav = prev ? { href: `/blog/${prev.slug}/`, label: prev.title } : null;
 const nextNav = next ? { href: `/blog/${next.slug}/`, label: next.title } : null;
+const faqJsonLd = buildFaqJsonLd(post.faq_json);
 ---
-<BaseLayout title={post.title} description={post.seo_description || post.hook || post.title}>
+<BaseLayout
+  title={post.seo_title || post.title}
+  description={post.seo_description || post.hook || post.title}
+  keywords={post.tags}
+  ogType="article"
+  jsonLd={faqJsonLd}
+>
   <article class="blog-post">
     <header>
       {foundation && <p class="eyebrow">บทเรียนที่ {foundation.order_index}</p>}

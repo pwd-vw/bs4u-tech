@@ -2,7 +2,7 @@
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import PostNav from '../../../components/PostNav.astro';
 import { getDb } from '../../../lib/db';
-import { getFoundationArticle, renderMarkdown } from '../../../lib/content';
+import { getFoundationArticle, renderMarkdown, buildFaqJsonLd } from '../../../lib/content';
 
 const { subject: subjectSlug, slug } = Astro.params;
 const db = getDb(Astro.locals);
@@ -13,8 +13,15 @@ const { article, prev, next } = result;
 const html = renderMarkdown(article.body_md);
 const prevNav = prev ? { href: `/foundations/${subjectSlug}/${prev.slug}/`, label: prev.title } : null;
 const nextNav = next ? { href: `/foundations/${subjectSlug}/${next.slug}/`, label: next.title } : null;
+const faqJsonLd = buildFaqJsonLd(article.faq_json);
 ---
-<BaseLayout title={article.title} description={article.seo_description || article.summary || article.title}>
+<BaseLayout
+  title={article.seo_title || article.title}
+  description={article.seo_description || article.summary || article.title}
+  keywords={article.tags}
+  ogType="article"
+  jsonLd={faqJsonLd}
+>
   <article class="lesson">
     <header>
       <h1>{article.title}</h1>

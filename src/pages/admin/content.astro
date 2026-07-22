@@ -72,7 +72,7 @@ export const prerender = false;
               <div class="field"><label>Order index</label><input name="order_index" type="number" /></div>
             </div>
             <div class="field"><label>Title</label><input name="title" required /></div>
-            <div class="field"><label>Summary</label><input name="summary" /></div>
+            <div class="field"><label>Excerpt / สรุปย่อ</label><input name="summary" placeholder="สรุปสั้น ๆ สำหรับสารบัญและ meta description สำรอง" /></div>
             <div class="row">
               <div class="field grow"><label>Colab URL</label><input name="colab_url" /></div>
               <div class="field grow"><label>GitHub URL</label><input name="github_url" /></div>
@@ -81,7 +81,34 @@ export const prerender = false;
                 <select name="status"><option value="draft">draft</option><option value="published">published</option></select>
               </div>
             </div>
-            <div class="field"><label>Body (Markdown)</label><textarea name="body_md" rows="10" required></textarea></div>
+
+            <fieldset class="seo-block">
+              <legend>SEO / GEO</legend>
+              <div class="row">
+                <div class="field grow"><label>Meta Title</label><input name="seo_title" placeholder="ถ้าไม่ระบุ จะใช้ Title ด้านบน" /></div>
+                <div class="field grow"><label>Tags (คั่นด้วยจุลภาค)</label><input name="tags" placeholder="computer-vision, opencv, filters" /></div>
+              </div>
+              <div class="field"><label>Meta Description</label><input name="seo_description" placeholder="ถ้าไม่ระบุ จะใช้ Excerpt ด้านบน" /></div>
+              <div class="faq-builder" data-faq>
+                <label>FAQ (สำหรับ FAQPage schema / GEO)</label>
+                <div class="faq-rows"></div>
+                <button type="button" class="btn-secondary" data-faq-add>+ เพิ่มคำถาม</button>
+              </div>
+            </fieldset>
+
+            <div class="field">
+              <label>Body (Markdown)</label>
+              <div class="md-toolbar">
+                <button type="button" data-md="bold" title="ตัวหนา">B</button>
+                <button type="button" data-md="italic" title="ตัวเอียง">I</button>
+                <button type="button" data-md="h2" title="หัวข้อย่อย">H2</button>
+                <button type="button" data-md="link" title="ลิงก์">Link</button>
+                <button type="button" data-md="ul" title="รายการ">List</button>
+                <button type="button" data-md="code" title="โค้ด">Code</button>
+                <button type="button" data-md="quote" title="คำพูดอ้างอิง">Quote</button>
+              </div>
+              <textarea name="body_md" class="md-editor" rows="26" required></textarea>
+            </div>
             <button type="submit" class="btn-primary">บันทึก</button>
             <button type="button" class="btn-secondary" data-reset>ล้างฟอร์ม</button>
           </form>
@@ -102,12 +129,40 @@ export const prerender = false;
               </div>
             </div>
             <div class="field"><label>Title</label><input name="title" required /></div>
+            <div class="field"><label>Excerpt / สรุปย่อ</label><input name="summary" placeholder="สรุปสั้น ๆ สำหรับการ์ดรายการและ meta description สำรอง" /></div>
             <div class="field"><label>Colab URL</label><input name="colab_url" /></div>
             <div class="row">
               <div class="field grow"><label>Formula snippet</label><input name="formula_snippet" /></div>
               <div class="field grow"><label>Code snippet</label><input name="code_snippet" /></div>
             </div>
-            <div class="field"><label>Body (Markdown, optional — long-form catalog content)</label><textarea name="body_md" rows="10"></textarea></div>
+
+            <fieldset class="seo-block">
+              <legend>SEO / GEO</legend>
+              <div class="row">
+                <div class="field grow"><label>Meta Title</label><input name="seo_title" placeholder="ถ้าไม่ระบุ จะใช้ Title ด้านบน" /></div>
+                <div class="field grow"><label>Tags (คั่นด้วยจุลภาค)</label><input name="tags" placeholder="image-filter, edge-detection, opencv" /></div>
+              </div>
+              <div class="field"><label>Meta Description</label><input name="seo_description" placeholder="ถ้าไม่ระบุ จะใช้ Excerpt ด้านบน" /></div>
+              <div class="faq-builder" data-faq>
+                <label>FAQ (สำหรับ FAQPage schema / GEO)</label>
+                <div class="faq-rows"></div>
+                <button type="button" class="btn-secondary" data-faq-add>+ เพิ่มคำถาม</button>
+              </div>
+            </fieldset>
+
+            <div class="field">
+              <label>Body (Markdown, optional — long-form catalog content)</label>
+              <div class="md-toolbar">
+                <button type="button" data-md="bold" title="ตัวหนา">B</button>
+                <button type="button" data-md="italic" title="ตัวเอียง">I</button>
+                <button type="button" data-md="h2" title="หัวข้อย่อย">H2</button>
+                <button type="button" data-md="link" title="ลิงก์">Link</button>
+                <button type="button" data-md="ul" title="รายการ">List</button>
+                <button type="button" data-md="code" title="โค้ด">Code</button>
+                <button type="button" data-md="quote" title="คำพูดอ้างอิง">Quote</button>
+              </div>
+              <textarea name="body_md" class="md-editor" rows="26"></textarea>
+            </div>
             <button type="submit" class="btn-primary">บันทึก</button>
             <button type="button" class="btn-secondary" data-reset>ล้างฟอร์ม</button>
           </form>
@@ -128,9 +183,36 @@ export const prerender = false;
               </div>
             </div>
             <div class="field"><label>Title</label><input name="title" required /></div>
-            <div class="field"><label>Hook</label><input name="hook" /></div>
+            <div class="field"><label>Hook (Excerpt)</label><input name="hook" placeholder="สรุปสั้น ๆ ที่ดึงดูดให้อ่านต่อ / meta description สำรอง" /></div>
             <div class="field"><label>เกณฑ์กันซ้ำ (dedup_criteria)</label><input name="dedup_criteria" /></div>
-            <div class="field"><label>Body (Markdown)</label><textarea name="body_md" rows="10" required></textarea></div>
+
+            <fieldset class="seo-block">
+              <legend>SEO / GEO</legend>
+              <div class="row">
+                <div class="field grow"><label>Meta Title</label><input name="seo_title" placeholder="ถ้าไม่ระบุ จะใช้ Title ด้านบน" /></div>
+                <div class="field grow"><label>Tags (คั่นด้วยจุลภาค)</label><input name="tags" placeholder="computer-vision, tutorial, raspberry-pi" /></div>
+              </div>
+              <div class="field"><label>Meta Description</label><input name="seo_description" placeholder="ถ้าไม่ระบุ จะใช้ Hook ด้านบน" /></div>
+              <div class="faq-builder" data-faq>
+                <label>FAQ (สำหรับ FAQPage schema / GEO)</label>
+                <div class="faq-rows"></div>
+                <button type="button" class="btn-secondary" data-faq-add>+ เพิ่มคำถาม</button>
+              </div>
+            </fieldset>
+
+            <div class="field">
+              <label>Body (Markdown)</label>
+              <div class="md-toolbar">
+                <button type="button" data-md="bold" title="ตัวหนา">B</button>
+                <button type="button" data-md="italic" title="ตัวเอียง">I</button>
+                <button type="button" data-md="h2" title="หัวข้อย่อย">H2</button>
+                <button type="button" data-md="link" title="ลิงก์">Link</button>
+                <button type="button" data-md="ul" title="รายการ">List</button>
+                <button type="button" data-md="code" title="โค้ด">Code</button>
+                <button type="button" data-md="quote" title="คำพูดอ้างอิง">Quote</button>
+              </div>
+              <textarea name="body_md" class="md-editor" rows="26" required></textarea>
+            </div>
             <button type="submit" class="btn-primary">บันทึก</button>
             <button type="button" class="btn-secondary" data-reset>ล้างฟอร์ม</button>
           </form>
@@ -171,11 +253,87 @@ export const prerender = false;
         });
       }
 
+      // ---------- FAQ builder (feeds faq_json, used for FAQPage schema / GEO) ----------
+
+      function addFaqRow(container: HTMLElement, q = '', a = '') {
+        const row = document.createElement('div');
+        row.className = 'faq-row';
+        row.innerHTML = `
+          <input type="text" placeholder="คำถาม" data-faq-q />
+          <input type="text" placeholder="คำตอบ" data-faq-a />
+          <button type="button" class="faq-remove" data-faq-remove title="ลบ">×</button>
+        `;
+        (row.querySelector('[data-faq-q]') as HTMLInputElement).value = q;
+        (row.querySelector('[data-faq-a]') as HTMLInputElement).value = a;
+        row.querySelector('[data-faq-remove]')!.addEventListener('click', () => row.remove());
+        container.appendChild(row);
+      }
+
+      function collectFaq(container: HTMLElement): string | null {
+        const items = Array.from(container.querySelectorAll('.faq-row'))
+          .map((row) => ({
+            q: (row.querySelector('[data-faq-q]') as HTMLInputElement).value.trim(),
+            a: (row.querySelector('[data-faq-a]') as HTMLInputElement).value.trim(),
+          }))
+          .filter((item) => item.q && item.a);
+        return items.length ? JSON.stringify(items) : null;
+      }
+
+      function populateFaq(container: HTMLElement, faqJson: string | null | undefined) {
+        container.innerHTML = '';
+        if (!faqJson) return;
+        try {
+          const items = JSON.parse(faqJson) as Array<{ q: string; a: string }>;
+          items.forEach((item) => addFaqRow(container, item.q, item.a));
+        } catch {
+          /* malformed faq_json — leave the builder empty rather than crash the form */
+        }
+      }
+
+      document.querySelectorAll<HTMLElement>('[data-faq]').forEach((block) => {
+        const rows = block.querySelector('.faq-rows') as HTMLElement;
+        block.querySelector('[data-faq-add]')!.addEventListener('click', () => addFaqRow(rows));
+      });
+
+      // ---------- Markdown toolbar (wraps the selected text in the nearest textarea) ----------
+
+      function applyMarkdown(textarea: HTMLTextAreaElement, type: string) {
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const selected = textarea.value.slice(start, end);
+        let before = '';
+        let after = '';
+        let placeholder = '';
+        switch (type) {
+          case 'bold': before = '**'; after = '**'; placeholder = 'ข้อความตัวหนา'; break;
+          case 'italic': before = '*'; after = '*'; placeholder = 'ข้อความตัวเอียง'; break;
+          case 'h2': before = '\n## '; after = ''; placeholder = 'หัวข้อ'; break;
+          case 'link': before = '['; after = '](https://)'; placeholder = 'ข้อความลิงก์'; break;
+          case 'ul': before = '\n- '; after = ''; placeholder = 'รายการ'; break;
+          case 'code': before = '`'; after = '`'; placeholder = 'code'; break;
+          case 'quote': before = '\n> '; after = ''; placeholder = 'คำพูดอ้างอิง'; break;
+        }
+        const text = selected || placeholder;
+        textarea.value = textarea.value.slice(0, start) + before + text + after + textarea.value.slice(end);
+        const selStart = start + before.length;
+        textarea.focus();
+        textarea.setSelectionRange(selStart, selStart + text.length);
+      }
+
+      document.querySelectorAll<HTMLButtonElement>('[data-md]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const textarea = btn.closest('.field')?.querySelector('.md-editor') as HTMLTextAreaElement | null;
+          if (textarea) applyMarkdown(textarea, btn.dataset.md!);
+        });
+      });
+
       function bindForm(name: string, endpoint: string, onSaved: () => void) {
         const form = document.getElementById(`form-${name}`) as HTMLFormElement;
+        const faqRows = form.querySelector('[data-faq] .faq-rows') as HTMLElement | null;
         form.querySelector('[data-reset]')!.addEventListener('click', () => {
           form.reset();
           (form.querySelector('[name=id]') as HTMLInputElement).value = '';
+          if (faqRows) faqRows.innerHTML = '';
         });
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -185,11 +343,13 @@ export const prerender = false;
             if (v === '') continue;
             body[k] = k.endsWith('_id') || k === 'order_index' || k === 'sort_order' ? Number(v) : v;
           }
+          if (faqRows) body.faq_json = collectFaq(faqRows);
           const res = await fetch(endpoint, { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
           if (res.status === 401) return alert('Token ไม่ถูกต้อง');
           if (!res.ok) return alert('บันทึกไม่สำเร็จ: ' + (await res.text()));
           form.reset();
           (form.querySelector('[name=id]') as HTMLInputElement).value = '';
+          if (faqRows) faqRows.innerHTML = '';
           onSaved();
         });
       }
@@ -197,9 +357,12 @@ export const prerender = false;
       function editRow(name: string, row: Record<string, any>) {
         const form = document.getElementById(`form-${name}`) as HTMLFormElement;
         for (const [k, v] of Object.entries(row)) {
+          if (k === 'faq_json') continue;
           const field = form.elements.namedItem(k) as HTMLInputElement | HTMLSelectElement | null;
           if (field) field.value = v ?? '';
         }
+        const faqRows = form.querySelector('[data-faq] .faq-rows') as HTMLElement | null;
+        if (faqRows) populateFaq(faqRows, row.faq_json);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
@@ -325,7 +488,23 @@ export const prerender = false;
       .field label { display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.3rem; }
       .field input, .field select, .field textarea { width: 100%; background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.55rem 0.7rem; font-family: var(--font-ui); font-size: 0.9rem; }
       .field textarea { font-family: var(--font-data); font-size: 0.82rem; }
+      .field textarea.md-editor { min-height: 480px; line-height: 1.6; resize: vertical; }
       button { font-family: var(--font-ui); cursor: pointer; }
+
+      .seo-block { border: 1px solid var(--border-dim); border-radius: var(--radius-md); padding: 1rem 1.25rem 0.25rem; margin: 0 0 1.25rem; }
+      .seo-block legend { padding: 0 0.5rem; font-family: var(--font-data); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cyan); }
+
+      .faq-builder { margin-bottom: 1rem; }
+      .faq-builder label { display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.4rem; }
+      .faq-rows { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.6rem; }
+      .faq-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.5rem; }
+      .faq-row input { background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.5rem 0.6rem; font-family: var(--font-ui); font-size: 0.85rem; }
+      .faq-remove { background: var(--red-dim); border: 1px solid var(--red); color: var(--red); border-radius: var(--radius-sm); padding: 0 0.7rem; font-size: 1rem; line-height: 1; }
+      .faq-remove:hover { filter: brightness(1.2); }
+
+      .md-toolbar { display: flex; gap: 0.4rem; margin-bottom: 0.4rem; flex-wrap: wrap; }
+      .md-toolbar button { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.3rem 0.7rem; font-size: 0.78rem; font-family: var(--font-data); }
+      .md-toolbar button:hover { border-color: var(--border-bright); color: var(--cyan); }
       .btn-primary { background: rgba(200,168,50,0.15); border: 1px solid var(--border-bright); color: var(--cyan); border-radius: var(--radius-sm); padding: 0.6rem 1.3rem; font-weight: 700; font-size: 0.85rem; }
       .btn-secondary { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.55rem 1rem; font-size: 0.85rem; margin-left: 0.5rem; }
       .table-wrap { overflow-x: auto; }

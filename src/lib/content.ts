@@ -4,6 +4,28 @@ export function renderMarkdown(md: string): string {
   return marked.parse(md, { async: false }) as string;
 }
 
+/** Builds FAQPage JSON-LD from the admin-authored faq_json (array of {q, a}) for GEO. */
+export function buildFaqJsonLd(faqJson: string | null | undefined): Record<string, unknown> | null {
+  if (!faqJson) return null;
+  try {
+    const items = JSON.parse(faqJson) as Array<{ q: string; a: string }>;
+    if (!Array.isArray(items) || items.length === 0) return null;
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: items
+        .filter((item) => item.q && item.a)
+        .map((item) => ({
+          '@type': 'Question',
+          name: item.q,
+          acceptedAnswer: { '@type': 'Answer', text: item.a },
+        })),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export interface Subject {
   id: number;
   slug: string;
@@ -27,6 +49,7 @@ export interface FoundationArticle {
   seo_title: string | null;
   seo_description: string | null;
   faq_json: string | null;
+  tags: string | null;
   status: string;
 }
 
@@ -36,10 +59,15 @@ export interface Tool {
   related_foundation_id: number | null;
   slug: string;
   title: string;
+  summary: string | null;
   formula_snippet: string | null;
   code_snippet: string | null;
   body_md: string | null;
   colab_url: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+  faq_json: string | null;
+  tags: string | null;
   status: string;
 }
 
@@ -53,6 +81,8 @@ export interface BlogPost {
   dedup_criteria: string | null;
   seo_title: string | null;
   seo_description: string | null;
+  faq_json: string | null;
+  tags: string | null;
   status: string;
   published_at: string | null;
 }
@@ -285,25 +315,25 @@ export async function adminUpsertFoundationArticle(db: D1Database, a: Partial<Fo
   if (a.id) {
     await db
       .prepare(
-        `UPDATE foundation_articles SET subject_id=?, slug=?, title=?, summary=?, body_md=?, order_index=?, colab_url=?, github_url=?, seo_title=?, seo_description=?, faq_json=?, status=?, updated_at=datetime('now') WHERE id=?`
+        `UPDATE foundation_articles SET subject_id=?, slug=?, title=?, summary=?, body_md=?, order_index=?, colab_url=?, github_url=?, seo_title=?, seo_description=?, faq_json=?, tags=?, status=?, updated_at=datetime('now') WHERE id=?`
       )
       .bind(
         a.subject_id, a.slug, a.title, a.summary ?? null, a.body_md, a.order_index ?? null,
         a.colab_url ?? null, a.github_url ?? null, a.seo_title ?? null, a.seo_description ?? null,
-        a.faq_json ?? null, a.status ?? 'draft', a.id
+        a.faq_json ?? null, a.tags ?? null, a.status ?? 'draft', a.id
       )
       .run();
     return { id: a.id };
   }
   const result = await db
     .prepare(
-      `INSERT INTO foundation_articles (subject_id, slug, title, summary, body_md, order_index, colab_url, github_url, seo_title, seo_description, faq_json, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
+      `INSERT INTO foundation_articles (subject_id, slug, title, summary, body_md, order_index, colab_url, github_url, seo_title, seo_description, faq_json, tags, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
     )
     .bind(
       a.subject_id, a.slug, a.title, a.summary ?? null, a.body_md, a.order_index ?? null,
       a.colab_url ?? null, a.github_url ?? null, a.seo_title ?? null, a.seo_description ?? null,
-      a.faq_json ?? null, a.status ?? 'draft'
+      a.faq_json ?? null, a.tags ?? null, a.status ?? 'draft'
     )
     .run();
   return { id: result.meta.last_row_id as number };
@@ -317,23 +347,25 @@ export async function adminUpsertTool(db: D1Database, t: Partial<Tool> & { subje
   if (t.id) {
     await db
       .prepare(
-        `UPDATE tools SET subject_id=?, related_foundation_id=?, slug=?, title=?, formula_snippet=?, code_snippet=?, body_md=?, colab_url=?, status=? WHERE id=?`
+        `UPDATE tools SET subject_id=?, related_foundation_id=?, slug=?, title=?, summary=?, formula_snippet=?, code_snippet=?, body_md=?, colab_url=?, seo_title=?, seo_description=?, faq_json=?, tags=?, status=? WHERE id=?`
       )
       .bind(
-        t.subject_id, t.related_foundation_id ?? null, t.slug, t.title, t.formula_snippet ?? null,
-        t.code_snippet ?? null, t.body_md ?? null, t.colab_url ?? null, t.status ?? 'draft', t.id
+        t.subject_id, t.related_foundation_id ?? null, t.slug, t.title, t.summary ?? null, t.formula_snippet ?? null,
+        t.code_snippet ?? null, t.body_md ?? null, t.colab_url ?? null, t.seo_title ?? null,
+        t.seo_description ?? null, t.faq_json ?? null, t.tags ?? null, t.status ?? 'draft', t.id
       )
       .run();
     return { id: t.id };
   }
   const result = await db
     .prepare(
-      `INSERT INTO tools (subject_id, related_foundation_id, slug, title, formula_snippet, code_snippet, body_md, colab_url, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO tools (subject_id, related_foundation_id, slug, title, summary, formula_snippet, code_snippet, body_md, colab_url, seo_title, seo_description, faq_json, tags, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
-      t.subject_id, t.related_foundation_id ?? null, t.slug, t.title, t.formula_snippet ?? null,
-      t.code_snippet ?? null, t.body_md ?? null, t.colab_url ?? null, t.status ?? 'draft'
+      t.subject_id, t.related_foundation_id ?? null, t.slug, t.title, t.summary ?? null, t.formula_snippet ?? null,
+      t.code_snippet ?? null, t.body_md ?? null, t.colab_url ?? null, t.seo_title ?? null,
+      t.seo_description ?? null, t.faq_json ?? null, t.tags ?? null, t.status ?? 'draft'
     )
     .run();
   return { id: result.meta.last_row_id as number };
@@ -347,25 +379,25 @@ export async function adminUpsertBlogPost(db: D1Database, b: Partial<BlogPost> &
   if (b.id) {
     await db
       .prepare(
-        `UPDATE blog_posts SET related_foundation_id=?, slug=?, title=?, hook=?, body_md=?, dedup_criteria=?, seo_title=?, seo_description=?, status=?, published_at=? WHERE id=?`
+        `UPDATE blog_posts SET related_foundation_id=?, slug=?, title=?, hook=?, body_md=?, dedup_criteria=?, seo_title=?, seo_description=?, faq_json=?, tags=?, status=?, published_at=? WHERE id=?`
       )
       .bind(
         b.related_foundation_id ?? null, b.slug, b.title, b.hook ?? null, b.body_md,
         b.dedup_criteria ?? null, b.seo_title ?? null, b.seo_description ?? null,
-        b.status ?? 'draft', b.published_at ?? null, b.id
+        b.faq_json ?? null, b.tags ?? null, b.status ?? 'draft', b.published_at ?? null, b.id
       )
       .run();
     return { id: b.id };
   }
   const result = await db
     .prepare(
-      `INSERT INTO blog_posts (related_foundation_id, slug, title, hook, body_md, dedup_criteria, seo_title, seo_description, status, published_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO blog_posts (related_foundation_id, slug, title, hook, body_md, dedup_criteria, seo_title, seo_description, faq_json, tags, status, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       b.related_foundation_id ?? null, b.slug, b.title, b.hook ?? null, b.body_md,
       b.dedup_criteria ?? null, b.seo_title ?? null, b.seo_description ?? null,
-      b.status ?? 'draft', b.published_at ?? null
+      b.faq_json ?? null, b.tags ?? null, b.status ?? 'draft', b.published_at ?? null
     )
     .run();
   return { id: result.meta.last_row_id as number };

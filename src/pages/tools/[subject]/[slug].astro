@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { getDb } from '../../../lib/db';
-import { getTool, renderMarkdown } from '../../../lib/content';
+import { getTool, renderMarkdown, buildFaqJsonLd } from '../../../lib/content';
 
 const { subject: subjectSlug, slug } = Astro.params;
 const db = getDb(Astro.locals);
@@ -9,8 +9,15 @@ const tool = await getTool(db, subjectSlug!, slug!);
 if (!tool) return new Response(null, { status: 404, statusText: 'Not found' });
 
 const html = tool.body_md ? renderMarkdown(tool.body_md) : '';
+const faqJsonLd = buildFaqJsonLd(tool.faq_json);
 ---
-<BaseLayout title={tool.title} description={`${tool.title} — สูตร สมการ และแนวคิดเบื้องหลัง พร้อมลิงก์ไปรันโค้ดจริงบน Colab`}>
+<BaseLayout
+  title={tool.seo_title || tool.title}
+  description={tool.seo_description || tool.summary || `${tool.title} — สูตร สมการ และแนวคิดเบื้องหลัง พร้อมลิงก์ไปรันโค้ดจริงบน Colab`}
+  keywords={tool.tags}
+  ogType="article"
+  jsonLd={faqJsonLd}
+>
   <h1>{tool.title}</h1>
   {tool.colab_url && (
     <a href={tool.colab_url} target="_blank" rel="noopener" class="btn-colab">เปิด Colab Notebook: {tool.title} →</a>
