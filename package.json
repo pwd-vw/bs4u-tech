@@ -11,7 +11,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "cf:deploy": "wrangler pages deploy dist --project-name=bs4u-tech"
+    "cf:deploy": "wrangler pages deploy dist --project-name=bs4u-tech",
+    "deploy": "npm run build && npm run cf:deploy"
   },
   "dependencies": {
     "@cf-wasm/photon": "^0.3.4",
