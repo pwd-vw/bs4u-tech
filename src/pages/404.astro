@@ -1,0 +1,21 @@
+---
+// Prerendered to a static 404.html — Cloudflare Pages recognizes that filename
+// and serves it (with a real 404 status) for any unmatched path. Without a
+// static 404.html, Cloudflare's asset fallback silently serves index.html
+// with a 200 for typos/broken links instead, before our SSR router ever runs.
+export const prerender = true;
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout title="ไม่พบหน้านี้" description="ไม่พบหน้าที่คุณกำลังค้นหา">
+  <div class="not-found">
+    <h1>404</h1>
+    <p>ไม่พบหน้าที่คุณกำลังค้นหา</p>
+    <a href="/">กลับไปหน้าแรก</a>
+  </div>
+</BaseLayout>
+
+<style>
+  .not-found { text-align: center; padding: 4rem 0; }
+  .not-found h1 { font-size: 4rem; margin: 0 0 1rem; }
+  .not-found p { color: var(--muted); margin: 0 0 1.5rem; }
+</style>
