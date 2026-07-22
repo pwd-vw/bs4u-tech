@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { adminListStories, adminSetStoryStatus } from '../../../lib/content';
-import { isAuthorized, unauthorized, json, jsonError } from '../../../lib/adminAuth';
+import { isAuthorized, unauthorized, json, jsonError, d1ErrorResponse } from '../../../lib/adminAuth';
 
 export const prerender = false;
 
@@ -20,6 +20,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (!body?.id || !['approve', 'reject'].includes(body?.action)) {
     return jsonError('id and action ("approve" | "reject") are required');
   }
-  await adminSetStoryStatus(env.DB, Number(body.id), body.action === 'approve' ? 'published' : 'rejected');
-  return json({ ok: true });
+  try {
+    await adminSetStoryStatus(env.DB, Number(body.id), body.action === 'approve' ? 'published' : 'rejected');
+    return json({ ok: true });
+  } catch (err) {
+    return d1ErrorResponse(err);
+  }
 };

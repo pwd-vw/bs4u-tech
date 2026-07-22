@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getDb } from '../../../lib/db';
 import { adminListTools, adminUpsertTool, adminDeleteTool } from '../../../lib/content';
-import { isAuthorized, unauthorized, json, jsonError } from '../../../lib/adminAuth';
+import { isAuthorized, unauthorized, json, jsonError, d1ErrorResponse } from '../../../lib/adminAuth';
 
 export const prerender = false;
 
@@ -19,8 +19,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (!body?.subject_id || !body?.slug || !body?.title) {
     return jsonError('subject_id, slug, and title are required');
   }
-  const result = await adminUpsertTool(getDb(locals), body);
-  return json(result, body.id ? 200 : 201);
+  try {
+    const result = await adminUpsertTool(getDb(locals), body);
+    return json(result, body.id ? 200 : 201);
+  } catch (err) {
+    return d1ErrorResponse(err);
+  }
 };
 
 export const DELETE: APIRoute = async ({ request, locals }) => {

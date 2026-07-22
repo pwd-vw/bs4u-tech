@@ -226,6 +226,11 @@ export async function insertPendingStory(db: D1Database, payload: StorySubmissio
 
 // ---------- Admin: reads (incl. drafts/pending) ----------
 
+export async function adminListSubjects(db: D1Database): Promise<Subject[]> {
+  const { results } = await db.prepare(`SELECT * FROM subjects ORDER BY sort_order, name_en`).all<Subject>();
+  return results;
+}
+
 export async function adminListFoundationArticles(db: D1Database): Promise<FoundationArticle[]> {
   const { results } = await db.prepare(`SELECT * FROM foundation_articles ORDER BY subject_id, order_index`).all<FoundationArticle>();
   return results;
