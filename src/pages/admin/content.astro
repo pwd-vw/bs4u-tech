@@ -23,9 +23,16 @@ export const prerender = false;
           <a href="/admin/stories/">Stories</a>
           <a href="/admin/media/">Media</a>
         </nav>
-        <div class="token-box">
-          <input id="token-input" type="password" placeholder="Admin token" autocomplete="off" />
-          <button id="token-save" type="button">เข้าสู่ระบบ</button>
+        <div class="auth-box">
+          <div class="token-entry" id="token-entry">
+            <input id="token-input" type="password" placeholder="Admin token" autocomplete="off" />
+            <button id="token-save" type="button">เข้าสู่ระบบ</button>
+          </div>
+          <div class="profile-chip" id="profile-chip" hidden>
+            <span class="status-dot"></span>
+            <span>เข้าสู่ระบบแล้ว</span>
+            <button id="token-logout" type="button" class="btn-logout">ออกจากระบบ</button>
+          </div>
         </div>
       </header>
 
@@ -225,13 +232,33 @@ export const prerender = false;
       const TOKEN_KEY = 'bs4u_admin_token';
       const tokenInput = document.getElementById('token-input') as HTMLInputElement;
       const tokenSave = document.getElementById('token-save') as HTMLButtonElement;
-      tokenInput.value = sessionStorage.getItem(TOKEN_KEY) || '';
+      const tokenEntry = document.getElementById('token-entry') as HTMLElement;
+      const profileChip = document.getElementById('profile-chip') as HTMLElement;
+      const tokenLogout = document.getElementById('token-logout') as HTMLButtonElement;
+
+      function setLoggedInUI(loggedIn: boolean) {
+        tokenEntry.hidden = loggedIn;
+        profileChip.hidden = !loggedIn;
+      }
       function authHeaders(): Record<string, string> {
         return { Authorization: `Bearer ${sessionStorage.getItem(TOKEN_KEY) || ''}` };
       }
+      function handleUnauthorized() {
+        sessionStorage.removeItem(TOKEN_KEY);
+        tokenInput.value = '';
+        setLoggedInUI(false);
+      }
+
+      setLoggedInUI(!!sessionStorage.getItem(TOKEN_KEY));
       tokenSave.addEventListener('click', () => {
-        sessionStorage.setItem(TOKEN_KEY, tokenInput.value.trim());
+        const value = tokenInput.value.trim();
+        if (!value) return;
+        sessionStorage.setItem(TOKEN_KEY, value);
+        setLoggedInUI(true);
         loadAll();
+      });
+      tokenLogout.addEventListener('click', () => {
+        handleUnauthorized();
       });
 
       // Tabs
@@ -345,7 +372,7 @@ export const prerender = false;
           }
           if (faqRows) body.faq_json = collectFaq(faqRows);
           const res = await fetch(endpoint, { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-          if (res.status === 401) return alert('Token ไม่ถูกต้อง');
+          if (res.status === 401) { handleUnauthorized(); return alert('Token ไม่ถูกต้อง'); }
           if (!res.ok) return alert('บันทึกไม่สำเร็จ: ' + (await res.text()));
           form.reset();
           (form.querySelector('[name=id]') as HTMLInputElement).value = '';
@@ -375,7 +402,7 @@ export const prerender = false;
 
       async function loadSubjects() {
         const res = await fetch('/api/admin/subjects', { headers: authHeaders() });
-        if (res.status === 401) return;
+        if (res.status === 401) return handleUnauthorized();
         const data = await res.json();
         subjects = data.subjects;
         fillSubjectSelects();
@@ -391,7 +418,7 @@ export const prerender = false;
 
       async function loadFoundations() {
         const res = await fetch('/api/admin/foundations', { headers: authHeaders() });
-        if (res.status === 401) return;
+        if (res.status === 401) return handleUnauthorized();
         const data = await res.json();
         const rows = data.articles;
         const tbody = document.querySelector('#table-foundations tbody')!;
@@ -409,7 +436,7 @@ export const prerender = false;
 
       async function loadTools() {
         const res = await fetch('/api/admin/tools', { headers: authHeaders() });
-        if (res.status === 401) return;
+        if (res.status === 401) return handleUnauthorized();
         const data = await res.json();
         const rows = data.tools;
         const tbody = document.querySelector('#table-tools tbody')!;
@@ -427,7 +454,7 @@ export const prerender = false;
 
       async function loadBlog() {
         const res = await fetch('/api/admin/blog', { headers: authHeaders() });
-        if (res.status === 401) return;
+        if (res.status === 401) return handleUnauthorized();
         const data = await res.json();
         const rows = data.posts;
         const tbody = document.querySelector('#table-blog tbody')!;
@@ -475,8 +502,13 @@ export const prerender = false;
       .admin-nav { display: flex; gap: 1rem; }
       .admin-nav a { font-size: 0.85rem; color: var(--text-secondary); }
       .admin-nav a:hover { color: var(--cyan); }
-      .token-box { display: flex; gap: 0.5rem; }
-      .token-box input { background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.5rem 0.7rem; font-family: var(--font-data); font-size: 0.85rem; width: 200px; }
+      .auth-box { display: flex; align-items: center; }
+      .token-entry { display: flex; gap: 0.5rem; }
+      .token-entry input { background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.5rem 0.7rem; font-family: var(--font-data); font-size: 0.85rem; width: 200px; }
+      .profile-chip { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; color: var(--text-secondary); }
+      .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); flex: none; }
+      .btn-logout { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+      .btn-logout:hover { border-color: var(--red); color: #f0a0a0; }
       .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
       .tab { background: var(--bg-panel); border: 1px solid var(--border-card); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.5rem 1rem; font-size: 0.85rem; cursor: pointer; }
       .tab.active { color: var(--cyan); border-color: var(--border-bright); background: rgba(200,168,50,0.1); }

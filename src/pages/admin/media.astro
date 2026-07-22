@@ -22,9 +22,16 @@
           <a href="/admin/stories/">Stories</a>
           <a href="/admin/media/">Media</a>
         </nav>
-        <div class="token-box" id="token-box">
-          <input id="token-input" type="password" placeholder="Admin token" autocomplete="off" />
-          <button id="token-save" type="button">เข้าสู่ระบบ</button>
+        <div class="auth-box">
+          <div class="token-entry" id="token-entry">
+            <input id="token-input" type="password" placeholder="Admin token" autocomplete="off" />
+            <button id="token-save" type="button">เข้าสู่ระบบ</button>
+          </div>
+          <div class="profile-chip" id="profile-chip" hidden>
+            <span class="status-dot"></span>
+            <span>เข้าสู่ระบบแล้ว</span>
+            <button id="token-logout" type="button" class="btn-logout">ออกจากระบบ</button>
+          </div>
         </div>
       </header>
 
@@ -93,6 +100,9 @@
       const TOKEN_KEY = "bs4u_admin_token";
       const tokenInput = document.getElementById("token-input") as HTMLInputElement;
       const tokenSave = document.getElementById("token-save") as HTMLButtonElement;
+      const tokenEntry = document.getElementById("token-entry") as HTMLElement;
+      const profileChip = document.getElementById("profile-chip") as HTMLElement;
+      const tokenLogout = document.getElementById("token-logout") as HTMLButtonElement;
       const uploadForm = document.getElementById("upload-form") as HTMLFormElement;
       const uploadBtn = document.getElementById("upload-btn") as HTMLButtonElement;
       const uploadStatus = document.getElementById("upload-status")!;
@@ -114,11 +124,26 @@
       function authHeaders(): Record<string, string> {
         return { Authorization: `Bearer ${getToken()}` };
       }
+      function setLoggedInUI(loggedIn: boolean) {
+        tokenEntry.hidden = loggedIn;
+        profileChip.hidden = !loggedIn;
+      }
+      function handleUnauthorized() {
+        sessionStorage.removeItem(TOKEN_KEY);
+        tokenInput.value = "";
+        setLoggedInUI(false);
+      }
 
-      tokenInput.value = getToken();
+      setLoggedInUI(!!getToken());
       tokenSave.addEventListener("click", () => {
-        setToken(tokenInput.value.trim());
+        const value = tokenInput.value.trim();
+        if (!value) return;
+        setToken(value);
+        setLoggedInUI(true);
         loadMedia(true);
+      });
+      tokenLogout.addEventListener("click", () => {
+        handleUnauthorized();
       });
 
       function formatSize(bytes: number): string {
@@ -193,9 +218,9 @@
 
         const res = await fetch(`/api/admin/media?${params.toString()}`, { headers: authHeaders() });
         if (res.status === 401) {
+          handleUnauthorized();
           grid.innerHTML = "";
           emptyMsg.hidden = true;
-          alert("Token ไม่ถูกต้องหรือหมดอายุ กรุณาใส่ Admin token ใหม่");
           return;
         }
         const data = await res.json();
@@ -223,6 +248,7 @@
             body: fd,
           });
           if (res.status === 401) {
+            handleUnauthorized();
             uploadStatus.textContent = "Token ไม่ถูกต้อง";
             uploadStatus.className = "status error";
           } else if (!res.ok) {
@@ -242,7 +268,7 @@
         }
       });
 
-      loadMedia(true);
+      if (getToken()) loadMedia(true);
     </script>
 
     <style is:global>
@@ -268,8 +294,13 @@
       .admin-nav { display: flex; gap: 1rem; }
       .admin-nav a { font-size: 0.85rem; color: var(--text-secondary); }
       .admin-nav a:hover { color: var(--cyan); }
-      .token-box { display: flex; gap: 0.5rem; }
-      .token-box input { background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.5rem 0.7rem; font-family: var(--font-data); font-size: 0.85rem; width: 220px; }
+      .auth-box { display: flex; align-items: center; }
+      .token-entry { display: flex; gap: 0.5rem; }
+      .token-entry input { background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.5rem 0.7rem; font-family: var(--font-data); font-size: 0.85rem; width: 220px; }
+      .profile-chip { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; color: var(--text-secondary); }
+      .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); flex: none; }
+      .btn-logout { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+      .btn-logout:hover { border-color: var(--red); color: #f0a0a0; }
       .eyebrow { font-family: var(--font-data); font-size: 0.7rem; letter-spacing: 0.15em; color: var(--text-muted); margin-bottom: 0.4rem; }
       .panel { background: var(--bg-panel); border: 1px solid var(--border-card); border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: 1.75rem; margin-top: 1.75rem; }
       .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
