@@ -62,7 +62,7 @@ npx wrangler pages secret put SPOKE_SHARED_TOKEN --project-name=bs4u-tech
 ```
 
 - `ADMIN_TOKEN` — ใช้ล็อกอินหน้า `/admin/*` ทั้งหมด (เก็บไว้ตั้งแต่ก่อน migration นี้)
-- `SPOKE_SHARED_TOKEN` — ใช้โดยแต่ละ Spoke (terra./iris./grow./ftia./synthlab.) เวลาเรียก `POST /api/stories/submit` ต้องตั้งค่าเดียวกันไว้ที่ฝั่ง Spoke ด้วย (คนละ repo — ไม่ได้อยู่ใน repo นี้)
+- `SPOKE_SHARED_TOKEN` — ใช้โดยแต่ละ Spoke (terra./iris./grow./ftia./synthlab.) เวลาเรียก `POST /api/stories/submit` ต้องตั้งค่าเดียวกันไว้ที่ฝั่ง Spoke ด้วย (คนละ repo — ไม่ได้อยู่ใน repo นี้ — ดู contract เต็ม + prompt สำหรับไปทำที่ repo ของแต่ละ Spoke ใน [`phase-f-spoke-integration.md`](phase-f-spoke-integration.md))
 
 ### Apply migration บน D1 จริง (remote) หลังแก้ schema
 

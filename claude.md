@@ -198,7 +198,7 @@ Body: { project_slug, title, summary, metrics, source_url }
 - [x] **Phase C:** ทำ 301 redirect จาก `/learn/*` → `/foundations/computer-vision/*` และ `/tools/image-filter` → `/tools/computer-vision/image-filter` — เสร็จ 2569-07-22
 - [x] **Phase D:** สร้าง `POST /api/stories/submit` (Bearer `SPOKE_SHARED_TOKEN`) + admin approve/reject queue ที่ `/admin/stories/` — เสร็จ 2569-07-22 (ยังไม่ได้ตั้งค่า `SPOKE_SHARED_TOKEN` secret จริงบน production — ต้องตั้งก่อน Spoke จะเรียกได้)
 - [x] **Phase E:** ทำฟอร์ม admin เขียน/แก้เนื้อหาที่ `/admin/content/` (password-gated ด้วย `ADMIN_TOKEN` เดิม) — CRUD ครบ subjects/foundations/tools/blog — เสร็จ 2569-07-22
-- [ ] **Phase F:** ประสานแต่ละ Spoke ให้เรียก submit API เมื่อมี Build Log ที่มีผลลัพธ์เด่น (งานนี้ทำทีละ Spoke ไม่ต้องรอทำพร้อมกันหมด) — **ทำจาก repo นี้ไม่ได้** เพราะต้องแก้โค้ดฝั่ง terra./iris./grow./ftia./synthlab. เอง (คนละ repo) ดู contract ที่ต้องใช้ใน README.md ของ repo นี้ (`POST /api/stories/submit`, header `Authorization: Bearer <SPOKE_SHARED_TOKEN>`, body `{project_slug, title, summary, metrics?, source_url}`)
+- [ ] **Phase F:** ประสานแต่ละ Spoke ให้เรียก submit API เมื่อมี Build Log ที่มีผลลัพธ์เด่น (งานนี้ทำทีละ Spoke ไม่ต้องรอทำพร้อมกันหมด) — **ทำจาก repo นี้ไม่ได้** เพราะต้องแก้โค้ดฝั่ง terra./iris./grow./ftia./synthlab. เอง (คนละ repo) ดู contract เต็ม + prompt template พร้อมใช้ใน [`phase-f-spoke-integration.md`](phase-f-spoke-integration.md) (แนบไฟล์นั้นไปพร้อม prompt ตอนเปิด session ใน repo ของแต่ละ Spoke)
 
 ---
 
