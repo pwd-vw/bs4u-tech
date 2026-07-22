@@ -36,7 +36,17 @@ export const prerender = false;
         </div>
       </header>
 
-      <main class="container">
+      <section class="logged-out-hero container" id="logged-out-hero">
+        <div class="status-row">
+          <span class="pulse-dot"></span>
+          <span class="status-label">ACTIVE DEVELOPMENT · BUILD IN PUBLIC</span>
+        </div>
+        <h1>BS4U Tech</h1>
+        <p class="lead">ศูนย์รวมโปรเจกต์ด้าน IoT, Automation และ AI ที่พัฒนาแยกกันเป็น worker ย่อยภายใต้ bs4u-tech.com พร้อมพื้นที่ทดลองและเรียนรู้ Computer Vision</p>
+        <p class="hint">กรุณาเข้าสู่ระบบด้วย Admin token (มุมขวาบน) เพื่อจัดการเนื้อหา</p>
+      </section>
+
+      <main class="container" id="admin-main" hidden>
         <div class="tabs" id="tabs">
           <button data-tab="subjects" class="tab active">Subjects</button>
           <button data-tab="foundations" class="tab">Foundations</button>
@@ -235,10 +245,14 @@ export const prerender = false;
       const tokenEntry = document.getElementById('token-entry') as HTMLElement;
       const profileChip = document.getElementById('profile-chip') as HTMLElement;
       const tokenLogout = document.getElementById('token-logout') as HTMLButtonElement;
+      const adminMain = document.getElementById('admin-main') as HTMLElement;
+      const loggedOutHero = document.getElementById('logged-out-hero') as HTMLElement;
 
       function setLoggedInUI(loggedIn: boolean) {
         tokenEntry.hidden = loggedIn;
         profileChip.hidden = !loggedIn;
+        adminMain.hidden = !loggedIn;
+        loggedOutHero.hidden = loggedIn;
       }
       function authHeaders(): Record<string, string> {
         return { Authorization: `Bearer ${sessionStorage.getItem(TOKEN_KEY) || ''}` };
@@ -476,7 +490,7 @@ export const prerender = false;
         await loadSubjects();
         await Promise.all([loadFoundations(), loadTools(), loadBlog()]);
       }
-      loadAll();
+      if (sessionStorage.getItem(TOKEN_KEY)) loadAll();
     </script>
 
     <style is:global>
@@ -493,6 +507,14 @@ export const prerender = false;
       }
       * { box-sizing: border-box; }
       [hidden] { display: none !important; }
+      .logged-out-hero { text-align: center; padding: 4rem 0; }
+      .logged-out-hero .status-row { display: inline-flex; align-items: center; gap: 8px; margin: 0 auto 1.1rem; }
+      .logged-out-hero .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; animation: pulseDot 2s infinite; }
+      .logged-out-hero .status-label { font-family: var(--font-data); font-size: 0.72rem; letter-spacing: 0.12em; color: var(--green); }
+      @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.85); } }
+      .logged-out-hero h1 { font-family: var(--font-display); font-size: clamp(2.2rem, 6vw, 3rem); margin: 0 0 0.6rem; letter-spacing: 0.02em; }
+      .logged-out-hero .lead { font-family: var(--font-thai); font-size: 1.1rem; color: var(--text-secondary); max-width: 52ch; margin: 0 auto 1rem; }
+      .logged-out-hero .hint { font-size: 0.85rem; color: var(--text-muted); }
       body { margin: 0; background: var(--bg-void); color: var(--text-primary); font-family: var(--font-thai), var(--font-ui), sans-serif; line-height: 1.6; }
       h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.4rem; margin: 0 0 1rem; }
       .container { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
