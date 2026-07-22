@@ -1,0 +1,174 @@
+---
+export const prerender = false;
+---
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Stories Admin | BS4U Tech</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand"><span class="mark">⬡</span>BS4U Tech <span class="admin-tag">ADMIN</span></div>
+        <nav class="admin-nav">
+          <a href="/admin/content/">Content</a>
+          <a href="/admin/stories/">Stories</a>
+          <a href="/admin/media/">Media</a>
+        </nav>
+        <div class="token-box">
+          <input id="token-input" type="password" placeholder="Admin token" autocomplete="off" />
+          <button id="token-save" type="button">เข้าสู่ระบบ</button>
+        </div>
+      </header>
+
+      <main class="container">
+        <section class="panel">
+          <div class="eyebrow">PENDING</div>
+          <h1>Stories รอตรวจสอบ</h1>
+          <p class="hint">Story ที่ถูกส่งเข้ามาจาก Spoke ผ่าน <code>POST /api/stories/submit</code> จะขึ้นสถานะ pending ที่นี่ก่อน — อนุมัติแล้วจะไปแสดงที่หน้า <a href="/stories/">/stories</a> สาธารณะทันที</p>
+          <div id="pending-list" class="story-list"></div>
+          <p id="pending-empty" class="muted" hidden>ไม่มี story ที่รอตรวจสอบ</p>
+        </section>
+
+        <section class="panel">
+          <div class="eyebrow">ALL</div>
+          <h1>Stories ทั้งหมด</h1>
+          <div class="table-wrap"><table id="table-all"><thead><tr><th>ID</th><th>Project</th><th>Title</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      const TOKEN_KEY = 'bs4u_admin_token';
+      const tokenInput = document.getElementById('token-input') as HTMLInputElement;
+      const tokenSave = document.getElementById('token-save') as HTMLButtonElement;
+      tokenInput.value = sessionStorage.getItem(TOKEN_KEY) || '';
+      function authHeaders(): Record<string, string> {
+        return { Authorization: `Bearer ${sessionStorage.getItem(TOKEN_KEY) || ''}` };
+      }
+      tokenSave.addEventListener('click', () => {
+        sessionStorage.setItem(TOKEN_KEY, tokenInput.value.trim());
+        loadAll();
+      });
+
+      function formatMetrics(json: string | null): string {
+        if (!json) return '';
+        try {
+          const obj = JSON.parse(json);
+          return Object.entries(obj).map(([k, v]) => `${k}: ${v}`).join(' · ');
+        } catch {
+          return '';
+        }
+      }
+
+      async function loadPending() {
+        const res = await fetch('/api/admin/stories?status=pending', { headers: authHeaders() });
+        if (res.status === 401) return;
+        const { stories } = await res.json();
+        const list = document.getElementById('pending-list')!;
+        const empty = document.getElementById('pending-empty')!;
+        empty.hidden = stories.length > 0;
+        list.innerHTML = stories
+          .map(
+            (s: any) => `
+          <div class="story-card" data-id="${s.id}">
+            <span class="project-tag">${s.project_name ?? s.project_slug ?? ''}</span>
+            <strong>${s.title}</strong>
+            <p>${s.summary}</p>
+            ${formatMetrics(s.metrics_json) ? `<p class="metrics">${formatMetrics(s.metrics_json)}</p>` : ''}
+            <a href="${s.source_url}" target="_blank" rel="noopener">${s.source_url}</a>
+            <div class="actions">
+              <button data-action="approve" class="btn-approve">อนุมัติ</button>
+              <button data-action="reject" class="btn-reject">ปฏิเสธ</button>
+            </div>
+          </div>`
+          )
+          .join('');
+        list.querySelectorAll('.story-card').forEach((card) => {
+          const id = Number((card as HTMLElement).dataset.id);
+          card.querySelector('[data-action=approve]')!.addEventListener('click', () => act(id, 'approve'));
+          card.querySelector('[data-action=reject]')!.addEventListener('click', () => act(id, 'reject'));
+        });
+      }
+
+      async function act(id: number, action: 'approve' | 'reject') {
+        const res = await fetch('/api/admin/stories', {
+          method: 'POST',
+          headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, action }),
+        });
+        if (!res.ok) return alert('ทำรายการไม่สำเร็จ');
+        loadAll();
+      }
+
+      async function loadAllStories() {
+        const res = await fetch('/api/admin/stories', { headers: authHeaders() });
+        if (res.status === 401) return;
+        const { stories } = await res.json();
+        const tbody = document.querySelector('#table-all tbody')!;
+        tbody.innerHTML = stories
+          .map((s: any) => `<tr><td>${s.id}</td><td>${s.project_name ?? s.project_slug ?? ''}</td><td>${s.title}</td><td>${s.status}</td></tr>`)
+          .join('');
+      }
+
+      async function loadAll() {
+        await loadPending();
+        await loadAllStories();
+      }
+      loadAll();
+    </script>
+
+    <style is:global>
+      :root {
+        --bg-void: #0e1008; --bg-panel: #161a0c; --bg-surface: #1e2414; --bg-hover: #252e18;
+        --border-dim: rgba(140,160,80,0.14); --border-card: rgba(140,160,80,0.24); --border-bright: rgba(180,200,80,0.55);
+        --cyan: #c8a832; --green: #7ab648; --green-dim: rgba(122,182,72,0.15);
+        --amber: #d4841a; --red: #c23232; --red-dim: rgba(194,50,50,0.15);
+        --text-primary: rgba(235,225,200,0.94); --text-secondary: rgba(197,187,160,0.68); --text-muted: rgba(150,140,110,0.55);
+        --font-display: 'Rajdhani', sans-serif; --font-ui: 'Inter', sans-serif;
+        --font-data: 'JetBrains Mono', monospace; --font-thai: 'Sarabun', sans-serif;
+        --radius-sm: 4px; --radius-md: 8px;
+        --shadow-card: 0 1px 8px rgba(0,0,0,0.5);
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg-void); color: var(--text-primary); font-family: var(--font-thai), var(--font-ui), sans-serif; line-height: 1.6; }
+      h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.4rem; margin: 0 0 0.5rem; }
+      .container { max-width: 1000px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+      .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.5rem; background: var(--bg-panel); border-bottom: 1px solid var(--border-card); flex-wrap: wrap; }
+      .brand { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; letter-spacing: 0.05em; display: flex; align-items: center; gap: 0.5rem; }
+      .brand .mark { color: var(--cyan); }
+      .admin-tag { font-family: var(--font-data); font-size: 0.65rem; color: var(--amber); border: 1px solid var(--amber); border-radius: var(--radius-sm); padding: 0.1rem 0.4rem; letter-spacing: 0.08em; }
+      .admin-nav { display: flex; gap: 1rem; }
+      .admin-nav a { font-size: 0.85rem; color: var(--text-secondary); }
+      .admin-nav a:hover { color: var(--cyan); }
+      .token-box { display: flex; gap: 0.5rem; }
+      .token-box input { background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.5rem 0.7rem; font-family: var(--font-data); font-size: 0.85rem; width: 200px; }
+      .eyebrow { font-family: var(--font-data); font-size: 0.7rem; letter-spacing: 0.15em; color: var(--text-muted); margin-bottom: 0.4rem; }
+      .hint { font-size: 0.85rem; color: var(--text-muted); margin: 0 0 1.25rem; }
+      .hint code { background: var(--bg-surface); padding: 0.1rem 0.4rem; border-radius: 4px; }
+      .panel { background: var(--bg-panel); border: 1px solid var(--border-card); border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: 1.75rem; margin-bottom: 1.5rem; }
+      .story-list { display: flex; flex-direction: column; gap: 1rem; }
+      .story-card { background: var(--bg-surface); border: 1px solid var(--border-card); border-radius: var(--radius-md); padding: 1rem 1.25rem; }
+      .story-card .project-tag { display: inline-block; font-size: 0.7rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cyan); border: 1px solid var(--border-card); border-radius: 999px; padding: 0.1rem 0.6rem; margin-bottom: 0.5rem; }
+      .story-card strong { display: block; margin-bottom: 0.25rem; }
+      .story-card p { margin: 0 0 0.5rem; color: var(--text-secondary); font-size: 0.9rem; }
+      .story-card .metrics { font-family: var(--font-data); font-size: 0.78rem; color: var(--text-muted); }
+      .story-card a { font-size: 0.82rem; }
+      .actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+      .btn-approve { background: var(--green-dim); border: 1px solid rgba(122,182,72,0.4); color: var(--green); border-radius: var(--radius-sm); padding: 0.4rem 0.9rem; font-size: 0.82rem; cursor: pointer; }
+      .btn-reject { background: var(--red-dim); border: 1px solid rgba(194,50,50,0.4); color: #f0a0a0; border-radius: var(--radius-sm); padding: 0.4rem 0.9rem; font-size: 0.82rem; cursor: pointer; }
+      .muted { color: var(--text-muted); font-size: 0.9rem; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+      th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border-dim); }
+      th { color: var(--text-muted); font-family: var(--font-data); font-size: 0.72rem; text-transform: uppercase; }
+    </style>
+  </body>
+</html>

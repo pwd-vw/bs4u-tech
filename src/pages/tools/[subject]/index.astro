@@ -1,0 +1,33 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getDb } from '../../../lib/db';
+import { getSubject, listTools } from '../../../lib/content';
+
+const { subject: subjectSlug } = Astro.params;
+const db = getDb(Astro.locals);
+const subject = await getSubject(db, subjectSlug!);
+if (!subject) return Astro.redirect('/foundations/', 302);
+
+const tools = await listTools(db, subjectSlug!);
+---
+<BaseLayout title={`เครื่องมือ — ${subject.name_th}`} description={`แค็ตตาล็อกเทคนิค ${subject.name_th} พร้อมสูตร คำอธิบาย และลิงก์ไปรันโค้ดจริงบน Colab`}>
+  <h1>เครื่องมือ — {subject.name_th}</h1>
+  <p class="intro">แค็ตตาล็อกเทคนิคพร้อมสูตร/สมการและแนวคิดเบื้องหลัง — กดเข้าไปดูรายละเอียดแล้วลองรันโค้ดจริงบน Google Colab ได้ทันที</p>
+  <ul class="tool-list">
+    {tools.map((t) => (
+      <li>
+        <a href={`/tools/${subject.slug}/${t.slug}/`}>
+          <h2>{t.title}</h2>
+        </a>
+      </li>
+    ))}
+  </ul>
+</BaseLayout>
+
+<style>
+  .intro { color: var(--muted); margin-bottom: 1.5rem; }
+  .tool-list { list-style: none; padding: 0; margin: 0; }
+  .tool-list a { display: block; padding: 1.5rem; background: var(--surface); border-radius: 12px; border: 1px solid rgba(255,255,255,0.06); transition: border-color 0.2s; }
+  .tool-list a:hover { border-color: var(--accent); text-decoration: none; }
+  .tool-list h2 { margin: 0; font-size: 1.25rem; }
+</style>

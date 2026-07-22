@@ -1,0 +1,375 @@
+import { marked } from 'marked';
+
+export function renderMarkdown(md: string): string {
+  return marked.parse(md, { async: false }) as string;
+}
+
+export interface Subject {
+  id: number;
+  slug: string;
+  name_th: string;
+  name_en: string;
+  description: string | null;
+  sort_order: number;
+  status: string;
+}
+
+export interface FoundationArticle {
+  id: number;
+  subject_id: number;
+  slug: string;
+  title: string;
+  summary: string | null;
+  body_md: string;
+  order_index: number | null;
+  colab_url: string | null;
+  github_url: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+  faq_json: string | null;
+  status: string;
+}
+
+export interface Tool {
+  id: number;
+  subject_id: number;
+  related_foundation_id: number | null;
+  slug: string;
+  title: string;
+  formula_snippet: string | null;
+  code_snippet: string | null;
+  body_md: string | null;
+  colab_url: string | null;
+  status: string;
+}
+
+export interface BlogPost {
+  id: number;
+  related_foundation_id: number | null;
+  slug: string;
+  title: string;
+  hook: string | null;
+  body_md: string;
+  dedup_criteria: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+  status: string;
+  published_at: string | null;
+}
+
+export interface Project {
+  id: number;
+  slug: string;
+  name: string;
+  subdomain_url: string;
+  description: string | null;
+  status: string;
+}
+
+export interface Story {
+  id: number;
+  project_id: number | null;
+  title: string;
+  summary: string;
+  metrics_json: string | null;
+  source_url: string;
+  is_featured: number;
+  submitted_at: string | null;
+  status: string;
+  project_name?: string;
+  project_slug?: string;
+}
+
+// ---------- Public reads ----------
+
+export async function listSubjects(db: D1Database): Promise<Subject[]> {
+  const { results } = await db
+    .prepare(`SELECT * FROM subjects WHERE status = 'active' ORDER BY sort_order, name_en`)
+    .all<Subject>();
+  return results;
+}
+
+export async function getSubject(db: D1Database, slug: string): Promise<Subject | null> {
+  return db.prepare(`SELECT * FROM subjects WHERE slug = ?`).bind(slug).first<Subject>();
+}
+
+export async function listFoundationArticles(db: D1Database, subjectSlug: string): Promise<FoundationArticle[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT fa.* FROM foundation_articles fa
+       JOIN subjects s ON s.id = fa.subject_id
+       WHERE s.slug = ? AND fa.status = 'published'
+       ORDER BY fa.order_index`
+    )
+    .bind(subjectSlug)
+    .all<FoundationArticle>();
+  return results;
+}
+
+export async function getFoundationArticle(
+  db: D1Database,
+  subjectSlug: string,
+  slug: string
+): Promise<{ article: FoundationArticle; prev: FoundationArticle | null; next: FoundationArticle | null } | null> {
+  const article = await db
+    .prepare(
+      `SELECT fa.* FROM foundation_articles fa
+       JOIN subjects s ON s.id = fa.subject_id
+       WHERE s.slug = ? AND fa.slug = ? AND fa.status = 'published'`
+    )
+    .bind(subjectSlug, slug)
+    .first<FoundationArticle>();
+  if (!article) return null;
+
+  const siblings = await listFoundationArticles(db, subjectSlug);
+  const idx = siblings.findIndex((a) => a.id === article.id);
+  return {
+    article,
+    prev: idx > 0 ? siblings[idx - 1] : null,
+    next: idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null,
+  };
+}
+
+export async function listTools(db: D1Database, subjectSlug: string): Promise<Tool[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT t.* FROM tools t
+       JOIN subjects s ON s.id = t.subject_id
+       WHERE s.slug = ? AND t.status = 'published'
+       ORDER BY t.title`
+    )
+    .bind(subjectSlug)
+    .all<Tool>();
+  return results;
+}
+
+export async function getTool(db: D1Database, subjectSlug: string, slug: string): Promise<Tool | null> {
+  return db
+    .prepare(
+      `SELECT t.* FROM tools t
+       JOIN subjects s ON s.id = t.subject_id
+       WHERE s.slug = ? AND t.slug = ? AND t.status = 'published'`
+    )
+    .bind(subjectSlug, slug)
+    .first<Tool>();
+}
+
+export async function listBlogPosts(db: D1Database): Promise<BlogPost[]> {
+  const { results } = await db
+    .prepare(`SELECT * FROM blog_posts WHERE status = 'published' ORDER BY related_foundation_id, id`)
+    .all<BlogPost>();
+  return results;
+}
+
+export async function getBlogPost(
+  db: D1Database,
+  slug: string
+): Promise<{ post: BlogPost; prev: BlogPost | null; next: BlogPost | null } | null> {
+  const post = await db
+    .prepare(`SELECT * FROM blog_posts WHERE slug = ? AND status = 'published'`)
+    .bind(slug)
+    .first<BlogPost>();
+  if (!post) return null;
+  const siblings = await listBlogPosts(db);
+  const idx = siblings.findIndex((p) => p.id === post.id);
+  return {
+    post,
+    prev: idx > 0 ? siblings[idx - 1] : null,
+    next: idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null,
+  };
+}
+
+export async function getRelatedFoundation(db: D1Database, id: number | null): Promise<FoundationArticle | null> {
+  if (!id) return null;
+  return db.prepare(`SELECT * FROM foundation_articles WHERE id = ?`).bind(id).first<FoundationArticle>();
+}
+
+export async function listPublishedStories(db: D1Database): Promise<Story[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT st.*, p.name AS project_name, p.slug AS project_slug
+       FROM stories st
+       LEFT JOIN projects p ON p.id = st.project_id
+       WHERE st.status = 'published'
+       ORDER BY st.is_featured DESC, st.submitted_at DESC`
+    )
+    .all<Story>();
+  return results;
+}
+
+// ---------- Spoke submission ----------
+
+export interface StorySubmission {
+  project_slug: string;
+  title: string;
+  summary: string;
+  metrics?: Record<string, unknown>;
+  source_url: string;
+}
+
+export async function insertPendingStory(db: D1Database, payload: StorySubmission): Promise<{ id: number } | null> {
+  const project = await db
+    .prepare(`SELECT id FROM projects WHERE slug = ?`)
+    .bind(payload.project_slug)
+    .first<{ id: number }>();
+  if (!project) return null;
+
+  const result = await db
+    .prepare(
+      `INSERT INTO stories (project_id, title, summary, metrics_json, source_url, is_featured, submitted_at, status)
+       VALUES (?, ?, ?, ?, ?, 0, datetime('now'), 'pending')`
+    )
+    .bind(project.id, payload.title, payload.summary, payload.metrics ? JSON.stringify(payload.metrics) : null, payload.source_url)
+    .run();
+  return { id: result.meta.last_row_id as number };
+}
+
+// ---------- Admin: reads (incl. drafts/pending) ----------
+
+export async function adminListFoundationArticles(db: D1Database): Promise<FoundationArticle[]> {
+  const { results } = await db.prepare(`SELECT * FROM foundation_articles ORDER BY subject_id, order_index`).all<FoundationArticle>();
+  return results;
+}
+
+export async function adminListTools(db: D1Database): Promise<Tool[]> {
+  const { results } = await db.prepare(`SELECT * FROM tools ORDER BY subject_id, title`).all<Tool>();
+  return results;
+}
+
+export async function adminListBlogPosts(db: D1Database): Promise<BlogPost[]> {
+  const { results } = await db.prepare(`SELECT * FROM blog_posts ORDER BY id`).all<BlogPost>();
+  return results;
+}
+
+export async function adminListStories(db: D1Database, status?: string): Promise<Story[]> {
+  const query = status
+    ? db.prepare(
+        `SELECT st.*, p.name AS project_name, p.slug AS project_slug FROM stories st
+         LEFT JOIN projects p ON p.id = st.project_id WHERE st.status = ? ORDER BY st.submitted_at DESC`
+      ).bind(status)
+    : db.prepare(
+        `SELECT st.*, p.name AS project_name, p.slug AS project_slug FROM stories st
+         LEFT JOIN projects p ON p.id = st.project_id ORDER BY st.submitted_at DESC`
+      );
+  const { results } = await query.all<Story>();
+  return results;
+}
+
+// ---------- Admin: writes ----------
+
+export async function adminUpsertSubject(db: D1Database, s: Partial<Subject> & { slug: string }) {
+  if (s.id) {
+    await db
+      .prepare(
+        `UPDATE subjects SET name_th=?, name_en=?, description=?, sort_order=?, status=? WHERE id=?`
+      )
+      .bind(s.name_th, s.name_en, s.description ?? null, s.sort_order ?? 0, s.status ?? 'active', s.id)
+      .run();
+    return { id: s.id };
+  }
+  const result = await db
+    .prepare(
+      `INSERT INTO subjects (slug, name_th, name_en, description, sort_order, status) VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    .bind(s.slug, s.name_th, s.name_en, s.description ?? null, s.sort_order ?? 0, s.status ?? 'active')
+    .run();
+  return { id: result.meta.last_row_id as number };
+}
+
+export async function adminUpsertFoundationArticle(db: D1Database, a: Partial<FoundationArticle> & { subject_id: number; slug: string }) {
+  if (a.id) {
+    await db
+      .prepare(
+        `UPDATE foundation_articles SET subject_id=?, slug=?, title=?, summary=?, body_md=?, order_index=?, colab_url=?, github_url=?, seo_title=?, seo_description=?, faq_json=?, status=?, updated_at=datetime('now') WHERE id=?`
+      )
+      .bind(
+        a.subject_id, a.slug, a.title, a.summary ?? null, a.body_md, a.order_index ?? null,
+        a.colab_url ?? null, a.github_url ?? null, a.seo_title ?? null, a.seo_description ?? null,
+        a.faq_json ?? null, a.status ?? 'draft', a.id
+      )
+      .run();
+    return { id: a.id };
+  }
+  const result = await db
+    .prepare(
+      `INSERT INTO foundation_articles (subject_id, slug, title, summary, body_md, order_index, colab_url, github_url, seo_title, seo_description, faq_json, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
+    )
+    .bind(
+      a.subject_id, a.slug, a.title, a.summary ?? null, a.body_md, a.order_index ?? null,
+      a.colab_url ?? null, a.github_url ?? null, a.seo_title ?? null, a.seo_description ?? null,
+      a.faq_json ?? null, a.status ?? 'draft'
+    )
+    .run();
+  return { id: result.meta.last_row_id as number };
+}
+
+export async function adminDeleteFoundationArticle(db: D1Database, id: number) {
+  await db.prepare(`DELETE FROM foundation_articles WHERE id = ?`).bind(id).run();
+}
+
+export async function adminUpsertTool(db: D1Database, t: Partial<Tool> & { subject_id: number; slug: string }) {
+  if (t.id) {
+    await db
+      .prepare(
+        `UPDATE tools SET subject_id=?, related_foundation_id=?, slug=?, title=?, formula_snippet=?, code_snippet=?, body_md=?, colab_url=?, status=? WHERE id=?`
+      )
+      .bind(
+        t.subject_id, t.related_foundation_id ?? null, t.slug, t.title, t.formula_snippet ?? null,
+        t.code_snippet ?? null, t.body_md ?? null, t.colab_url ?? null, t.status ?? 'draft', t.id
+      )
+      .run();
+    return { id: t.id };
+  }
+  const result = await db
+    .prepare(
+      `INSERT INTO tools (subject_id, related_foundation_id, slug, title, formula_snippet, code_snippet, body_md, colab_url, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      t.subject_id, t.related_foundation_id ?? null, t.slug, t.title, t.formula_snippet ?? null,
+      t.code_snippet ?? null, t.body_md ?? null, t.colab_url ?? null, t.status ?? 'draft'
+    )
+    .run();
+  return { id: result.meta.last_row_id as number };
+}
+
+export async function adminDeleteTool(db: D1Database, id: number) {
+  await db.prepare(`DELETE FROM tools WHERE id = ?`).bind(id).run();
+}
+
+export async function adminUpsertBlogPost(db: D1Database, b: Partial<BlogPost> & { slug: string }) {
+  if (b.id) {
+    await db
+      .prepare(
+        `UPDATE blog_posts SET related_foundation_id=?, slug=?, title=?, hook=?, body_md=?, dedup_criteria=?, seo_title=?, seo_description=?, status=?, published_at=? WHERE id=?`
+      )
+      .bind(
+        b.related_foundation_id ?? null, b.slug, b.title, b.hook ?? null, b.body_md,
+        b.dedup_criteria ?? null, b.seo_title ?? null, b.seo_description ?? null,
+        b.status ?? 'draft', b.published_at ?? null, b.id
+      )
+      .run();
+    return { id: b.id };
+  }
+  const result = await db
+    .prepare(
+      `INSERT INTO blog_posts (related_foundation_id, slug, title, hook, body_md, dedup_criteria, seo_title, seo_description, status, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      b.related_foundation_id ?? null, b.slug, b.title, b.hook ?? null, b.body_md,
+      b.dedup_criteria ?? null, b.seo_title ?? null, b.seo_description ?? null,
+      b.status ?? 'draft', b.published_at ?? null
+    )
+    .run();
+  return { id: result.meta.last_row_id as number };
+}
+
+export async function adminDeleteBlogPost(db: D1Database, id: number) {
+  await db.prepare(`DELETE FROM blog_posts WHERE id = ?`).bind(id).run();
+}
+
+export async function adminSetStoryStatus(db: D1Database, id: number, status: 'published' | 'rejected') {
+  await db.prepare(`UPDATE stories SET status = ? WHERE id = ?`).bind(status, id).run();
+}

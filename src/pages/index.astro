@@ -1,4 +1,5 @@
 ---
+export const prerender = true;
 import BaseLayout from '../layouts/BaseLayout.astro';
 
 const projects = [
@@ -89,12 +90,12 @@ const projects = [
     <h2 class="section-title">Computer Vision Lab</h2>
     <p class="lead-small">พื้นที่ทดลองและบทเรียน Computer Vision — เรียนรู้และฝึกปฏิบัติจากพื้นฐานไปจนถึงการประมวลผลภาพขั้นสูง พร้อมเครื่องมือปรับภาพด้วย filter บนเว็บ (ยังไม่ได้ตั้งชื่อโปรเจกต์)</p>
     <div class="cta">
-      <a href="/learn/" class="btn btn-primary">เริ่มเรียนหลักสูตร</a>
-      <a href="/tools/image-filter/" class="btn btn-secondary">ดูเบื้องหลัง Image Filter</a>
+      <a href="/foundations/computer-vision/" class="btn btn-primary">เริ่มเรียนพื้นฐาน</a>
+      <a href="/tools/computer-vision/image-filter/" class="btn btn-secondary">ดูเบื้องหลัง Image Filter</a>
     </div>
     <div class="cards">
-      <a href="/learn/" class="card">
-        <h3>หลักสูตร</h3>
+      <a href="/foundations/computer-vision/" class="card">
+        <h3>พื้นฐาน</h3>
         <p>บทเรียนเรียงจากง่ายไปยาก: Intro → Image basics → Filters → Detection → Deep Learning</p>
       </a>
       <a href="/tools/" class="card">

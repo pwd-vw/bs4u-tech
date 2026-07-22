@@ -15,10 +15,13 @@
     "deploy": "npm run build && npm run cf:deploy"
   },
   "dependencies": {
+    "@astrojs/cloudflare": "^11.2.0",
     "@cf-wasm/photon": "^0.3.4",
-    "astro": "^4.16.0"
+    "astro": "^4.16.0",
+    "marked": "^14.1.4"
   },
   "devDependencies": {
+    "gray-matter": "^4.0.3",
     "typescript": "^5.0.0",
     "wrangler": "^3.0.0"
   }

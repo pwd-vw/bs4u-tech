@@ -1,24 +1,31 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getDb } from '../../lib/db';
+import { listSubjects } from '../../lib/content';
+
+const subjects = await listSubjects(getDb(Astro.locals));
 ---
-<BaseLayout title="เครื่องมือ" description="แค็ตตาล็อกเทคนิค Computer Vision พร้อมสูตร คำอธิบาย และลิงก์ไปรันโค้ดจริงบน Colab">
+<BaseLayout title="เครื่องมือ" description="แค็ตตาล็อกเทคนิค Computer Vision และวิชาอื่น ๆ พร้อมสูตร คำอธิบาย และลิงก์ไปรันโค้ดจริงบน Colab">
   <h1>เครื่องมือ</h1>
-  <p class="intro">แค็ตตาล็อกเทคนิค Computer Vision พร้อมสูตร/สมการและแนวคิดเบื้องหลัง — กดเข้าไปดูรายละเอียดแล้วลองรันโค้ดจริงบน Google Colab ได้ทันที</p>
-  <ul class="tool-list">
-    <li>
-      <a href="/tools/image-filter/">
-        <h2>Image Filter</h2>
-        <p>เบื้องหลัง filter (blur, edge detection, grayscale, sepia) — สูตร สมการ และลิงก์ไป Colab Notebook</p>
-      </a>
-    </li>
+  <p class="intro">แค็ตตาล็อกเทคนิคแบ่งตามวิชา — เลือกวิชาที่สนใจด้านล่าง</p>
+  <ul class="subject-list">
+    {subjects.map((s) => (
+      <li>
+        <a href={`/tools/${s.slug}/`}>
+          <strong>{s.name_th}</strong>
+          <span class="en">{s.name_en}</span>
+        </a>
+      </li>
+    ))}
   </ul>
 </BaseLayout>
 
 <style>
   .intro { color: var(--muted); margin-bottom: 1.5rem; }
-  .tool-list { list-style: none; padding: 0; margin: 0; }
-  .tool-list a { display: block; padding: 1.5rem; background: var(--surface); border-radius: 12px; border: 1px solid rgba(255,255,255,0.06); transition: border-color 0.2s; }
-  .tool-list a:hover { border-color: var(--accent); text-decoration: none; }
-  .tool-list h2 { margin: 0 0 0.5rem; font-size: 1.25rem; }
-  .tool-list p { margin: 0; color: var(--muted); }
+  .subject-list { list-style: none; padding: 0; margin: 0; }
+  .subject-list li { margin-bottom: 0.75rem; }
+  .subject-list a { display: block; padding: 1rem; background: var(--surface); border-radius: 10px; border: 1px solid rgba(255,255,255,0.06); transition: border-color 0.2s; }
+  .subject-list a:hover { border-color: var(--accent); text-decoration: none; }
+  .subject-list strong { font-size: 1.1rem; }
+  .subject-list .en { margin-left: 0.5rem; color: var(--muted); font-size: 0.85rem; }
 </style>

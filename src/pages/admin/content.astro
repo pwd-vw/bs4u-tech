@@ -1,0 +1,339 @@
+---
+export const prerender = false;
+// Standalone admin page — not linked from public nav, kept out of the sitemap via robots.txt.
+---
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Content Admin | BS4U Tech</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand"><span class="mark">⬡</span>BS4U Tech <span class="admin-tag">ADMIN</span></div>
+        <nav class="admin-nav">
+          <a href="/admin/content/">Content</a>
+          <a href="/admin/stories/">Stories</a>
+          <a href="/admin/media/">Media</a>
+        </nav>
+        <div class="token-box">
+          <input id="token-input" type="password" placeholder="Admin token" autocomplete="off" />
+          <button id="token-save" type="button">เข้าสู่ระบบ</button>
+        </div>
+      </header>
+
+      <main class="container">
+        <div class="tabs" id="tabs">
+          <button data-tab="subjects" class="tab active">Subjects</button>
+          <button data-tab="foundations" class="tab">Foundations</button>
+          <button data-tab="tools" class="tab">Tools</button>
+          <button data-tab="blog" class="tab">Blog</button>
+        </div>
+
+        <!-- SUBJECTS -->
+        <section class="panel tab-panel" data-panel="subjects">
+          <h1>Subjects</h1>
+          <form id="form-subjects" class="entity-form">
+            <input type="hidden" name="id" />
+            <div class="row">
+              <div class="field"><label>Slug</label><input name="slug" required /></div>
+              <div class="field"><label>ชื่อ (ไทย)</label><input name="name_th" required /></div>
+              <div class="field"><label>Name (EN)</label><input name="name_en" required /></div>
+            </div>
+            <div class="row">
+              <div class="field grow"><label>Description</label><input name="description" /></div>
+              <div class="field"><label>Sort order</label><input name="sort_order" type="number" value="0" /></div>
+              <div class="field">
+                <label>Status</label>
+                <select name="status"><option value="active">active</option><option value="coming_soon">coming_soon</option><option value="archived">archived</option></select>
+              </div>
+            </div>
+            <button type="submit" class="btn-primary">บันทึก</button>
+            <button type="button" class="btn-secondary" data-reset>ล้างฟอร์ม</button>
+          </form>
+          <div class="table-wrap"><table id="table-subjects"><thead><tr><th>ID</th><th>Slug</th><th>ชื่อ</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+        </section>
+
+        <!-- FOUNDATIONS -->
+        <section class="panel tab-panel" data-panel="foundations" hidden>
+          <h1>Foundation Articles</h1>
+          <form id="form-foundations" class="entity-form">
+            <input type="hidden" name="id" />
+            <div class="row">
+              <div class="field"><label>Subject</label><select name="subject_id" class="subject-select" required></select></div>
+              <div class="field"><label>Slug</label><input name="slug" required /></div>
+              <div class="field"><label>Order index</label><input name="order_index" type="number" /></div>
+            </div>
+            <div class="field"><label>Title</label><input name="title" required /></div>
+            <div class="field"><label>Summary</label><input name="summary" /></div>
+            <div class="row">
+              <div class="field grow"><label>Colab URL</label><input name="colab_url" /></div>
+              <div class="field grow"><label>GitHub URL</label><input name="github_url" /></div>
+              <div class="field">
+                <label>Status</label>
+                <select name="status"><option value="draft">draft</option><option value="published">published</option></select>
+              </div>
+            </div>
+            <div class="field"><label>Body (Markdown)</label><textarea name="body_md" rows="10" required></textarea></div>
+            <button type="submit" class="btn-primary">บันทึก</button>
+            <button type="button" class="btn-secondary" data-reset>ล้างฟอร์ม</button>
+          </form>
+          <div class="table-wrap"><table id="table-foundations"><thead><tr><th>ID</th><th>Subject</th><th>#</th><th>Slug</th><th>Title</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+        </section>
+
+        <!-- TOOLS -->
+        <section class="panel tab-panel" data-panel="tools" hidden>
+          <h1>Tools</h1>
+          <form id="form-tools" class="entity-form">
+            <input type="hidden" name="id" />
+            <div class="row">
+              <div class="field"><label>Subject</label><select name="subject_id" class="subject-select" required></select></div>
+              <div class="field"><label>Slug</label><input name="slug" required /></div>
+              <div class="field">
+                <label>Status</label>
+                <select name="status"><option value="draft">draft</option><option value="published">published</option></select>
+              </div>
+            </div>
+            <div class="field"><label>Title</label><input name="title" required /></div>
+            <div class="field"><label>Colab URL</label><input name="colab_url" /></div>
+            <div class="row">
+              <div class="field grow"><label>Formula snippet</label><input name="formula_snippet" /></div>
+              <div class="field grow"><label>Code snippet</label><input name="code_snippet" /></div>
+            </div>
+            <div class="field"><label>Body (Markdown, optional — long-form catalog content)</label><textarea name="body_md" rows="10"></textarea></div>
+            <button type="submit" class="btn-primary">บันทึก</button>
+            <button type="button" class="btn-secondary" data-reset>ล้างฟอร์ม</button>
+          </form>
+          <div class="table-wrap"><table id="table-tools"><thead><tr><th>ID</th><th>Subject</th><th>Slug</th><th>Title</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+        </section>
+
+        <!-- BLOG -->
+        <section class="panel tab-panel" data-panel="blog" hidden>
+          <h1>Blog Posts</h1>
+          <form id="form-blog" class="entity-form">
+            <input type="hidden" name="id" />
+            <div class="row">
+              <div class="field"><label>Slug</label><input name="slug" required /></div>
+              <div class="field"><label>Related foundation ID</label><input name="related_foundation_id" type="number" /></div>
+              <div class="field">
+                <label>Status</label>
+                <select name="status"><option value="draft">draft</option><option value="published">published</option></select>
+              </div>
+            </div>
+            <div class="field"><label>Title</label><input name="title" required /></div>
+            <div class="field"><label>Hook</label><input name="hook" /></div>
+            <div class="field"><label>เกณฑ์กันซ้ำ (dedup_criteria)</label><input name="dedup_criteria" /></div>
+            <div class="field"><label>Body (Markdown)</label><textarea name="body_md" rows="10" required></textarea></div>
+            <button type="submit" class="btn-primary">บันทึก</button>
+            <button type="button" class="btn-secondary" data-reset>ล้างฟอร์ม</button>
+          </form>
+          <div class="table-wrap"><table id="table-blog"><thead><tr><th>ID</th><th>Slug</th><th>Title</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      const TOKEN_KEY = 'bs4u_admin_token';
+      const tokenInput = document.getElementById('token-input') as HTMLInputElement;
+      const tokenSave = document.getElementById('token-save') as HTMLButtonElement;
+      tokenInput.value = sessionStorage.getItem(TOKEN_KEY) || '';
+      function authHeaders(): Record<string, string> {
+        return { Authorization: `Bearer ${sessionStorage.getItem(TOKEN_KEY) || ''}` };
+      }
+      tokenSave.addEventListener('click', () => {
+        sessionStorage.setItem(TOKEN_KEY, tokenInput.value.trim());
+        loadAll();
+      });
+
+      // Tabs
+      const tabs = document.querySelectorAll<HTMLButtonElement>('.tab');
+      const panels = document.querySelectorAll<HTMLElement>('.tab-panel');
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          tabs.forEach((t) => t.classList.remove('active'));
+          tab.classList.add('active');
+          panels.forEach((p) => (p.hidden = p.dataset.panel !== tab.dataset.tab));
+        });
+      });
+
+      let subjects: any[] = [];
+
+      function fillSubjectSelects() {
+        document.querySelectorAll<HTMLSelectElement>('.subject-select').forEach((sel) => {
+          sel.innerHTML = subjects.map((s) => `<option value="${s.id}">${s.name_th} (${s.slug})</option>`).join('');
+        });
+      }
+
+      function bindForm(name: string, endpoint: string, onSaved: () => void) {
+        const form = document.getElementById(`form-${name}`) as HTMLFormElement;
+        form.querySelector('[data-reset]')!.addEventListener('click', () => {
+          form.reset();
+          (form.querySelector('[name=id]') as HTMLInputElement).value = '';
+        });
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(form);
+          const body: Record<string, any> = {};
+          for (const [k, v] of fd.entries()) {
+            if (v === '') continue;
+            body[k] = k.endsWith('_id') || k === 'order_index' || k === 'sort_order' ? Number(v) : v;
+          }
+          const res = await fetch(endpoint, { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+          if (res.status === 401) return alert('Token ไม่ถูกต้อง');
+          if (!res.ok) return alert('บันทึกไม่สำเร็จ: ' + (await res.text()));
+          form.reset();
+          (form.querySelector('[name=id]') as HTMLInputElement).value = '';
+          onSaved();
+        });
+      }
+
+      function editRow(name: string, row: Record<string, any>) {
+        const form = document.getElementById(`form-${name}`) as HTMLFormElement;
+        for (const [k, v] of Object.entries(row)) {
+          const field = form.elements.namedItem(k) as HTMLInputElement | HTMLSelectElement | null;
+          if (field) field.value = v ?? '';
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      async function deleteRow(endpoint: string, id: number, reload: () => void) {
+        if (!confirm('ลบรายการนี้ใช่หรือไม่?')) return;
+        const res = await fetch(`${endpoint}?id=${id}`, { method: 'DELETE', headers: authHeaders() });
+        if (res.status === 204) reload();
+        else alert('ลบไม่สำเร็จ: ' + (await res.text()));
+      }
+
+      async function loadSubjects() {
+        const res = await fetch('/api/admin/subjects', { headers: authHeaders() });
+        if (res.status === 401) return;
+        const data = await res.json();
+        subjects = data.subjects;
+        fillSubjectSelects();
+        const tbody = document.querySelector('#table-subjects tbody')!;
+        tbody.innerHTML = subjects
+          .map((s) => `<tr><td>${s.id}</td><td>${s.slug}</td><td>${s.name_th}</td><td>${s.status}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`)
+          .join('');
+        tbody.querySelectorAll('tr').forEach((tr, i) => {
+          tr.querySelector('[data-edit]')!.addEventListener('click', () => editRow('subjects', subjects[i]));
+          tr.querySelector('[data-del]')!.addEventListener('click', () => deleteRow('/api/admin/subjects', subjects[i].id, loadSubjects));
+        });
+      }
+
+      async function loadFoundations() {
+        const res = await fetch('/api/admin/foundations', { headers: authHeaders() });
+        if (res.status === 401) return;
+        const data = await res.json();
+        const rows = data.articles;
+        const tbody = document.querySelector('#table-foundations tbody')!;
+        tbody.innerHTML = rows
+          .map((a: any) => {
+            const subj = subjects.find((s) => s.id === a.subject_id);
+            return `<tr><td>${a.id}</td><td>${subj?.slug ?? a.subject_id}</td><td>${a.order_index ?? ''}</td><td>${a.slug}</td><td>${a.title}</td><td>${a.status}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`;
+          })
+          .join('');
+        tbody.querySelectorAll('tr').forEach((tr, i) => {
+          tr.querySelector('[data-edit]')!.addEventListener('click', () => editRow('foundations', rows[i]));
+          tr.querySelector('[data-del]')!.addEventListener('click', () => deleteRow('/api/admin/foundations', rows[i].id, loadFoundations));
+        });
+      }
+
+      async function loadTools() {
+        const res = await fetch('/api/admin/tools', { headers: authHeaders() });
+        if (res.status === 401) return;
+        const data = await res.json();
+        const rows = data.tools;
+        const tbody = document.querySelector('#table-tools tbody')!;
+        tbody.innerHTML = rows
+          .map((t: any) => {
+            const subj = subjects.find((s) => s.id === t.subject_id);
+            return `<tr><td>${t.id}</td><td>${subj?.slug ?? t.subject_id}</td><td>${t.slug}</td><td>${t.title}</td><td>${t.status}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`;
+          })
+          .join('');
+        tbody.querySelectorAll('tr').forEach((tr, i) => {
+          tr.querySelector('[data-edit]')!.addEventListener('click', () => editRow('tools', rows[i]));
+          tr.querySelector('[data-del]')!.addEventListener('click', () => deleteRow('/api/admin/tools', rows[i].id, loadTools));
+        });
+      }
+
+      async function loadBlog() {
+        const res = await fetch('/api/admin/blog', { headers: authHeaders() });
+        if (res.status === 401) return;
+        const data = await res.json();
+        const rows = data.posts;
+        const tbody = document.querySelector('#table-blog tbody')!;
+        tbody.innerHTML = rows
+          .map((b: any) => `<tr><td>${b.id}</td><td>${b.slug}</td><td>${b.title}</td><td>${b.status}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`)
+          .join('');
+        tbody.querySelectorAll('tr').forEach((tr, i) => {
+          tr.querySelector('[data-edit]')!.addEventListener('click', () => editRow('blog', rows[i]));
+          tr.querySelector('[data-del]')!.addEventListener('click', () => deleteRow('/api/admin/blog', rows[i].id, loadBlog));
+        });
+      }
+
+      bindForm('subjects', '/api/admin/subjects', loadSubjects);
+      bindForm('foundations', '/api/admin/foundations', loadFoundations);
+      bindForm('tools', '/api/admin/tools', loadTools);
+      bindForm('blog', '/api/admin/blog', loadBlog);
+
+      async function loadAll() {
+        await loadSubjects();
+        await Promise.all([loadFoundations(), loadTools(), loadBlog()]);
+      }
+      loadAll();
+    </script>
+
+    <style is:global>
+      :root {
+        --bg-void: #0e1008; --bg-panel: #161a0c; --bg-surface: #1e2414; --bg-hover: #252e18;
+        --border-dim: rgba(140,160,80,0.14); --border-card: rgba(140,160,80,0.24); --border-bright: rgba(180,200,80,0.55);
+        --cyan: #c8a832; --green: #7ab648; --green-dim: rgba(122,182,72,0.15);
+        --amber: #d4841a; --red: #c23232; --red-dim: rgba(194,50,50,0.15);
+        --text-primary: rgba(235,225,200,0.94); --text-secondary: rgba(197,187,160,0.68); --text-muted: rgba(150,140,110,0.55);
+        --font-display: 'Rajdhani', sans-serif; --font-ui: 'Inter', sans-serif;
+        --font-data: 'JetBrains Mono', monospace; --font-thai: 'Sarabun', sans-serif;
+        --radius-sm: 4px; --radius-md: 8px;
+        --shadow-card: 0 1px 8px rgba(0,0,0,0.5);
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg-void); color: var(--text-primary); font-family: var(--font-thai), var(--font-ui), sans-serif; line-height: 1.6; }
+      h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.4rem; margin: 0 0 1rem; }
+      .container { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+      .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.5rem; background: var(--bg-panel); border-bottom: 1px solid var(--border-card); flex-wrap: wrap; }
+      .brand { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; letter-spacing: 0.05em; display: flex; align-items: center; gap: 0.5rem; }
+      .brand .mark { color: var(--cyan); }
+      .admin-tag { font-family: var(--font-data); font-size: 0.65rem; color: var(--amber); border: 1px solid var(--amber); border-radius: var(--radius-sm); padding: 0.1rem 0.4rem; letter-spacing: 0.08em; }
+      .admin-nav { display: flex; gap: 1rem; }
+      .admin-nav a { font-size: 0.85rem; color: var(--text-secondary); }
+      .admin-nav a:hover { color: var(--cyan); }
+      .token-box { display: flex; gap: 0.5rem; }
+      .token-box input { background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.5rem 0.7rem; font-family: var(--font-data); font-size: 0.85rem; width: 200px; }
+      .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+      .tab { background: var(--bg-panel); border: 1px solid var(--border-card); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.5rem 1rem; font-size: 0.85rem; cursor: pointer; }
+      .tab.active { color: var(--cyan); border-color: var(--border-bright); background: rgba(200,168,50,0.1); }
+      .panel { background: var(--bg-panel); border: 1px solid var(--border-card); border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: 1.75rem; margin-bottom: 1.5rem; }
+      .entity-form { margin-bottom: 1.5rem; }
+      .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+      .field { margin-bottom: 1rem; }
+      .field.grow { grid-column: span 1; }
+      .field label { display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.3rem; }
+      .field input, .field select, .field textarea { width: 100%; background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.55rem 0.7rem; font-family: var(--font-ui); font-size: 0.9rem; }
+      .field textarea { font-family: var(--font-data); font-size: 0.82rem; }
+      button { font-family: var(--font-ui); cursor: pointer; }
+      .btn-primary { background: rgba(200,168,50,0.15); border: 1px solid var(--border-bright); color: var(--cyan); border-radius: var(--radius-sm); padding: 0.6rem 1.3rem; font-weight: 700; font-size: 0.85rem; }
+      .btn-secondary { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.55rem 1rem; font-size: 0.85rem; margin-left: 0.5rem; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+      th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border-dim); }
+      th { color: var(--text-muted); font-family: var(--font-data); font-size: 0.72rem; text-transform: uppercase; }
+      td button { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.3rem 0.6rem; font-size: 0.78rem; }
+      td button:hover { border-color: var(--border-bright); color: var(--cyan); }
+    </style>
+  </body>
+</html>

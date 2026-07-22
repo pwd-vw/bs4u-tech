@@ -1,0 +1,36 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getDb } from '../../../lib/db';
+import { getTool, renderMarkdown } from '../../../lib/content';
+
+const { subject: subjectSlug, slug } = Astro.params;
+const db = getDb(Astro.locals);
+const tool = await getTool(db, subjectSlug!, slug!);
+if (!tool) return new Response(null, { status: 404, statusText: 'Not found' });
+
+const html = tool.body_md ? renderMarkdown(tool.body_md) : '';
+---
+<BaseLayout title={tool.title} description={`${tool.title} — สูตร สมการ และแนวคิดเบื้องหลัง พร้อมลิงก์ไปรันโค้ดจริงบน Colab`}>
+  <h1>{tool.title}</h1>
+  {tool.colab_url && (
+    <a href={tool.colab_url} target="_blank" rel="noopener" class="btn-colab">เปิด Colab Notebook: {tool.title} →</a>
+  )}
+  <div class="content" set:html={html} />
+</BaseLayout>
+
+<style>
+  .btn-colab {
+    display: inline-block; margin: 0.5rem 0 2rem; padding: 0.75rem 1.5rem;
+    background: var(--accent); color: #fff; border-radius: 8px; font-weight: 700;
+  }
+  .btn-colab:hover { background: var(--accent-hover); text-decoration: none; }
+  .content :global(h2) { font-size: 1.4rem; margin: 2rem 0 0.75rem; }
+  .content :global(h3) { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+  .content :global(p) { color: var(--muted); margin: 0 0 1rem; max-width: 75ch; }
+  .content :global(pre) {
+    background: var(--surface); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
+    padding: 0.9rem; overflow-x: auto; font-size: 0.85rem; margin: 0 0 0.75rem;
+  }
+  .content :global(code) { font-family: var(--font-data, monospace); }
+  .content :global(a) { color: var(--accent); }
+</style>

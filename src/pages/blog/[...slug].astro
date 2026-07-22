@@ -1,65 +1,51 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostNav from '../../components/PostNav.astro';
-import { getCollection } from 'astro:content';
+import { getDb } from '../../lib/db';
+import { getBlogPost, getRelatedFoundation, renderMarkdown } from '../../lib/content';
 
-export async function getStaticPaths() {
-  const posts = (await getCollection('blog')).sort((a, b) => a.data.chapter - b.data.chapter);
-  return posts.map((entry, i) => ({
-    params: { slug: entry.slug },
-    props: { entry, prevEntry: posts[i - 1] ?? null, nextEntry: posts[i + 1] ?? null },
-  }));
-}
+const { slug } = Astro.params;
+const db = getDb(Astro.locals);
+const result = await getBlogPost(db, slug!);
+if (!result) return new Response(null, { status: 404, statusText: 'Not found' });
 
-const { entry, prevEntry, nextEntry } = Astro.props;
-const { Content } = await entry.render();
-const { title, description, chapter } = entry.data;
-const prev = prevEntry ? { href: `/blog/${prevEntry.slug}/`, label: prevEntry.data.title } : null;
-const next = nextEntry ? { href: `/blog/${nextEntry.slug}/`, label: nextEntry.data.title } : null;
-
-// หา lesson ที่สอดคล้องกับ blog chapter นี้ เพื่อเชื่อมลิงก์ไปยังบทเรียน/Colab/GitHub
-const lessons = await getCollection('learn');
-const relatedLesson = lessons.find((lesson) => lesson.data.order === chapter);
-const lessonSlug = relatedLesson?.slug;
-const lessonColabUrl = relatedLesson?.data.colabUrl;
-const lessonGithubUrl = relatedLesson?.data.githubPath
-  ? `https://github.com/pwd-vw/computer-vision/tree/main/${relatedLesson.data.githubPath}`
-  : undefined;
+const { post, prev, next } = result;
+const foundation = await getRelatedFoundation(db, post.related_foundation_id);
+const html = renderMarkdown(post.body_md);
+const prevNav = prev ? { href: `/blog/${prev.slug}/`, label: prev.title } : null;
+const nextNav = next ? { href: `/blog/${next.slug}/`, label: next.title } : null;
 ---
-<BaseLayout
-  title={title}
-  description={description || `บทความโปรโมตบทเรียนที่ ${chapter} ในหลักสูตร Computer Vision`}
->
+<BaseLayout title={post.title} description={post.seo_description || post.hook || post.title}>
   <article class="blog-post">
     <header>
-      <p class="eyebrow">บทเรียนที่ {chapter}</p>
-      <h1>{title}</h1>
-      {description && <p class="summary">{description}</p>}
+      {foundation && <p class="eyebrow">บทเรียนที่ {foundation.order_index}</p>}
+      <h1>{post.title}</h1>
+      {post.hook && <p class="summary">{post.hook}</p>}
     </header>
-    {lessonSlug && (
+    {foundation && (
       <section class="related">
-        <h2>เรียนบทที่ {chapter} แบบเต็ม</h2>
+        <h2>เรียนบทที่ {foundation.order_index} แบบเต็ม</h2>
         <p>
           บทความนี้เชื่อมกับบทเรียนในหลักสูตรหลัก คุณสามารถเปิดดูเนื้อหาบทเรียน ตัวอย่างโค้ดบน GitHub
           และ Notebook บน Colab ได้จากลิงก์ด้านล่าง
         </p>
         <div class="buttons">
-          <a href={`/learn/${lessonSlug}/`} class="btn-link primary">ไปที่บทเรียน</a>
-          {lessonGithubUrl && (
-            <a href={lessonGithubUrl} target="_blank" rel="noopener" class="btn-link">
+          <a href={`/foundations/computer-vision/${foundation.slug}/`} class="btn-link primary">ไปที่บทเรียน</a>
+          {foundation.github_url && (
+            <a href={foundation.github_url} target="_blank" rel="noopener" class="btn-link">
               ดูโค้ดบน GitHub
             </a>
           )}
-          {lessonColabUrl && (
-            <a href={lessonColabUrl} target="_blank" rel="noopener" class="btn-link colab">
+          {foundation.colab_url && (
+            <a href={foundation.colab_url} target="_blank" rel="noopener" class="btn-link colab">
               Open in Colab
             </a>
           )}
         </div>
       </section>
     )}
-    <Content />
-    <PostNav indexHref="/blog/" indexLabel="สารบัญบล็อก" prev={prev} next={next} />
+    <div class="content" set:html={html} />
+    <PostNav indexHref="/blog/" indexLabel="สารบัญบล็อก" prev={prevNav} next={nextNav} />
   </article>
 </BaseLayout>
 
@@ -74,10 +60,10 @@ const lessonGithubUrl = relatedLesson?.data.githubPath
   }
   .blog-post h1 { margin: 0 0 0.5rem; }
   .summary { margin: 0; color: var(--muted); }
-  .blog-post :global(h2) { margin-top: 1.5rem; font-size: 1.25rem; }
-  .blog-post :global(h3) { margin-top: 1.25rem; font-size: 1.05rem; }
-  .blog-post :global(ul),
-  .blog-post :global(ol) { padding-left: 1.5rem; }
+  .content :global(h2) { margin-top: 1.5rem; font-size: 1.25rem; }
+  .content :global(h3) { margin-top: 1.25rem; font-size: 1.05rem; }
+  .content :global(ul),
+  .content :global(ol) { padding-left: 1.5rem; }
   .related { margin-bottom: 1.5rem; padding: 1rem; border-radius: 10px; background: var(--surface); border: 1px solid rgba(255,255,255,0.08); }
   .related h2 { margin-top: 0; margin-bottom: 0.5rem; }
   .related p { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.95rem; }
@@ -104,4 +90,3 @@ const lessonGithubUrl = relatedLesson?.data.githubPath
     border-color: var(--accent-hover);
   }
 </style>
-

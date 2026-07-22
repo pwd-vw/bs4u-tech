@@ -1,26 +1,7 @@
 import { defineCollection, z } from 'astro:content';
 
-const learnCollection = defineCollection({
-  type: 'content',
-  schema: z.object({
-    title: z.string(),
-    order: z.number(),
-    description: z.string().optional(),
-    githubPath: z.string().optional(),
-    colabUrl: z.string().url().optional(),
-  }),
-});
-
-const blogCollection = defineCollection({
-  type: 'content',
-  schema: z.object({
-    title: z.string(),
-    chapter: z.number(),
-    description: z.string().optional(),
-    sourcePath: z.string().optional(),
-  }),
-});
-
+// learn/blog/stories moved to D1 (see src/lib/content.ts) — tutorials stays as a
+// content collection per claude.md (lower priority, not part of this migration).
 const tutorialsCollection = defineCollection({
   type: 'content',
   schema: z.object({
@@ -33,19 +14,6 @@ const tutorialsCollection = defineCollection({
   }),
 });
 
-const storiesCollection = defineCollection({
-  type: 'content',
-  schema: z.object({
-    title: z.string(),
-    summary: z.string().optional(),
-    device: z.string().optional(),
-    githubUrl: z.string().url().optional(),
-  }),
-});
-
 export const collections = {
-  learn: learnCollection,
-  blog: blogCollection,
   tutorials: tutorialsCollection,
-  stories: storiesCollection,
 };

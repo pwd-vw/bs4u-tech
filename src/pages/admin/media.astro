@@ -17,6 +17,11 @@
     <div id="app">
       <header class="topbar">
         <div class="brand"><span class="mark">⬡</span>BS4U Tech <span class="admin-tag">ADMIN</span></div>
+        <nav class="admin-nav">
+          <a href="/admin/content/">Content</a>
+          <a href="/admin/stories/">Stories</a>
+          <a href="/admin/media/">Media</a>
+        </nav>
         <div class="token-box" id="token-box">
           <input id="token-input" type="password" placeholder="Admin token" autocomplete="off" />
           <button id="token-save" type="button">เข้าสู่ระบบ</button>
@@ -32,7 +37,8 @@
               <div class="field">
                 <label for="track">Track</label>
                 <select id="track" name="track" required>
-                  <option value="learn">learn</option>
+                  <option value="foundations">foundations</option>
+                  <option value="tools">tools</option>
                   <option value="blog">blog</option>
                   <option value="tutorials">tutorials</option>
                   <option value="stories">stories</option>
@@ -67,7 +73,8 @@
               <label for="filter-track">กรองตาม track</label>
               <select id="filter-track">
                 <option value="">ทั้งหมด</option>
-                <option value="learn">learn</option>
+                <option value="foundations">foundations</option>
+                <option value="tools">tools</option>
                 <option value="blog">blog</option>
                 <option value="tutorials">tutorials</option>
                 <option value="stories">stories</option>
@@ -258,6 +265,9 @@
       .brand { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; letter-spacing: 0.05em; display: flex; align-items: center; gap: 0.5rem; }
       .brand .mark { color: var(--cyan); }
       .admin-tag { font-family: var(--font-data); font-size: 0.65rem; color: var(--amber); border: 1px solid var(--amber); border-radius: var(--radius-sm); padding: 0.1rem 0.4rem; letter-spacing: 0.08em; }
+      .admin-nav { display: flex; gap: 1rem; }
+      .admin-nav a { font-size: 0.85rem; color: var(--text-secondary); }
+      .admin-nav a:hover { color: var(--cyan); }
       .token-box { display: flex; gap: 0.5rem; }
       .token-box input { background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.5rem 0.7rem; font-family: var(--font-data); font-size: 0.85rem; width: 220px; }
       .eyebrow { font-family: var(--font-data); font-size: 0.7rem; letter-spacing: 0.15em; color: var(--text-muted); margin-bottom: 0.4rem; }

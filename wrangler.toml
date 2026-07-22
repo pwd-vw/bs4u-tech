@@ -1,18 +1,27 @@
 # Cloudflare Pages: connect this project in dashboard or use direct upload:
 # npx wrangler pages deploy dist --project-name=bs4u-tech
-# For Pages Functions, place handlers under ./functions
+# SSR build (@astrojs/cloudflare) emits dist/_worker.js — Pages Functions in ./functions
+# are ignored once that exists, so all API routes live under src/pages/api/ instead.
 name = "bs4u-tech"
-compatibility_date = "2024-01-01"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = "dist"
 
-# R2 bucket for admin media uploads (used by functions/api/admin/media.ts)
+# R2 bucket for admin media uploads (used by src/pages/api/admin/media.ts)
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"
 bucket_name = "pwd-bucket"
 
-# Public base URL that serves objects from the bucket above (R2 custom domain)
+# D1 database for CMS content (subjects, foundation_articles, tools, blog_posts, projects, stories)
+[[d1_databases]]
+binding = "DB"
+database_name = "bs4u-tech-cms"
+database_id = "1d8f19c1-4a0e-463e-930c-61a4fecd1e20"
+
+# Public base URL that serves objects from the R2 bucket above (R2 custom domain)
 [vars]
 MEDIA_PUBLIC_BASE_URL = "https://asset.bs4u-tech.com"
 
-# Set the admin auth secret with:
+# Secrets to set before this works end-to-end:
 #   npx wrangler pages secret put ADMIN_TOKEN --project-name=bs4u-tech
+#   npx wrangler pages secret put SPOKE_SHARED_TOKEN --project-name=bs4u-tech
