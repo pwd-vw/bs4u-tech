@@ -1,0 +1,101 @@
+---
+interface NavItem {
+  href: string;
+  label: string;
+}
+interface Props {
+  indexHref: string;
+  indexLabel: string;
+  prev?: NavItem | null;
+  next?: NavItem | null;
+}
+const { indexHref, indexLabel, prev = null, next = null } = Astro.props;
+---
+<nav class="post-nav" aria-label="เนื้อหาก่อนหน้า/ถัดไป">
+  <div class="side prev-side">
+    {prev ? (
+      <a href={prev.href} class="nav-link prev">
+        <span class="dir">← ก่อนหน้า</span>
+        <span class="title">{prev.label}</span>
+      </a>
+    ) : (
+      <span class="nav-link disabled"><span class="dir">← ก่อนหน้า</span></span>
+    )}
+  </div>
+  <a href={indexHref} class="index-link">
+    <span class="mark">☰</span>{indexLabel}
+  </a>
+  <div class="side next-side">
+    {next ? (
+      <a href={next.href} class="nav-link next">
+        <span class="dir">ถัดไป →</span>
+        <span class="title">{next.label}</span>
+      </a>
+    ) : (
+      <span class="nav-link disabled"><span class="dir">ถัดไป →</span></span>
+    )}
+  </div>
+</nav>
+
+<style>
+  .post-nav {
+    margin-top: 2.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border-card, rgba(255,255,255,0.1));
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 1rem;
+    align-items: start;
+  }
+  .side { display: flex; min-width: 0; }
+  .next-side { justify-content: flex-end; }
+  .nav-link {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border-card, rgba(255,255,255,0.1));
+    border-radius: var(--radius-md, 8px);
+    max-width: 100%;
+    min-width: 0;
+  }
+  .nav-link:hover { border-color: var(--border-bright, var(--accent)); text-decoration: none; }
+  .nav-link.disabled { opacity: 0.35; }
+  .next-side .nav-link { text-align: right; align-items: flex-end; }
+  .dir {
+    font-family: var(--font-data, monospace);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .title {
+    font-size: 0.9rem;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 22ch;
+  }
+  .index-link {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.75rem 1rem;
+    font-family: var(--font-data, monospace);
+    font-size: 0.78rem;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    white-space: nowrap;
+    align-self: center;
+  }
+  .index-link:hover { color: var(--accent); text-decoration: none; }
+  .index-link .mark { color: var(--accent); }
+
+  @media (max-width: 640px) {
+    .post-nav { grid-template-columns: 1fr; }
+    .next-side { justify-content: flex-start; }
+    .next-side .nav-link { text-align: left; align-items: flex-start; }
+    .index-link { order: -1; justify-content: center; }
+  }
+</style>

@@ -1,18 +1,27 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostNav from '../../components/PostNav.astro';
 import { getCollection } from 'astro:content';
 
 export async function getStaticPaths() {
-  const tutorials = await getCollection('tutorials');
-  return tutorials.map((entry) => ({
+  const tutorials = (await getCollection('tutorials')).sort((a, b) => a.data.order - b.data.order);
+  // Same grouping/order as /tutorials/ index — Raspberry Pi 5 group, then Radxa DRAGON Q6A group.
+  const ordered = [
+    ...tutorials.filter((t) => t.data.device === 'raspberry-pi5'),
+    ...tutorials.filter((t) => t.data.device === 'radxa-dragon-q6a'),
+    ...tutorials.filter((t) => t.data.device === 'edge-generic'),
+  ];
+  return ordered.map((entry, i) => ({
     params: { slug: entry.slug },
-    props: { entry },
+    props: { entry, prevEntry: ordered[i - 1] ?? null, nextEntry: ordered[i + 1] ?? null },
   }));
 }
 
-const { entry } = Astro.props;
+const { entry, prevEntry, nextEntry } = Astro.props;
 const { Content } = await entry.render();
 const { title, description, device, level } = entry.data;
+const prev = prevEntry ? { href: `/tutorials/${prevEntry.slug}/`, label: prevEntry.data.title } : null;
+const next = nextEntry ? { href: `/tutorials/${nextEntry.slug}/`, label: nextEntry.data.title } : null;
 ---
 <BaseLayout
   title={title}
@@ -28,6 +37,7 @@ const { title, description, device, level } = entry.data;
       {description && <p class="summary">{description}</p>}
     </header>
     <Content />
+    <PostNav indexHref="/tutorials/" indexLabel="สารบัญ Tutorials" prev={prev} next={next} />
   </article>
 </BaseLayout>
 

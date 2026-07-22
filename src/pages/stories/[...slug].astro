@@ -1,18 +1,21 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostNav from '../../components/PostNav.astro';
 import { getCollection } from 'astro:content';
 
 export async function getStaticPaths() {
-  const stories = await getCollection('stories');
-  return stories.map((entry) => ({
+  const stories = (await getCollection('stories')).sort((a, b) => a.data.title.localeCompare(b.data.title));
+  return stories.map((entry, i) => ({
     params: { slug: entry.slug },
-    props: { entry },
+    props: { entry, prevEntry: stories[i - 1] ?? null, nextEntry: stories[i + 1] ?? null },
   }));
 }
 
-const { entry } = Astro.props;
+const { entry, prevEntry, nextEntry } = Astro.props;
 const { Content } = await entry.render();
 const { title, summary, githubUrl } = entry.data;
+const prev = prevEntry ? { href: `/stories/${prevEntry.slug}/`, label: prevEntry.data.title } : null;
+const next = nextEntry ? { href: `/stories/${nextEntry.slug}/`, label: nextEntry.data.title } : null;
 ---
 <BaseLayout
   title={title}
@@ -29,6 +32,7 @@ const { title, summary, githubUrl } = entry.data;
       )}
     </header>
     <Content />
+    <PostNav indexHref="/stories/" indexLabel="สารบัญ Stories" prev={prev} next={next} />
   </article>
 </BaseLayout>
 

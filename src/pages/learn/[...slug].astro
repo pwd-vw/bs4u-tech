@@ -1,21 +1,24 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostNav from '../../components/PostNav.astro';
 import { getCollection } from 'astro:content';
 
 export async function getStaticPaths() {
-  const lessons = await getCollection('learn');
-  return lessons.map((entry) => ({
+  const lessons = (await getCollection('learn')).sort((a, b) => a.data.order - b.data.order);
+  return lessons.map((entry, i) => ({
     params: { slug: entry.slug },
-    props: { entry },
+    props: { entry, prevEntry: lessons[i - 1] ?? null, nextEntry: lessons[i + 1] ?? null },
   }));
 }
 
-const { entry } = Astro.props;
+const { entry, prevEntry, nextEntry } = Astro.props;
 const { Content } = await entry.render();
 const { title, description, githubPath, colabUrl } = entry.data;
 const githubFull = githubPath
   ? `https://github.com/pwd-vw/computer-vision/tree/main/${githubPath}`
   : null;
+const prev = prevEntry ? { href: `/learn/${prevEntry.slug}/`, label: prevEntry.data.title } : null;
+const next = nextEntry ? { href: `/learn/${nextEntry.slug}/`, label: nextEntry.data.title } : null;
 ---
 <BaseLayout title={title} description={description || title}>
   <article class="lesson">
@@ -35,6 +38,7 @@ const githubFull = githubPath
       {githubFull && <a href={githubFull} target="_blank" rel="noopener">ตัวอย่างโค้ด (GitHub)</a>}
       {colabUrl && <a href={colabUrl} target="_blank" rel="noopener">รันบน Google Colab</a>}
     </footer>
+    <PostNav indexHref="/learn/" indexLabel="สารบัญหลักสูตร" prev={prev} next={next} />
   </article>
 </BaseLayout>
 

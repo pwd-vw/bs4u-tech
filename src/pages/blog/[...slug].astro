@@ -1,18 +1,21 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostNav from '../../components/PostNav.astro';
 import { getCollection } from 'astro:content';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog');
-  return posts.map((entry) => ({
+  const posts = (await getCollection('blog')).sort((a, b) => a.data.chapter - b.data.chapter);
+  return posts.map((entry, i) => ({
     params: { slug: entry.slug },
-    props: { entry },
+    props: { entry, prevEntry: posts[i - 1] ?? null, nextEntry: posts[i + 1] ?? null },
   }));
 }
 
-const { entry } = Astro.props;
+const { entry, prevEntry, nextEntry } = Astro.props;
 const { Content } = await entry.render();
 const { title, description, chapter } = entry.data;
+const prev = prevEntry ? { href: `/blog/${prevEntry.slug}/`, label: prevEntry.data.title } : null;
+const next = nextEntry ? { href: `/blog/${nextEntry.slug}/`, label: nextEntry.data.title } : null;
 
 // หา lesson ที่สอดคล้องกับ blog chapter นี้ เพื่อเชื่อมลิงก์ไปยังบทเรียน/Colab/GitHub
 const lessons = await getCollection('learn');
@@ -56,6 +59,7 @@ const lessonGithubUrl = relatedLesson?.data.githubPath
       </section>
     )}
     <Content />
+    <PostNav indexHref="/blog/" indexLabel="สารบัญบล็อก" prev={prev} next={next} />
   </article>
 </BaseLayout>
 

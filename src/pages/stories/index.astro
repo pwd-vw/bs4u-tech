@@ -2,7 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
 
-const stories = await getCollection('stories');
+const stories = (await getCollection('stories')).sort((a, b) => a.data.title.localeCompare(b.data.title));
 ---
 <BaseLayout title="Stories & Community" description="ตัวอย่างโปรเจกต์ Edge AI จากทีม PWD Vision Works และผู้ใช้">
   <h1>Stories & Edge Projects</h1>
