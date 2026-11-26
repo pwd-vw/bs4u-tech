@@ -1,16 +1,18 @@
 ---
-export const prerender = true;
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getCollection } from 'astro:content';
+import { getDb } from '../../lib/db';
+import { listTutorials } from '../../lib/content';
 
-const tutorials = (await getCollection('tutorials')).sort((a, b) => a.data.order - b.data.order);
-const raspberryPi5 = tutorials.filter((t) => t.data.device === 'raspberry-pi5');
-const radxa = tutorials.filter((t) => t.data.device === 'radxa-dragon-q6a');
+const db = getDb(Astro.locals);
+const tutorials = await listTutorials(db);
+const raspberryPi5 = tutorials.filter((t) => t.device === 'raspberry-pi5');
+const radxa = tutorials.filter((t) => t.device === 'radxa-dragon-q6a');
+const general = tutorials.filter((t) => t.device !== 'raspberry-pi5' && t.device !== 'radxa-dragon-q6a');
 ---
 <BaseLayout title="Tutorials" description="Edge Computing, Raspberry Pi 5 และ Radxa DRAGON Q6A สำหรับ Computer Vision">
   <h1>Tutorials — Edge Computing & Devices</h1>
   <p class="intro">
-    แนวทางปฏิบัติสำหรับตั้งค่าอุปกรณ์ Edge (Raspberry Pi 5 และ Radxa DRAGON Q6A) เพื่อนำหลักสูตร Computer Vision
+    แนวทางปฏิบัติสำหรับตั้งค่าอุปกรณ์ Edge (Raspberry Pi 5 และ Radxa DRAGON Q6A) เพื่อประยุกต์ใช้ Computer Vision
     ไปใช้งานจริงในภาคสนาม และเชื่อมต่อกับเว็บ <code>bs4u-tech.com</code>.
   </p>
 
@@ -21,8 +23,8 @@ const radxa = tutorials.filter((t) => t.data.device === 'radxa-dragon-q6a');
         {raspberryPi5.map((item) => (
           <li>
             <a href={`/tutorials/${item.slug}/`}>
-              <strong>{item.data.title}</strong>
-              {item.data.description && <span class="desc">{item.data.description}</span>}
+              <strong>{item.title}</strong>
+              {item.description && <span class="desc">{item.description}</span>}
             </a>
           </li>
         ))}
@@ -37,8 +39,24 @@ const radxa = tutorials.filter((t) => t.data.device === 'radxa-dragon-q6a');
         {radxa.map((item) => (
           <li>
             <a href={`/tutorials/${item.slug}/`}>
-              <strong>{item.data.title}</strong>
-              {item.data.description && <span class="desc">{item.data.description}</span>}
+              <strong>{item.title}</strong>
+              {item.description && <span class="desc">{item.description}</span>}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )}
+
+  {general.length > 0 && (
+    <section class="group">
+      <h2>Software & General</h2>
+      <ol>
+        {general.map((item) => (
+          <li>
+            <a href={`/tutorials/${item.slug}/`}>
+              <strong>{item.title}</strong>
+              {item.description && <span class="desc">{item.description}</span>}
             </a>
           </li>
         ))}
@@ -68,4 +86,3 @@ const radxa = tutorials.filter((t) => t.data.device === 'radxa-dragon-q6a');
   .group strong { display: block; margin-bottom: 0.25rem; }
   .desc { font-size: 0.9rem; color: var(--muted); }
 </style>
-

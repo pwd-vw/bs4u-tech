@@ -1,9 +1,13 @@
 import type { APIContext } from 'astro';
+// Astro v6 removed Astro.locals.runtime.env — bindings now come from the
+// Workers runtime's own module instead. The `_locals` param is kept (unused)
+// so every call site (getDb(Astro.locals) / getDb(locals)) stays unchanged.
+import { env } from 'cloudflare:workers';
 
-export function getEnv(locals: APIContext['locals'] | App.Locals) {
-  return locals.runtime.env;
+export function getEnv(_locals?: APIContext['locals'] | App.Locals) {
+  return env;
 }
 
-export function getDb(locals: APIContext['locals'] | App.Locals): D1Database {
-  return locals.runtime.env.DB;
+export function getDb(_locals?: APIContext['locals'] | App.Locals): D1Database {
+  return env.DB;
 }

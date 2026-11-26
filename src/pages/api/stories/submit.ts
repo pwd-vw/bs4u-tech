@@ -6,14 +6,14 @@
  * before it shows up on the public /stories page.
  */
 import type { APIRoute } from 'astro';
+import { env } from 'cloudflare:workers';
 import { getDb } from '../../../lib/db';
 import { insertPendingStory, type StorySubmission } from '../../../lib/content';
 import { isAuthorized, unauthorized, jsonError, json } from '../../../lib/adminAuth';
 
 export const prerender = false;
 
-export const POST: APIRoute = async ({ request, locals }) => {
-  const env = locals.runtime.env;
+export const POST: APIRoute = async ({ request }) => {
   if (!isAuthorized(request, env.SPOKE_SHARED_TOKEN)) return unauthorized();
 
   let body: Partial<StorySubmission>;
@@ -28,7 +28,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return jsonError('project_slug, title, summary, and source_url are required');
   }
 
-  const result = await insertPendingStory(getDb(locals), {
+  const result = await insertPendingStory(getDb(), {
     project_slug,
     title,
     summary,

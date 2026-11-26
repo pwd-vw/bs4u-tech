@@ -1,0 +1,45 @@
+---
+import type { FaqItem } from '../lib/content';
+
+interface Props {
+  items: FaqItem[];
+}
+const { items } = Astro.props;
+---
+{items.length > 0 && (
+  <section class="faq-section" aria-label="คำถามที่พบบ่อย">
+    <h2>คำถามที่พบบ่อย</h2>
+    <div class="faq-list">
+      {items.map((item) => (
+        <details class="faq-item">
+          <summary>{item.q}</summary>
+          <p>{item.a}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+)}
+
+<style>
+  .faq-section { margin-top: 2rem; }
+  .faq-section h2 { font-size: 1.15rem; margin-bottom: 0.75rem; }
+  .faq-list { display: flex; flex-direction: column; gap: 0.5rem; }
+  .faq-item {
+    background: var(--surface);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+  }
+  .faq-item summary {
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .faq-item summary::-webkit-details-marker { display: none; }
+  .faq-item summary::before { content: '+'; color: var(--accent); flex: none; }
+  .faq-item[open] summary::before { content: '−'; }
+  .faq-item p { margin: 0.6rem 0 0; color: var(--muted); }
+</style>

@@ -9,16 +9,17 @@ const chapters = await Promise.all(
   posts.map(async (p) => ({ post: p, foundation: await getRelatedFoundation(db, p.related_foundation_id) }))
 );
 ---
-<BaseLayout title="บล็อก" description="บทความโปรโมตและสรุปหลักสูตร Computer Vision สำหรับแต่ละบทเรียน">
-  <h1>บล็อก Computer Vision</h1>
+<BaseLayout title="บล็อก" description="บันทึกจริงจากทุกโปรเจกต์ Computer Vision และ Edge AI ที่ทีม PWD Vision Works ลงมือทำ — ทุกปัญหา ทุกทางตัน และทุกวิธีแก้ที่เจอจริงหน้างาน">
+  <h1>Behind the Build — เรื่องจริงจากหน้างาน Computer Vision &amp; Edge AI</h1>
+  <p class="subheadline">บันทึกจริงจากทุกโปรเจกต์ที่เราลงมือทำ</p>
   <p class="intro">
-    บทความแต่ละตอนสรุปแนวคิดสำคัญของบทเรียนที่ 1–8 พร้อมไอเดียโปรเจกต์และการประยุกต์ใช้กับ Raspberry Pi และ Edge AI
+    สมุดบันทึกของทีม PWD Vision Works ที่เก็บทุกปัญหา ทุกทางตัน และทุกวิธีแก้ที่เจอจริงระหว่างสร้างโซลูชัน Computer Vision และ Edge AI — เรียนรู้ไปด้วยกันครับผม
   </p>
   <ol class="post-list">
     {chapters.map(({ post, foundation }) => (
       <li>
         <a href={`/blog/${post.slug}/`}>
-          <span class="chapter">บทที่ {foundation?.order_index ?? '—'}</span>
+          <span class="chapter">{foundation?.order_index ?? '—'}</span>
           <div>
             <strong>{post.title}</strong>
             {post.hook && <span class="desc">{post.hook}</span>}
@@ -30,6 +31,7 @@ const chapters = await Promise.all(
 </BaseLayout>
 
 <style>
+  .subheadline { color: var(--muted); font-size: 1.05rem; margin: 0.25rem 0 0.75rem; }
   .intro { color: var(--muted); margin-bottom: 1.5rem; }
   .post-list { list-style: none; padding: 0; margin: 0; }
   .post-list li { margin-bottom: 0.75rem; }

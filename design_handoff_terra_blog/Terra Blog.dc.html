@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg-void:#0e1008; --bg-panel:#161a0c; --bg-surface:#1e2414; --bg-hover:#252e18;
+      --border-dim: rgba(140,160,80,0.14); --border-card: rgba(140,160,80,0.24); --border-bright: rgba(180,200,80,0.55);
+      --cyan:#c8a832; --cyan-dim: rgba(200,168,50,0.65); --cyan-glow: 0 0 12px rgba(200,168,50,0.30); --cyan-glow-lg: 0 0 24px rgba(200,168,50,0.35);
+      --green:#7ab648; --green-dim: rgba(122,182,72,0.15);
+      --amber:#d4841a; --amber-dim: rgba(212,132,26,0.16);
+      --red:#c23232; --red-dim: rgba(194,50,50,0.15);
+      --text-primary: rgba(235,225,200,0.94); --text-secondary: rgba(197,187,160,0.68); --text-muted: rgba(150,140,110,0.55);
+      --mil-tan:#c4a882; --mil-sand:#d9c9a8;
+      --font-display:'Rajdhani',sans-serif; --font-ui:'Inter',sans-serif; --font-data:'JetBrains Mono',monospace; --font-thai:'Sarabun',sans-serif;
+      --radius-sm:4px; --radius-md:8px; --radius-lg:12px;
+      --shadow-card:0 1px 8px rgba(0,0,0,0.5);
+    }
+    *{box-sizing:border-box;}
+    body{margin:0;background:var(--bg-void);}
+    a{color:var(--cyan);text-decoration:none;}
+    a:hover{color:var(--mil-sand);text-decoration:underline;}
+    ::selection{background:rgba(200,168,50,0.35);}
+    @keyframes pulseDot{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.4;transform:scale(0.85);}}
+    @keyframes shimmerSweep{0%{background-position:-200% 0;}100%{background-position:200% 0;}}
+  </style>
+</helmet>
+
+<div style="min-height:100vh;background:var(--bg-void);color:var(--text-primary);font-family:var(--font-ui);font-size:15px;line-height:1.6;">
+
+  <!-- TOP NAV -->
+  <div style="position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 32px;height:68px;background:var(--bg-panel);border-bottom:1px solid var(--border-card);">
+    <div style="display:flex;align-items:center;gap:28px;">
+      <div onClick="{{ backToList }}" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+        <span style="font-size:22px;color:var(--cyan);">⬡</span>
+        <span style="font-family:var(--font-display);font-weight:700;font-size:22px;letter-spacing:0.08em;color:var(--text-primary);">TERRA</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <a href="https://terra.bs4u-tech.com" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:var(--radius-sm);color:var(--text-secondary);font-size:12px;letter-spacing:0.06em;font-weight:600;">
+          <span style="color:var(--cyan);">◉</span>HOME
+        </a>
+        <a href="https://terra.bs4u-tech.com/blueprint" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:var(--radius-sm);color:var(--text-secondary);font-size:12px;letter-spacing:0.06em;font-weight:600;">
+          <span style="color:var(--cyan);">◧</span>BLUEPRINT
+        </a>
+        <a href="https://terra.bs4u-tech.com/dashboard" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:var(--radius-sm);color:var(--text-secondary);font-size:12px;letter-spacing:0.06em;font-weight:600;">
+          <span style="color:var(--cyan);">▦</span>DASHBOARD
+        </a>
+        <div onClick="{{ backToList }}" style="cursor:pointer;display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:var(--radius-sm);background:rgba(200,168,50,0.12);border:1px solid var(--border-card);color:var(--text-primary);font-size:12px;letter-spacing:0.06em;font-weight:600;">
+          <span style="color:var(--cyan);">◎</span>BLOG
+        </div>
+        <a href="https://terra.bs4u-tech.com/lab" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:var(--radius-sm);color:var(--text-secondary);font-size:12px;letter-spacing:0.06em;font-weight:600;">
+          <span style="color:var(--cyan);">⊟</span>LAB
+        </a>
+      </div>
+    </div>
+    <a href="https://pwdvisionworks.com" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;padding:8px 16px;border:1px solid var(--border-bright);border-radius:var(--radius-sm);color:var(--cyan);font-size:12px;letter-spacing:0.06em;font-weight:700;white-space:nowrap;">
+      PWD VISION WORKS ⟶
+    </a>
+  </div>
+
+  <!-- ============ LIST VIEW ============ -->
+  <sc-if value="{{ isListView }}" hint-placeholder-val="{{ true }}">
+    <div>
+      <!-- HERO -->
+      <div style="max-width:1180px;margin:0 auto;padding:72px 32px 48px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:18px;">
+          <span style="width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;animation:pulseDot 2s infinite;"></span>
+          <span style="font-family:var(--font-data);font-size:12px;letter-spacing:0.12em;color:var(--green);">ACTIVE DEVELOPMENT · BUILD IN PUBLIC</span>
+        </div>
+        <h1 style="font-family:var(--font-display);font-weight:700;font-size:clamp(40px,7vw,76px);line-height:1.02;letter-spacing:0.01em;margin:0 0 20px;color:var(--text-primary);">TERRA Lab</h1>
+        <p style="max-width:680px;font-size:18px;color:var(--text-secondary);margin:0 0 28px;">
+          บันทึกการพัฒนาแพลตฟอร์ม Open Sensor สำหรับสวนลำไย ดงก๋ำ เชียงใหม่ — ตั้งแต่ ESP32 ตัวแรกจนถึงระบบ irrigation อัตโนมัติเต็มรูปแบบ เขียนโค้ด, ต่อวงจร, และแชร์ทุกความผิดพลาดที่เจอระหว่างทาง
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:32px;">
+          <sc-for list="{{ stackBadges }}" as="b" hint-placeholder-count="4">
+            <span style="padding:5px 12px;border-radius:var(--radius-sm);border:1px solid var(--border-card);background:var(--bg-panel);font-family:var(--font-data);font-size:12px;color:var(--mil-tan);letter-spacing:0.04em;">{{ b }}</span>
+          </sc-for>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <a href="https://terra.bs4u-tech.com/blueprint" target="_blank" rel="noopener" style="padding:10px 20px;border:1px solid var(--border-bright);border-radius:var(--radius-sm);color:var(--cyan);font-size:13px;font-weight:600;">ดู System Blueprint →</a>
+          <a href="https://terra.bs4u-tech.com/lab" target="_blank" rel="noopener" style="padding:10px 20px;border:1px solid var(--border-dim);border-radius:var(--radius-sm);color:var(--text-secondary);font-size:13px;font-weight:600;">แผนทดสอบเซนเซอร์ →</a>
+        </div>
+      </div>
+
+      <!-- FEATURED -->
+      <div style="max-width:1180px;margin:0 auto;padding:0 32px 56px;">
+        <div style="font-family:var(--font-data);font-size:11px;letter-spacing:0.15em;color:var(--text-muted);margin-bottom:14px;">LATEST EPISODE</div>
+        <div onClick="{{ featuredPost.onClick }}" style="cursor:pointer;display:grid;grid-template-columns:1.1fr 0.9fr;gap:0;background:var(--bg-panel);border:1px solid var(--border-card);border-radius:var(--radius-md);overflow:hidden;box-shadow:var(--shadow-card);">
+          <div style="padding:36px;display:flex;flex-direction:column;justify-content:center;gap:14px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-family:var(--font-data);font-size:12px;letter-spacing:0.1em;color:var(--cyan);">{{ featuredPost.epLabel }}</span>
+              <span style="padding:2px 8px;border-radius:var(--radius-sm);font-family:var(--font-data);font-size:10px;letter-spacing:0.06em;background:var(--green-dim);color:var(--green);border:1px solid rgba(122,182,72,0.35);">PUBLISHED</span>
+            </div>
+            <h2 style="margin:0;font-family:var(--font-display);font-weight:700;font-size:30px;line-height:1.15;color:var(--text-primary);">{{ featuredPost.title }}</h2>
+            <p style="margin:0;color:var(--text-secondary);font-size:15px;">{{ featuredPost.excerpt }}</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+              <sc-for list="{{ featuredPost.tagLabels }}" as="t" hint-placeholder-count="3">
+                <span style="padding:2px 9px;border-radius:var(--radius-sm);font-family:var(--font-data);font-size:10px;letter-spacing:0.05em;background:rgba(200,168,50,0.12);color:var(--cyan);border:1px solid var(--border-card);">{{ t }}</span>
+              </sc-for>
+            </div>
+            <div style="font-family:var(--font-data);font-size:12px;color:var(--text-muted);margin-top:6px;">{{ featuredPost.date }} · {{ featuredPost.readTime }}</div>
+          </div>
+          <div style="background:var(--bg-surface);border-left:1px solid var(--border-card);display:flex;align-items:center;justify-content:center;min-height:260px;">
+            <div style="border:1px dashed var(--border-bright);border-radius:var(--radius-sm);padding:20px;color:var(--text-muted);font-size:12px;text-align:center;max-width:220px;">
+              Hero image — wiring + ESP32-S3 board + TERRA branding
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FILTER + GRID -->
+      <div style="max-width:1180px;margin:0 auto;padding:0 32px 80px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:16px;">
+          <div style="font-family:var(--font-data);font-size:11px;letter-spacing:0.15em;color:var(--text-muted);">ALL EPISODES</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <sc-for list="{{ tagChips }}" as="chip" hint-placeholder-count="6">
+              <span onClick="{{ chip.onClick }}" style="cursor:pointer;padding:6px 14px;border-radius:var(--radius-sm);font-size:12px;font-weight:600;letter-spacing:0.03em;background:{{ chip.bg }};color:{{ chip.fg }};border:1px solid {{ chip.border }};">{{ chip.label }}</span>
+            </sc-for>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px;">
+          <sc-for list="{{ filteredPosts }}" as="post" hint-placeholder-count="6">
+            <div onClick="{{ post.onClick }}" style="cursor:pointer;display:flex;flex-direction:column;gap:12px;padding:22px;background:var(--bg-panel);border:1px solid var(--border-card);border-radius:var(--radius-md);box-shadow:var(--shadow-card);">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-family:var(--font-data);font-size:11px;letter-spacing:0.1em;color:var(--cyan);">{{ post.epLabel }}</span>
+                <span style="padding:2px 8px;border-radius:var(--radius-sm);font-family:var(--font-data);font-size:9px;letter-spacing:0.05em;background:{{ post.statusBg }};color:{{ post.statusColor }};border:1px solid {{ post.statusBorder }};">{{ post.statusLabel }}</span>
+              </div>
+              <h3 style="margin:0;font-family:var(--font-display);font-weight:600;font-size:19px;line-height:1.25;color:var(--text-primary);">{{ post.title }}</h3>
+              <p style="margin:0;color:var(--text-secondary);font-size:13px;flex:1;">{{ post.excerpt }}</p>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <sc-for list="{{ post.tagLabels }}" as="t" hint-placeholder-count="2">
+                  <span style="padding:2px 8px;border-radius:var(--radius-sm);font-family:var(--font-data);font-size:9px;letter-spacing:0.04em;background:rgba(200,168,50,0.10);color:var(--cyan);border:1px solid var(--border-dim);">{{ t }}</span>
+                </sc-for>
+              </div>
+              <div style="font-family:var(--font-data);font-size:11px;color:var(--text-muted);border-top:1px solid var(--border-dim);padding-top:10px;">{{ post.date }} · {{ post.readTime }}</div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+
+      <!-- CTA BAND -->
+      <div style="border-top:1px solid var(--border-card);background:var(--bg-panel);">
+        <div style="max-width:1180px;margin:0 auto;padding:48px 32px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px;">
+          <div>
+            <div style="font-family:var(--font-display);font-weight:700;font-size:22px;color:var(--text-primary);margin-bottom:6px;">อยากได้ระบบเซนเซอร์แบบนี้ในโปรเจกต์ของคุณ?</div>
+            <div style="color:var(--text-secondary);font-size:14px;">PWD Vision Works รับออกแบบและติดตั้งระบบ IoT / Edge AI ให้ลูกค้า — จากฮาร์ดแวร์ที่ใช้จริงใน TERRA</div>
+          </div>
+          <a href="https://pwdvisionworks.com" target="_blank" rel="noopener" style="padding:12px 22px;border-radius:var(--radius-sm);background:rgba(200,168,50,0.15);border:1px solid var(--border-bright);color:var(--cyan);font-weight:700;font-size:13px;white-space:nowrap;">ติดต่อ PWD Vision Works ⟶</a>
+        </div>
+      </div>
+
+      <!-- FOOTER -->
+      <div style="padding:32px;text-align:center;color:var(--text-muted);font-size:12px;font-family:var(--font-data);">
+        TERRA © 2026 — an open build-in-public project by PWD Vision Works · MIT Licensed
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ============ POST VIEW ============ -->
+  <sc-if value="{{ isPostView }}" hint-placeholder-val="{{ false }}">
+    <div style="max-width:820px;margin:0 auto;padding:56px 32px 100px;">
+      <div style="display:flex;align-items:center;gap:8px;font-family:var(--font-data);font-size:12px;color:var(--text-muted);margin-bottom:24px;">
+        <span onClick="{{ backToList }}" style="cursor:pointer;color:var(--cyan);">TERRA Lab</span>
+        <span>›</span>
+        <span>{{ currentPost.epLabel }}</span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+        <span style="font-family:var(--font-data);font-size:12px;letter-spacing:0.1em;color:var(--cyan);">{{ currentPost.epLabel }}</span>
+        <span style="padding:2px 8px;border-radius:var(--radius-sm);font-family:var(--font-data);font-size:10px;letter-spacing:0.05em;background:{{ currentPost.statusBg }};color:{{ currentPost.statusColor }};border:1px solid {{ currentPost.statusBorder }};">{{ currentPost.statusLabel }}</span>
+      </div>
+
+      <h1 style="margin:0 0 16px;font-family:var(--font-display);font-weight:700;font-size:clamp(28px,4vw,42px);line-height:1.15;color:var(--text-primary);">{{ currentPost.title }}</h1>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+        <sc-for list="{{ currentPost.tagLabels }}" as="t" hint-placeholder-count="3">
+          <span style="padding:2px 9px;border-radius:var(--radius-sm);font-family:var(--font-data);font-size:10px;letter-spacing:0.05em;background:rgba(200,168,50,0.12);color:var(--cyan);border:1px solid var(--border-card);">{{ t }}</span>
+        </sc-for>
+      </div>
+      <div style="font-family:var(--font-data);font-size:12px;color:var(--text-muted);margin-bottom:32px;">{{ currentPost.date }} · {{ currentPost.readTime }}</div>
+
+      <div style="display:flex;align-items:center;justify-content:center;min-height:220px;background:var(--bg-surface);border:1px solid var(--border-card);border-radius:var(--radius-md);margin-bottom:36px;">
+        <div style="border:1px dashed var(--border-bright);border-radius:var(--radius-sm);padding:18px 26px;color:var(--text-muted);font-size:12px;">Hero image — {{ currentPost.epLabel }} wiring / board photo</div>
+      </div>
+
+      <sc-for list="{{ currentPost.sections }}" as="sec" hint-placeholder-count="5">
+        <div style="margin-bottom:30px;">
+          <h3 style="font-family:var(--font-display);font-weight:600;font-size:20px;color:var(--text-primary);margin:0 0 10px;">{{ sec.heading }}</h3>
+          <sc-if value="{{ sec.isText }}" hint-placeholder-val="{{ true }}">
+            <p style="margin:0;color:var(--text-secondary);font-size:15.5px;line-height:1.75;white-space:pre-line;">{{ sec.body }}</p>
+          </sc-if>
+          <sc-if value="{{ sec.isCode }}" hint-placeholder-val="{{ false }}">
+            <pre style="margin:0;padding:18px;background:var(--bg-surface);border:1px solid var(--border-card);border-radius:var(--radius-sm);overflow-x:auto;font-family:var(--font-data);font-size:13px;color:var(--mil-sand);white-space:pre;">{{ sec.body }}</pre>
+          </sc-if>
+        </div>
+      </sc-for>
+
+      <sc-if value="{{ currentPost.hasProduct }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 24px;background:var(--bg-panel);border:1px solid var(--border-card);border-radius:var(--radius-md);margin:36px 0;">
+          <div>
+            <div style="font-family:var(--font-data);font-size:10px;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:4px;">HARDWARE USED IN THIS EPISODE</div>
+            <div style="font-family:var(--font-display);font-weight:600;font-size:17px;color:var(--text-primary);">{{ currentPost.productLabel }}</div>
+          </div>
+          <a href="{{ currentPost.productUrl }}" target="_blank" rel="noopener" style="padding:9px 18px;border-radius:var(--radius-sm);background:rgba(200,168,50,0.15);border:1px solid var(--border-bright);color:var(--cyan);font-weight:700;font-size:12px;white-space:nowrap;">ดูสินค้าที่ PWD Vision Works ⟶</a>
+        </div>
+      </sc-if>
+
+      <div style="display:flex;justify-content:space-between;gap:16px;margin-top:48px;padding-top:24px;border-top:1px solid var(--border-card);">
+        <sc-if value="{{ currentPost.hasPrev }}" hint-placeholder-val="{{ false }}">
+          <div onClick="{{ currentPost.prevOnClick }}" style="cursor:pointer;max-width:48%;">
+            <div style="font-family:var(--font-data);font-size:10px;color:var(--text-muted);margin-bottom:4px;">← PREV</div>
+            <div style="color:var(--cyan);font-size:14px;font-weight:600;">{{ currentPost.prevTitle }}</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ currentPost.hasNext }}" hint-placeholder-val="{{ false }}">
+          <div onClick="{{ currentPost.nextOnClick }}" style="cursor:pointer;max-width:48%;text-align:right;margin-left:auto;">
+            <div style="font-family:var(--font-data);font-size:10px;color:var(--text-muted);margin-bottom:4px;">NEXT →</div>
+            <div style="color:var(--cyan);font-size:14px;font-weight:600;">{{ currentPost.nextTitle }}</div>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+const TAG_LABELS = { rust:'Rust', sensors:'Sensors', networking:'Networking', mqtt:'MQTT', power:'Power', esp32:'ESP32' };
+
+const POSTS_RAW = [
+  {
+    id:'ep01a', epLabel:'EP01-A', published:true, featured:false,
+    title:'TERRA Project Intro — ทำไมต้องสร้างระบบ IoT สวนลำไย?',
+    excerpt:'ที่มาของโปรเจกต์ TERRA และแผนพัฒนาระบบ Smart Farm ตั้งแต่ต้นจนถึง AI สำหรับสวนลำไยดงก๋ำ 3 ไร่',
+    tags:[], date:'2 มี.ค. 2569', readTime:'6 min read',
+    sections:[
+      {heading:'ที่มาของโปรเจกต์', type:'text', body:'สวนลำไยดงก๋ำ เชียงใหม่ มีพื้นที่ราว 3 ไร่ที่ต้องรดน้ำและเฝ้าระวังสภาพดินด้วยมือทุกวัน TERRA เริ่มจากคำถามง่ายๆ ว่าถ้าเอาเซนเซอร์ราคาไม่แพงมาช่วยวัดความชื้นดินและสภาพอากาศ จะลดเวลาทำงานได้แค่ไหน'},
+      {heading:'เป้าหมาย 4 เฟส', type:'text', body:'แผนพัฒนาแบ่งเป็น 4 เฟส เริ่มจาก Rule-based automation (รดน้ำตาม threshold) ตามด้วย Anomaly detection, Predictive irrigation ด้วย ML และสุดท้ายคือ Computer Vision สำหรับตรวจสุขภาพต้นไม้ — ออกแบบ MQTT schema และ DB ให้รองรับการต่อยอดตั้งแต่วันแรก'},
+      {heading:'ทำไมต้อง Build in Public', type:'text', body:'ทุกขั้นตอน ทุกบั๊ก และโค้ดทั้งหมดจะถูกบันทึกไว้ที่นี่แบบเปิดเผย ภายใต้ MIT License เพื่อให้นักศึกษา นักประดิษฐ์ และทีมงานที่สนใจงาน IoT เกษตรสามารถเรียนรู้และต่อยอดได้ฟรี'}
+    ]
+  },
+  {
+    id:'ep01b', epLabel:'EP01-B', published:true, featured:false,
+    title:'ESP32-S3 Setup — ติดตั้ง Rust Toolchain ฉบับสมบูรณ์',
+    excerpt:'ตั้งแต่ต่อ USB ตรวจสอบชิป ติดตั้ง espup จนถึง flash โปรเจกต์ Rust แรกสำเร็จบน ESP32-S3',
+    tags:['rust','esp32'], date:'9 มี.ค. 2569', readTime:'9 min read',
+    sections:[
+      {heading:'ทำไมเลือก Rust แทน Arduino C++', type:'text', body:'field node ที่ต้องทำงานกลางแจ้งเป็นเดือนโดยไม่มีคนดูแลต้องการความน่าเชื่อถือสูง Rust ให้ memory safety แบบ compile-time ซึ่งช่วยตัดบั๊กประเภท buffer overflow ที่พบบ่อยใน embedded C ออกไปได้เยอะ'},
+      {heading:'ติดตั้ง Toolchain', type:'code', body:`# ติดตั้ง espup (ESP Rust toolchain manager)
+cargo install espup
+espup install
+
+# โหลด environment variables
+. $HOME/export-esp.sh
+
+# สร้างโปรเจกต์จาก template
+cargo generate esp-rs/esp-idf-template cargo
+
+# build + flash
+cargo build --release
+espflash flash target/xtensa-esp32s3-espidf/release/terra-node`},
+      {heading:'ปัญหาที่เจอ', type:'text', body:'บน Linux ต้องเพิ่มสิทธิ์ user เข้ากลุ่ม dialout ก่อนถึงจะเห็น /dev/ttyUSB0 ส่วนบน macOS ตัว driver CP210x ต้อง allow ใน System Settings > Privacy ก่อน espflash จะมองเห็นบอร์ด'},
+      {heading:'สรุป + Next Episode', type:'text', body:'เมื่อ toolchain พร้อมแล้ว EP02 จะเริ่มเขียน driver อ่านค่าจากเซนเซอร์ DHT ตัวแรกของ TERRA'}
+    ]
+  },
+  {
+    id:'ep02', epLabel:'EP02', published:true, featured:false,
+    title:'DHT11/22 Sensor — อ่านอุณหภูมิ & ความชื้นด้วย Rust',
+    excerpt:'เข้าใจ Single-Wire Protocol เขียน dht11.rs driver จาก scratch พร้อมวิเคราะห์ timing diagram',
+    tags:['rust','sensors'], date:'23 มี.ค. 2569', readTime:'11 min read',
+    sections:[
+      {heading:'Single-Wire Protocol ทำงานอย่างไร', type:'text', body:'DHT11/22 สื่อสารผ่านสายเดียว: MCU ดึงสายลง low 18ms เพื่อเริ่ม request จากนั้นเซนเซอร์ตอบกลับด้วย pulse ความยาวต่างกันแทนบิต 0 และ 1 รวม 40 บิตต่อการอ่านหนึ่งครั้ง'},
+      {heading:'เขียน Driver', type:'code', body:`pub struct Dht11<'a> { pin: PinDriver<'a, AnyIOPin, Output> }
+
+impl<'a> Dht11<'a> {
+    pub fn read(&mut self) -> Result<(f32, f32)> {
+        self.pin.set_low()?;
+        FreeRtos::delay_ms(18);
+        self.pin.set_high()?;
+        // อ่าน 40 บิตตาม pulse width ...
+        Ok((humidity, temperature))
+    }
+}`},
+      {heading:'ปัญหา Timing บน Async Runtime', type:'text', body:'ตอนแรกใช้ embassy async task อ่านค่า ผลคือ timing คลาดเคลื่อนเพราะ scheduler แทรกงานอื่นระหว่าง bit-bang วิธีแก้คือย้าย critical section ไปทำใน blocking task แยกต่างหาก'},
+      {heading:'ผลการทดสอบเบื้องต้น', type:'text', body:'เทียบ DHT11 กับ DHT22 วัดพร้อมกัน 1 ชั่วโมง DHT22 ให้ค่าที่นิ่งกว่าและ resolution ละเอียดกว่าเห็นได้ชัด — เหมาะเป็น weather node หลักของ TERRA ในระยะยาว'}
+    ]
+  },
+  {
+    id:'ep03', epLabel:'EP03', published:true, featured:false,
+    title:'WiFi Connection — เชื่อมต่อ Network & Use Cases 3 แบบ',
+    excerpt:'wifi.rs module, แก้ Stack Overflow ด้วย sdkconfig.defaults, เปรียบเทียบ HTTP/MQTT/WebSocket',
+    tags:['rust','networking'], date:'6 เม.ย. 2569', readTime:'10 min read',
+    sections:[
+      {heading:'โครงสร้าง wifi.rs', type:'text', body:'ใช้ esp-idf-svc::wifi ครอบการเชื่อมต่อไว้ใน module เดียว แยก config (SSID/Password) ออกจาก logic เพื่อให้สลับเครือข่ายระหว่าง dev กับ field ได้ง่าย'},
+      {heading:'แก้ปัญหา Stack Overflow', type:'text', body:'เจอ Guru Meditation Error ทันทีที่เชื่อม WiFi ต้นเหตุคือ default task stack เล็กเกินไปสำหรับ TLS handshake แก้โดยเพิ่ม CONFIG_ESP_MAIN_TASK_STACK_SIZE ใน sdkconfig.defaults เป็น 8192'},
+      {heading:'เทียบ 3 แนวทางส่งข้อมูล', type:'text', body:'HTTP polling เขียนง่ายแต่กิน battery มากเพราะต้องเปิด connection ใหม่ทุกครั้ง, MQTT ใช้ connection เดียวค้างไว้ เหมาะกับ telemetry ต่อเนื่อง, WebSocket ให้ latency ต่ำสุดแต่ซับซ้อนกว่าในการ implement reconnect'},
+      {heading:'ทางเลือกของ TERRA', type:'text', body:'เลือก MQTT เป็นเส้นทางหลักสำหรับ telemetry และเก็บ HTTP server ในเครื่องไว้สำหรับ debug — รายละเอียดอยู่ใน EP04'}
+    ]
+  },
+  {
+    id:'ep04', epLabel:'EP04', published:true, featured:true,
+    title:'HTTP Web Server — Serve Data จาก ESP32-S3 โดยตรง',
+    excerpt:'สร้าง embedded HTTP server, ใช้ AtomicI32 เก็บ state แบบ thread-safe, และ debug StoreProhibited crash',
+    tags:['rust','networking','esp32'], date:'20 เม.ย. 2569', readTime:'14 min read',
+    productLabel:'ESP32-S3 DevKit', productUrl:'https://pwdvisionworks.com',
+    sections:[
+      {heading:'บทนำ', type:'text', body:'ก่อนต่อ MQTT เข้ากับ Raspberry Pi ใน EP05 อยากมีทางเข้าถึงค่าเซนเซอร์แบบ local ก่อน เผื่อ WiFi หลุดหรือ broker ล่มกลางสนาม — HTTP server เล็กๆ บน ESP32-S3 เองตอบโจทย์นี้ได้ดีที่สุด'},
+      {heading:'Architecture', type:'text', body:'ใช้ esp-idf-svc::http::server::EspHttpServer ผูก route /status คืนค่า JSON ของอุณหภูมิ/ความชื้นล่าสุด และ /health สำหรับตรวจสถานะ node แบบง่ายจากมือถือในสนาม'},
+      {heading:'Code — Shared State', type:'code', body:`static SENSOR_VALUE: AtomicI32 = AtomicI32::new(0);
+
+let mut server = EspHttpServer::new(&Configuration::default())?;
+server.fn_handler("/status", Method::Get, |req| {
+    let v = SENSOR_VALUE.load(Ordering::Relaxed);
+    let body = format!("{{\\"soil_moisture\\": {}}}", v);
+    req.into_ok_response()?.write_all(body.as_bytes())
+})?;`},
+      {heading:'Debug: StoreProhibited Crash', type:'text', body:'ครั้งแรกที่ลอง capture ตัวแปร sensor ปกติ (ไม่ใช่ atomic) เข้าไปใน closure ของ handler เครื่อง reboot วนด้วย StoreProhibited exception — สาเหตุคือ closure เก็บ reference ที่ lifetime สั้นกว่า handler เอง แก้โดยเปลี่ยนมาใช้ static AtomicI32 ที่มี lifetime เท่าโปรแกรม'},
+      {heading:'TERRA Integration', type:'text', body:'endpoint /status นี้ถูกใช้เป็น healthcheck ก่อนเปิดใช้งาน MQTT จริงใน EP05 และยังเก็บไว้เป็นช่องทาง manual override สำหรับช่างภาคสนามกรณีที่ WiFi หลักของสวนมีปัญหา'},
+      {heading:'สรุป + Next Episode', type:'text', body:'พื้นฐาน HTTP server พร้อมแล้ว EP05 จะเชื่อมต่อ Mosquitto broker บน Raspberry Pi 5 และเริ่ม publish ข้อมูลตาม MQTT schema ของ TERRA อย่างเป็นทางการ'}
+    ]
+  },
+  {
+    id:'ep05', epLabel:'EP05', published:false, featured:false,
+    title:'MQTT Publisher — ส่งข้อมูล Sensor ไป Raspberry Pi',
+    excerpt:'เชื่อมต่อ Mosquitto broker และ publish farm/soil/node_01/data ตาม MQTT schema ของ TERRA',
+    tags:['mqtt','sensors'], date:'กำลังพัฒนา', readTime:'—',
+    sections:[{heading:'สถานะ', type:'text', body:'ตอนกำลังพัฒนาอยู่ — จะอัปเดตความคืบหน้าที่นี่เร็วๆ นี้ ติดตามได้ที่ System Blueprint สำหรับภาพรวมของทั้งระบบ'}]
+  },
+  {
+    id:'ep06', epLabel:'EP06', published:false, featured:false,
+    title:'Deep Sleep & Power Saving — Field Node Battery Life',
+    excerpt:'ลด power consumption สำหรับ node ที่ใช้แบตเตอรี่ในสนาม พร้อม wake-up timer',
+    tags:['power','esp32'], date:'กำลังพัฒนา', readTime:'—',
+    sections:[{heading:'สถานะ', type:'text', body:'ตอนกำลังพัฒนาอยู่ — จะอัปเดตความคืบหน้าที่นี่เร็วๆ นี้'}]
+  }
+];
+
+const TAG_CHIP_IDS = ['all','rust','sensors','networking','mqtt','power'];
+
+class Component extends DCLogic {
+  state = { view: 'list', activeTag: 'all', activePostId: null };
+
+  selectPost = (id) => { this.setState({ view: 'post', activePostId: id }); window.scrollTo(0,0); };
+  backToList = () => { this.setState({ view: 'list' }); window.scrollTo(0,0); };
+  setTag = (tag) => this.setState({ activeTag: tag });
+
+  enrichPost(p) {
+    const bg = p.published ? 'var(--green-dim)' : 'var(--amber-dim)';
+    const color = p.published ? 'var(--green)' : 'var(--amber)';
+    const border = p.published ? 'rgba(122,182,72,0.35)' : 'rgba(212,132,26,0.35)';
+    return {
+      ...p,
+      statusLabel: p.published ? 'PUBLISHED' : 'PLANNED',
+      statusBg: bg, statusColor: color, statusBorder: border,
+      tagLabels: p.tags.map(t => TAG_LABELS[t] || t),
+      onClick: () => this.selectPost(p.id)
+    };
+  }
+
+  renderVals() {
+    const enriched = POSTS_RAW.map(p => this.enrichPost(p));
+    const { view, activeTag, activePostId } = this.state;
+
+    const filteredPosts = activeTag === 'all' ? enriched : enriched.filter(p => p.tags.includes(activeTag));
+    const featured = enriched.find(p => p.featured) || enriched[0];
+
+    const tagChips = TAG_CHIP_IDS.map(id => {
+      const active = id === activeTag;
+      return {
+        id,
+        label: id === 'all' ? 'All' : (TAG_LABELS[id] || id),
+        onClick: () => this.setTag(id),
+        bg: active ? 'rgba(200,168,50,0.18)' : 'var(--bg-panel)',
+        fg: active ? 'var(--cyan)' : 'var(--text-secondary)',
+        border: active ? 'var(--border-bright)' : 'var(--border-card)'
+      };
+    });
+
+    let currentPost = null;
+    if (activePostId) {
+      const idx = enriched.findIndex(p => p.id === activePostId);
+      const base = enriched[idx];
+      const prev = enriched[idx - 1] || null;
+      const next = enriched[idx + 1] || null;
+      currentPost = {
+        ...base,
+        sections: base.sections.map(s => ({ ...s, isText: s.type === 'text', isCode: s.type === 'code' })),
+        hasProduct: !!base.productLabel,
+        hasPrev: !!prev, hasNext: !!next,
+        prevTitle: prev ? prev.title : '', nextTitle: next ? next.title : '',
+        prevOnClick: prev ? (() => this.selectPost(prev.id)) : (() => {}),
+        nextOnClick: next ? (() => this.selectPost(next.id)) : (() => {})
+      };
+    }
+
+    return {
+      isListView: view === 'list',
+      isPostView: view === 'post',
+      backToList: this.backToList,
+      stackBadges: ['ESP32', 'Rust', 'Raspberry Pi 5', 'Cloudflare Workers'],
+      featuredPost: featured,
+      tagChips,
+      filteredPosts,
+      currentPost: currentPost || {}
+    };
+  }
+}
+</script>
+</body>
+</html>

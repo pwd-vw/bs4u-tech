@@ -1,17 +1,15 @@
 /**
  * Admin media API — list / upload / delete objects in the MEDIA_BUCKET R2 bucket.
- * Auth: Authorization: Bearer <ADMIN_TOKEN> (set via `wrangler pages secret put ADMIN_TOKEN`).
+ * Auth: bs4u-auth shared session cookie (super_admin role, or 'www' admin_scopes) — see requireCmsAdmin.
  * Objects are keyed as `{track}/{slug}/{filename}` so the key alone carries track + slug.
  * JPEG/PNG uploads are transcoded to WebP on the way in to keep storage small; SVG and GIF
  * are stored as-is (SVG is already tiny and vector, GIF may be animated — Photon would flatten it).
- *
- * Ported from functions/api/admin/media.ts — Cloudflare Pages ignores functions/ entirely
- * once dist/_worker.js exists (SSR build), so this must live as an Astro endpoint instead.
  */
 import type { APIRoute } from 'astro';
+import { env } from 'cloudflare:workers';
 // @ts-ignore — Cloudflare Workers/Pages resolve workerd entry
 import { PhotonImage } from '@cf-wasm/photon/workerd';
-import { isAuthorized, unauthorized, jsonError, json } from '../../../lib/adminAuth';
+import { requireCmsAdmin, unauthorized, jsonError, json } from '../../../lib/adminAuth';
 
 export const prerender = false;
 
@@ -65,9 +63,8 @@ function toMediaItem(obj: R2Object, baseUrl: string) {
   };
 }
 
-export const GET: APIRoute = async ({ request, locals }) => {
-  const env = locals.runtime.env;
-  if (!isAuthorized(request, env.ADMIN_TOKEN)) return unauthorized();
+export const GET: APIRoute = async ({ request }) => {
+  if (!(await requireCmsAdmin(request, env))) return unauthorized();
 
   const url = new URL(request.url);
   const track = url.searchParams.get('track') || '';
@@ -80,9 +77,8 @@ export const GET: APIRoute = async ({ request, locals }) => {
   return json({ items, cursor: listed.truncated ? (listed as any).cursor : null, tracks: TRACKS });
 };
 
-export const POST: APIRoute = async ({ request, locals }) => {
-  const env = locals.runtime.env;
-  if (!isAuthorized(request, env.ADMIN_TOKEN)) return unauthorized();
+export const POST: APIRoute = async ({ request }) => {
+  if (!(await requireCmsAdmin(request, env))) return unauthorized();
 
   const formData = await request.formData();
   const file = formData.get('file') as File | null;
@@ -109,9 +105,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
   return json(toMediaItem(obj, env.MEDIA_PUBLIC_BASE_URL), 201);
 };
 
-export const DELETE: APIRoute = async ({ request, locals }) => {
-  const env = locals.runtime.env;
-  if (!isAuthorized(request, env.ADMIN_TOKEN)) return unauthorized();
+export const DELETE: APIRoute = async ({ request }) => {
+  if (!(await requireCmsAdmin(request, env))) return unauthorized();
 
   const url = new URL(request.url);
   const key = url.searchParams.get('key');

@@ -1,0 +1,422 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+export const prerender = true;
+---
+
+<BaseLayout
+  title="Thai License Plate Crop Tool"
+  description="เครื่องมือครอปป้ายทะเบียนรถไทยฟรีบนเบราว์เซอร์ — ลากกล่องเลือกป้าย ตั้งชื่อไฟล์ตามมาตรฐาน (ตัวอักษร_ตัวเลข_จังหวัด) แล้วดาวน์โหลดเป็นชุดข้อมูลสำหรับเทรนโมเดล License Plate Recognition ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการอัพโหลดรูปขึ้นเซิร์ฟเวอร์"
+  keywords="thai license plate dataset, LPR, license plate recognition, ป้ายทะเบียนไทย, crop tool, computer vision dataset"
+>
+  <h1>Thai License Plate Crop Tool</h1>
+  <p class="intro">
+    เครื่องมือช่วยเตรียมชุดข้อมูล (dataset) สำหรับเทรนโมเดล License Plate Recognition (LPR) ของป้ายทะเบียนไทย —
+    ลากกล่องเลือกตำแหน่งป้ายทะเบียนในรูป กรอกข้อความบนป้าย แล้วดาวน์โหลดภาพที่ครอปและตั้งชื่อไฟล์ตามมาตรฐานให้อัตโนมัติ
+    <strong>ทุกขั้นตอนทำงานในเบราว์เซอร์ของคุณเท่านั้น ไม่มีการส่งรูปขึ้นเซิร์ฟเวอร์</strong>
+  </p>
+
+  <section class="tool-panel">
+    <div class="step">
+      <label class="step-label">1. เลือกรูปภาพ (เลือกได้หลายไฟล์)</label>
+      <input type="file" id="fileInput" accept="image/*" multiple />
+      <div id="queueInfo" class="queue-info" hidden></div>
+    </div>
+
+    <div class="workspace" id="workspace" hidden>
+      <div class="canvas-col">
+        <label class="step-label">2. ลากกล่องล้อมป้ายทะเบียน</label>
+        <div class="canvas-wrap">
+          <canvas id="mainCanvas"></canvas>
+        </div>
+        <div class="nav-buttons">
+          <button type="button" id="prevBtn">◀ รูปก่อนหน้า</button>
+          <span id="posIndicator"></span>
+          <button type="button" id="nextBtn">รูปถัดไป ▶</button>
+        </div>
+      </div>
+
+      <div class="form-col">
+        <label class="step-label">3. พรีวิว (300×75)</label>
+        <canvas id="previewCanvas" width="300" height="75"></canvas>
+
+        <label class="step-label">4. ข้อความบนป้าย</label>
+        <div class="field">
+          <label for="consonants">ตัวอักษร (เช่น กข)</label>
+          <input type="text" id="consonants" placeholder="กข" />
+        </div>
+        <div class="field">
+          <label for="digits">ตัวเลข (เช่น 1234)</label>
+          <input type="text" id="digits" inputmode="numeric" placeholder="1234" />
+        </div>
+        <div class="field">
+          <label for="province">จังหวัด</label>
+          <select id="province">
+            <option value="">— เลือกจังหวัด —</option>
+          </select>
+        </div>
+
+        <div class="filename-preview" id="filenamePreview"></div>
+        <button type="button" id="saveBtn" disabled>💾 บันทึกและดาวน์โหลด</button>
+        <p id="errorMsg" class="error-msg" hidden></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="stats-panel" id="statsPanel" hidden>
+    <h2>สถิติของ session นี้</h2>
+    <p class="muted">นับเฉพาะรูปที่บันทึกในเซสชันนี้ (จะหายเมื่อรีเฟรชหน้า) — ตัวนับลำดับไฟล์เก็บไว้ใน localStorage ของเบราว์เซอร์นี้</p>
+    <div id="statsBody"></div>
+    <button type="button" id="resetCounterBtn" class="ghost-btn">รีเซ็ตตัวนับลำดับไฟล์</button>
+  </section>
+
+  <section class="content">
+    <h2>เบื้องหลังเครื่องมือนี้</h2>
+    <p>
+      การเทรนโมเดล License Plate Recognition ต้องการชุดข้อมูลภาพครอปเฉพาะบริเวณป้ายทะเบียน พร้อม label ที่ถูกต้อง
+      (ตัวอักษรทะเบียน ตัวเลข และชื่อจังหวัด) เครื่องมือนี้ทำสองอย่างพร้อมกัน: <strong>ครอปภาพ</strong> ด้วยการลากกล่องแล้วรีไซส์เป็นขนาดมาตรฐาน 300×75 พิกเซล
+      และ <strong>ตั้งชื่อไฟล์ตามมาตรฐาน</strong> รูปแบบ <code>{'{ตัวอักษร}_{ตัวเลข}_{จังหวัด}_{ลำดับ 6 หลัก}.jpg'}</code>
+      เช่น <code>กข_1234_เชียงใหม่_000001.jpg</code> — ชื่อไฟล์แบบนี้เก็บ ground-truth label ไว้ในตัวเอง ไม่ต้องมีไฟล์ label แยก
+    </p>
+    <h3>ทำไมต้องใช้ชื่อจังหวัดเต็ม</h3>
+    <p>
+      รายชื่อจังหวัดในตัวเลือกใช้ชื่อเต็มทั้ง 77 จังหวัด (เช่น <code>กรุงเทพมหานคร</code> ไม่ใช่ <code>กรุงเทพ</code>)
+      เพื่อให้ label สอดคล้องกันทุกภาพ — ความไม่สอดคล้องของชื่อจังหวัดเป็นสาเหตุทั่วไปที่ทำให้ dataset มี class ซ้ำซ้อนโดยไม่ตั้งใจ
+    </p>
+    <h3>ทำไมประมวลผลในเบราว์เซอร์เท่านั้น</h3>
+    <p>
+      การลากกล่องและครอป canvas เป็นงานคำนวณเบา ทำได้เร็วบนเบราว์เซอร์โดยตรงผ่าน Canvas API ไม่ต้องพึ่ง serverless function
+      รูปต้นฉบับของคุณจึงไม่ถูกส่งออกจากเครื่องเลย เหมาะกับข้อมูลที่อาจมีความเป็นส่วนตัว เช่น ภาพถ่ายรถที่ติดป้ายทะเบียนจริง
+    </p>
+  </section>
+</BaseLayout>
+
+<style>
+  .intro { color: var(--muted); margin-bottom: 1.5rem; max-width: 75ch; }
+  .intro strong { color: var(--text); }
+
+  .tool-panel {
+    background: var(--surface); border: 1px solid var(--border-card); border-radius: var(--radius-lg);
+    padding: 1.5rem; margin-bottom: 2rem;
+  }
+  .step-label { display: block; font-weight: 700; font-family: var(--font-display); margin-bottom: 0.5rem; letter-spacing: 0.02em; }
+  .step { margin-bottom: 1rem; }
+  input[type="file"] { color: var(--text); }
+  .queue-info { margin-top: 0.5rem; font-size: 0.85rem; color: var(--muted); font-family: var(--font-data); }
+
+  .workspace { display: grid; grid-template-columns: 1fr 280px; gap: 1.5rem; margin-top: 1.5rem; }
+  @media (max-width: 720px) { .workspace { grid-template-columns: 1fr; } }
+
+  .canvas-wrap {
+    border: 1px solid var(--border-dim); border-radius: var(--radius-md); overflow: hidden;
+    background: #000; display: inline-block; max-width: 100%;
+  }
+  #mainCanvas { display: block; max-width: 100%; cursor: crosshair; touch-action: none; }
+
+  .nav-buttons { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }
+  .nav-buttons span { font-family: var(--font-data); font-size: 0.85rem; color: var(--muted); }
+
+  .form-col { display: flex; flex-direction: column; gap: 0.5rem; }
+  #previewCanvas {
+    width: 100%; height: auto; aspect-ratio: 300 / 75; background: #000;
+    border: 1px solid var(--border-dim); border-radius: var(--radius-sm); image-rendering: pixelated;
+  }
+  .field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.4rem; }
+  .field label { font-size: 0.8rem; color: var(--muted); }
+  .field input, .field select {
+    background: var(--bg-void); border: 1px solid var(--border-dim); border-radius: var(--radius-sm);
+    color: var(--text); padding: 0.5rem 0.6rem; font-family: var(--font-data); font-size: 0.95rem;
+  }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
+
+  .filename-preview {
+    font-family: var(--font-data); font-size: 0.78rem; color: var(--accent);
+    word-break: break-all; min-height: 1.2em;
+  }
+  .error-msg { color: var(--red); font-size: 0.82rem; margin: 0; }
+
+  button {
+    font-family: var(--font-display); font-weight: 700; letter-spacing: 0.02em;
+    background: var(--accent); color: #0e1008; border: none; border-radius: var(--radius-md);
+    padding: 0.65rem 1rem; cursor: pointer; transition: background 0.15s;
+  }
+  button:hover:not(:disabled) { background: var(--accent-hover); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .nav-buttons button { background: var(--bg-hover); color: var(--text); border: 1px solid var(--border-dim); padding: 0.45rem 0.8rem; font-size: 0.85rem; }
+  .ghost-btn { background: transparent; border: 1px solid var(--border-dim); color: var(--muted); font-weight: 600; margin-top: 0.75rem; }
+
+  .stats-panel {
+    background: var(--surface); border: 1px solid var(--border-card); border-radius: var(--radius-lg);
+    padding: 1.5rem; margin-bottom: 2rem;
+  }
+  .stats-panel h2 { margin: 0 0 0.4rem; }
+  .stats-panel .muted { color: var(--muted); font-size: 0.85rem; margin: 0 0 1rem; }
+  .stat-row { display: grid; grid-template-columns: 160px 40px 1fr; align-items: center; gap: 0.6rem; font-family: var(--font-data); font-size: 0.82rem; margin-bottom: 0.3rem; }
+  .stat-bar-wrap { background: var(--bg-void); border-radius: 4px; overflow: hidden; height: 10px; }
+  .stat-bar { background: var(--accent); height: 100%; }
+
+  .content h2 { font-size: 1.4rem; margin: 2rem 0 0.75rem; }
+  .content h3 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+  .content p { color: var(--muted); margin: 0 0 1rem; max-width: 75ch; }
+  .content code { font-family: var(--font-data); color: var(--text); background: var(--bg-hover); padding: 0.1em 0.35em; border-radius: 4px; }
+</style>
+
+<script>
+  const OUT_W = 300;
+  const OUT_H = 75;
+  const COUNTER_KEY = 'lpr_next_id';
+
+  const PROVINCES = [
+    'กระบี่', 'กรุงเทพมหานคร', 'กาญจนบุรี', 'กาฬสินธุ์', 'กำแพงเพชร',
+    'ขอนแก่น', 'จันทบุรี', 'ฉะเชิงเทรา', 'ชลบุรี', 'ชัยนาท',
+    'ชัยภูมิ', 'ชุมพร', 'เชียงราย', 'เชียงใหม่', 'ตรัง',
+    'ตราด', 'ตาก', 'นครนายก', 'นครปฐม', 'นครพนม',
+    'นครราชสีมา', 'นครศรีธรรมราช', 'นครสวรรค์', 'นนทบุรี', 'นราธิวาส',
+    'น่าน', 'บึงกาฬ', 'บุรีรัมย์', 'ปทุมธานี', 'ประจวบคีรีขันธ์',
+    'ปราจีนบุรี', 'ปัตตานี', 'พระนครศรีอยุธยา', 'พะเยา', 'พังงา',
+    'พัทลุง', 'พิจิตร', 'พิษณุโลก', 'เพชรบุรี', 'เพชรบูรณ์',
+    'แพร่', 'ภูเก็ต', 'มหาสารคาม', 'มุกดาหาร',
+    'แม่ฮ่องสอน', 'ยโสธร', 'ยะลา', 'ร้อยเอ็ด', 'ระนอง',
+    'ระยอง', 'ราชบุรี', 'ลพบุรี', 'ลำปาง', 'ลำพูน',
+    'เลย', 'ศรีสะเกษ', 'สกลนคร', 'สงขลา', 'สตูล',
+    'สมุทรปราการ', 'สมุทรสงคราม', 'สมุทรสาคร', 'สระแก้ว', 'สระบุรี',
+    'สิงห์บุรี', 'สุโขทัย', 'สุพรรณบุรี', 'สุราษฎร์ธานี', 'สุรินทร์',
+    'หนองคาย', 'หนองบัวลำภู', 'อ่างทอง', 'อำนาจเจริญ', 'อุดรธานี',
+    'อุตรดิตถ์', 'อุทัยธานี', 'อุบลราชธานี',
+  ];
+
+  const fileInput = document.getElementById('fileInput') as HTMLInputElement;
+  const queueInfo = document.getElementById('queueInfo') as HTMLDivElement;
+  const workspace = document.getElementById('workspace') as HTMLDivElement;
+  const mainCanvas = document.getElementById('mainCanvas') as HTMLCanvasElement;
+  const previewCanvas = document.getElementById('previewCanvas') as HTMLCanvasElement;
+  const prevBtn = document.getElementById('prevBtn') as HTMLButtonElement;
+  const nextBtn = document.getElementById('nextBtn') as HTMLButtonElement;
+  const posIndicator = document.getElementById('posIndicator') as HTMLSpanElement;
+  const consonantsInput = document.getElementById('consonants') as HTMLInputElement;
+  const digitsInput = document.getElementById('digits') as HTMLInputElement;
+  const provinceSelect = document.getElementById('province') as HTMLSelectElement;
+  const filenamePreview = document.getElementById('filenamePreview') as HTMLDivElement;
+  const saveBtn = document.getElementById('saveBtn') as HTMLButtonElement;
+  const errorMsg = document.getElementById('errorMsg') as HTMLParagraphElement;
+  const statsPanel = document.getElementById('statsPanel') as HTMLDivElement;
+  const statsBody = document.getElementById('statsBody') as HTMLDivElement;
+  const resetCounterBtn = document.getElementById('resetCounterBtn') as HTMLButtonElement;
+
+  const mainCtx = mainCanvas.getContext('2d')!;
+  const previewCtx = previewCanvas.getContext('2d')!;
+
+  for (const p of PROVINCES) {
+    const opt = document.createElement('option');
+    opt.value = p;
+    opt.textContent = p;
+    provinceSelect.appendChild(opt);
+  }
+
+  let queue: HTMLImageElement[] = [];
+  let queueIndex = 0;
+  let scale = 1;
+  let box: { x: number; y: number; w: number; h: number } | null = null;
+  let dragging = false;
+  let dragStart = { x: 0, y: 0 };
+  const sessionCounts: Record<string, number> = {};
+
+  function nextId(): number {
+    const raw = localStorage.getItem(COUNTER_KEY);
+    return raw ? parseInt(raw, 10) : 1;
+  }
+  function setNextId(id: number) {
+    localStorage.setItem(COUNTER_KEY, String(id));
+  }
+
+  fileInput.addEventListener('change', () => {
+    const files = Array.from(fileInput.files || []);
+    if (!files.length) return;
+    queue = [];
+    queueIndex = 0;
+    let loaded = 0;
+    files.forEach((file, i) => {
+      const img = new Image();
+      img.onload = () => {
+        loaded++;
+        if (loaded === files.length) {
+          workspace.hidden = false;
+          statsPanel.hidden = false;
+          renderStats();
+          loadImage(0);
+        }
+      };
+      img.src = URL.createObjectURL(file);
+      queue[i] = img;
+    });
+    queueInfo.hidden = false;
+    queueInfo.textContent = `${files.length} รูปในคิว`;
+  });
+
+  function loadImage(index: number) {
+    queueIndex = Math.max(0, Math.min(index, queue.length - 1));
+    const img = queue[queueIndex];
+    const maxDim = 900;
+    scale = Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight, 1);
+    mainCanvas.width = img.naturalWidth * scale;
+    mainCanvas.height = img.naturalHeight * scale;
+    box = null;
+    drawMain();
+    clearPreview();
+    posIndicator.textContent = `${queueIndex + 1} / ${queue.length}`;
+    prevBtn.disabled = queueIndex === 0;
+    nextBtn.disabled = queueIndex === queue.length - 1;
+  }
+
+  function drawMain() {
+    const img = queue[queueIndex];
+    mainCtx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+    mainCtx.drawImage(img, 0, 0, mainCanvas.width, mainCanvas.height);
+    if (box) {
+      mainCtx.strokeStyle = '#c8a832';
+      mainCtx.lineWidth = 2;
+      mainCtx.strokeRect(box.x, box.y, box.w, box.h);
+    }
+  }
+
+  function clearPreview() {
+    previewCtx.fillStyle = '#000';
+    previewCtx.fillRect(0, 0, OUT_W, OUT_H);
+    saveBtn.disabled = true;
+  }
+
+  function canvasPos(e: PointerEvent): { x: number; y: number } {
+    const rect = mainCanvas.getBoundingClientRect();
+    const scaleX = mainCanvas.width / rect.width;
+    const scaleY = mainCanvas.height / rect.height;
+    return { x: (e.clientX - rect.left) * scaleX, y: (e.clientY - rect.top) * scaleY };
+  }
+
+  mainCanvas.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    dragStart = canvasPos(e);
+    box = { x: dragStart.x, y: dragStart.y, w: 0, h: 0 };
+    mainCanvas.setPointerCapture(e.pointerId);
+  });
+  mainCanvas.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const p = canvasPos(e);
+    const x = Math.min(dragStart.x, p.x);
+    const y = Math.min(dragStart.y, p.y);
+    const w = Math.abs(p.x - dragStart.x);
+    const h = Math.abs(p.y - dragStart.y);
+    box = { x, y, w, h };
+    drawMain();
+  });
+  mainCanvas.addEventListener('pointerup', () => {
+    dragging = false;
+    if (!box || box.w < 6 || box.h < 6) {
+      box = null;
+      drawMain();
+      clearPreview();
+      return;
+    }
+    updatePreview();
+  });
+
+  function updatePreview() {
+    if (!box) return;
+    const img = queue[queueIndex];
+    const sx = box.x / scale;
+    const sy = box.y / scale;
+    const sw = box.w / scale;
+    const sh = box.h / scale;
+    previewCtx.clearRect(0, 0, OUT_W, OUT_H);
+    previewCtx.drawImage(img, sx, sy, sw, sh, 0, 0, OUT_W, OUT_H);
+    validate();
+  }
+
+  function validate() {
+    const consonants = consonantsInput.value.trim();
+    const digits = digitsInput.value.trim();
+    const province = provinceSelect.value;
+    errorMsg.hidden = true;
+
+    if (!box) {
+      filenamePreview.textContent = '';
+      saveBtn.disabled = true;
+      return;
+    }
+    if (!consonants || !digits || !province) {
+      filenamePreview.textContent = '';
+      saveBtn.disabled = true;
+      return;
+    }
+    if (!/^\d+$/.test(digits)) {
+      errorMsg.textContent = 'ตัวเลขต้องเป็นตัวเลขเท่านั้น';
+      errorMsg.hidden = false;
+      saveBtn.disabled = true;
+      return;
+    }
+    const id = nextId();
+    const filename = `${consonants}_${digits}_${province}_${String(id).padStart(6, '0')}.jpg`;
+    filenamePreview.textContent = filename;
+    saveBtn.disabled = false;
+  }
+
+  [consonantsInput, digitsInput, provinceSelect].forEach((el) => {
+    el.addEventListener('input', validate);
+  });
+
+  saveBtn.addEventListener('click', () => {
+    if (saveBtn.disabled) return;
+    const consonants = consonantsInput.value.trim();
+    const digits = digitsInput.value.trim();
+    const province = provinceSelect.value;
+    const id = nextId();
+    const filename = `${consonants}_${digits}_${province}_${String(id).padStart(6, '0')}.jpg`;
+
+    previewCanvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setNextId(id + 1);
+      sessionCounts[province] = (sessionCounts[province] || 0) + 1;
+      renderStats();
+
+      digitsInput.value = '';
+      box = null;
+      drawMain();
+      clearPreview();
+      filenamePreview.textContent = '';
+    }, 'image/jpeg', 0.95);
+  });
+
+  resetCounterBtn.addEventListener('click', () => {
+    if (confirm('รีเซ็ตตัวนับลำดับไฟล์กลับเป็น 1 หรือไม่? (ไม่กระทบไฟล์ที่ดาวน์โหลดไปแล้ว)')) {
+      setNextId(1);
+      validate();
+    }
+  });
+
+  function renderStats() {
+    const provinces = Object.keys(sessionCounts).sort((a, b) => sessionCounts[b] - sessionCounts[a]);
+    const max = Math.max(1, ...Object.values(sessionCounts));
+    if (!provinces.length) {
+      statsBody.innerHTML = '<p class="muted">ยังไม่มีการบันทึกในเซสชันนี้</p>';
+      return;
+    }
+    statsBody.innerHTML = provinces
+      .map((p) => {
+        const count = sessionCounts[p];
+        const pct = Math.round((count / max) * 100);
+        return `<div class="stat-row"><span>${p}</span><span>${count}</span><div class="stat-bar-wrap"><div class="stat-bar" style="width:${pct}%"></div></div></div>`;
+      })
+      .join('');
+  }
+
+  prevBtn.addEventListener('click', () => loadImage(queueIndex - 1));
+  nextBtn.addEventListener('click', () => loadImage(queueIndex + 1));
+</script>

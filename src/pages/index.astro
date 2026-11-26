@@ -4,18 +4,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
 const projects = [
   {
-    slug: 'pwd',
-    name: 'PWD',
-    domain: 'pwd.bs4u-tech.com',
-    tag: 'Middleware',
-    desc: 'Middleware เชื่อมต่อระบบ Element14 กับ ODOO สำหรับซิงค์ข้อมูลจัดซื้อ/สต๊อกอัตโนมัติ',
+    slug: 'shop',
+    name: 'Shop',
+    domain: 'catalog.bs4u-tech.com',
+    tag: 'Shop',
+    desc: 'PiWD Shop',
   },
   {
     slug: 'iris',
     name: 'IRIS',
     domain: 'iris.bs4u-tech.com',
     tag: 'Worker',
-    desc: 'งานด้าน Microscope Imaging บนบอร์ด Radxa Dragon Q6A เน้นการประมวลผลภาพจากกล้องจุลทรรศน์',
+    desc: 'การพัฒนาชุดกล้องจุลทรรศน์ และ AI Model ประยุกต์ใช้ตรวจจับ/วัดชิ้นงาน วัสดุ และพืช',
   },
   {
     slug: 'terra',
@@ -23,14 +23,13 @@ const projects = [
     domain: 'terra.bs4u-tech.com',
     tag: 'Worker',
     desc: 'แพลตฟอร์ม IoT เกษตรอัจฉริยะ ใช้ ESP32 / Raspberry Pi และเซนเซอร์ต่าง ๆ ส่งข้อมูลขึ้น Cloud',
-    children: [
-      {
-        slug: 'grow',
-        name: 'GROW',
-        parent: 'TERRA',
-        desc: 'ส่วนย่อยของ TERRA เน้นเกษตรโรงเรือน ตรวจวัดสภาพแวดล้อมด้วยเซนเซอร์ และควบคุมอุปกรณ์ในโรงเรือน',
-      },
-    ],
+  },
+  {
+    slug: 'grow',
+    name: 'GROW',
+    domain: 'grow.bs4u-tech.com',
+    tag: 'Worker',
+    desc: 'แพลตฟอร์มเกษตรโรงเรือน ตรวจวัดสภาพแวดล้อมด้วยเซนเซอร์ และควบคุมอุปกรณ์ในโรงเรือน',
   },
   {
     slug: 'ftia',
@@ -44,27 +43,27 @@ const projects = [
     name: 'SynthLab',
     domain: 'synthlab.bs4u-tech.com',
     tag: 'Worker',
-    desc: 'บริการให้เช่าเวลาใช้งานเครื่องมือ/ทรัพยากรสำหรับงานทดลองและประมวลผล',
+    desc: 'บริการให้เช่าเวลาใช้งานเครื่องมือ/ทรัพยากรสำหรับงานทดลอง วิจัย พัฒนา และประมวลผล',
   },
 ];
 ---
-<BaseLayout title="หน้าแรก" description="BS4U Tech — ระบบนิเวศโปรเจกต์ IoT, AI และ Computer Vision ภายใต้ bs4u-tech.com">
+<BaseLayout title="หน้าแรก" description="BS4U Tech — ระบบนิเวศโปรเจกต์ IoT, AI และ Computer Vision ภายใต้ PWD Vision Works">
   <article class="hero">
     <div class="status-row">
       <span class="pulse-dot"></span>
-      <span class="status-label">ACTIVE DEVELOPMENT · BUILD IN PUBLIC</span>
+      <span class="status-label">ACTIVE DEVELOPMENT · BUILD IN PUBLIC · We build system for YOU</span>
     </div>
     <h1>BS4U Tech</h1>
-    <p class="lead">ศูนย์รวมโปรเจกต์ด้าน IoT, Automation และ AI ที่พัฒนาแยกกันเป็น worker ย่อยภายใต้ bs4u-tech.com พร้อมพื้นที่ทดลองและเรียนรู้ Computer Vision</p>
+    <p class="lead">ศูนย์รวมโปรเจกต์ด้าน IoT, Automation และ AI ที่พัฒนาภายใต้ PWD Vision Works พร้อมพื้นที่ทดลองและเรียนรู้ Computer Vision</p>
   </article>
 
   <section class="projects">
     <div class="eyebrow">ALL PROJECTS</div>
-    <h2 class="section-title">โปรเจกต์ในเครือ</h2>
+    <h2 class="section-title">โปรเจกต์ของเรา</h2>
     <div class="breadcrumb-note">
       <span>bs4u-tech.com</span>
       <span class="sep">›</span>
-      <span>pwd · iris · terra <span class="nested">(› grow)</span> · ftia · synthlab</span>
+      <span>PWD shop · iris · terra  ·  grow · ftia · synthlab</span>
     </div>
     <div class="cards project-cards">
       {projects.map((p) => (
@@ -96,7 +95,11 @@ const projects = [
     <div class="cards">
       <a href="/foundations/computer-vision/" class="card">
         <h3>พื้นฐาน</h3>
-        <p>บทเรียนเรียงจากง่ายไปยาก: Intro → Image basics → Filters → Detection → Deep Learning</p>
+        <p>หลักการ พื้นฐาน: Intro → Image basics → Filters → Detection → Deep Learning</p>
+      </a>
+      <a href="/tutorials/" class="card">
+        <h3>Tutorials</h3>
+        <p>แนวทางปฏิบัติสำหรับตั้งค่าอุปกรณ์ Edge (Raspberry Pi 5 และ Radxa DRAGON Q6A) เพื่อนำ Computer Vision ไปใช้งานจริงในภาคสนาม</p>
       </a>
       <a href="/tools/" class="card">
         <h3>เครื่องมือ</h3>
@@ -108,7 +111,7 @@ const projects = [
       </a>
     </div>
   </section>
-</BaseLayout>
+</BaseLayout> 
 
 <style>
   .hero { text-align: center; padding: 2.5rem 0; }

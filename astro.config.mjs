@@ -10,5 +10,6 @@ export default defineConfig({
   redirects: {
     '/learn': '/foundations/computer-vision',
     '/tools/image-filter': '/tools/computer-vision/image-filter',
+    '/blog/21-opencv-python-basics-image-processing': '/tutorials/21-opencv-python-basics-image-processing',
   },
 });

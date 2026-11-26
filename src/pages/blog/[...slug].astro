@@ -1,8 +1,9 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostNav from '../../components/PostNav.astro';
+import FaqSection from '../../components/FaqSection.astro';
 import { getDb } from '../../lib/db';
-import { getBlogPost, getRelatedFoundation, renderMarkdown, buildFaqJsonLd } from '../../lib/content';
+import { getBlogPost, getRelatedFoundation, renderMarkdown, buildFaqJsonLd, parseFaqItems } from '../../lib/content';
 
 const { slug } = Astro.params;
 const db = getDb(Astro.locals);
@@ -15,6 +16,7 @@ const html = renderMarkdown(post.body_md);
 const prevNav = prev ? { href: `/blog/${prev.slug}/`, label: prev.title } : null;
 const nextNav = next ? { href: `/blog/${next.slug}/`, label: next.title } : null;
 const faqJsonLd = buildFaqJsonLd(post.faq_json);
+const faqItems = parseFaqItems(post.faq_json);
 ---
 <BaseLayout
   title={post.seo_title || post.title}
@@ -25,13 +27,13 @@ const faqJsonLd = buildFaqJsonLd(post.faq_json);
 >
   <article class="blog-post">
     <header>
-      {foundation && <p class="eyebrow">บทเรียนที่ {foundation.order_index}</p>}
+      {foundation && <p class="eyebrow">{foundation.order_index}</p>}
       <h1>{post.title}</h1>
       {post.hook && <p class="summary">{post.hook}</p>}
     </header>
     {foundation && (
       <section class="related">
-        <h2>เรียนบทที่ {foundation.order_index} แบบเต็ม</h2>
+        <h2> {foundation.order_index}</h2>
         <p>
           บทความนี้เชื่อมกับบทเรียนในหลักสูตรหลัก คุณสามารถเปิดดูเนื้อหาบทเรียน ตัวอย่างโค้ดบน GitHub
           และ Notebook บน Colab ได้จากลิงก์ด้านล่าง
@@ -52,6 +54,7 @@ const faqJsonLd = buildFaqJsonLd(post.faq_json);
       </section>
     )}
     <div class="content" set:html={html} />
+    <FaqSection items={faqItems} />
     <PostNav indexHref="/blog/" indexLabel="สารบัญบล็อก" prev={prevNav} next={nextNav} />
   </article>
 </BaseLayout>
@@ -67,6 +70,7 @@ const faqJsonLd = buildFaqJsonLd(post.faq_json);
   }
   .blog-post h1 { margin: 0 0 0.5rem; }
   .summary { margin: 0; color: var(--muted); }
+  .content { max-width: 760px; }
   .content :global(h2) { margin-top: 1.5rem; font-size: 1.25rem; }
   .content :global(h3) { margin-top: 1.25rem; font-size: 1.05rem; }
   .content :global(ul),

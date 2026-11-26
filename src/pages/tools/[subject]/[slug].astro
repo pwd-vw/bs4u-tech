@@ -1,7 +1,8 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import FaqSection from '../../../components/FaqSection.astro';
 import { getDb } from '../../../lib/db';
-import { getTool, renderMarkdown, buildFaqJsonLd } from '../../../lib/content';
+import { getTool, renderMarkdown, buildFaqJsonLd, parseFaqItems } from '../../../lib/content';
 
 const { subject: subjectSlug, slug } = Astro.params;
 const db = getDb(Astro.locals);
@@ -10,6 +11,7 @@ if (!tool) return new Response(null, { status: 404, statusText: 'Not found' });
 
 const html = tool.body_md ? renderMarkdown(tool.body_md) : '';
 const faqJsonLd = buildFaqJsonLd(tool.faq_json);
+const faqItems = parseFaqItems(tool.faq_json);
 ---
 <BaseLayout
   title={tool.seo_title || tool.title}
@@ -23,6 +25,7 @@ const faqJsonLd = buildFaqJsonLd(tool.faq_json);
     <a href={tool.colab_url} target="_blank" rel="noopener" class="btn-colab">เปิด Colab Notebook: {tool.title} →</a>
   )}
   <div class="content" set:html={html} />
+  <FaqSection items={faqItems} />
 </BaseLayout>
 
 <style>

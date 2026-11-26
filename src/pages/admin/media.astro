@@ -1,5 +1,17 @@
 ---
+import { getSessionUser, isCmsAdmin } from '../../lib/adminAuth';
+import { env } from 'cloudflare:workers';
 // Standalone admin page — not linked from public nav, kept out of the sitemap via robots.txt.
+
+const user = await getSessionUser(Astro.request, env);
+if (!user) {
+  return Astro.redirect('https://auth.bs4u-tech.com/login?redirect=' + encodeURIComponent(Astro.url.href));
+}
+if (!isCmsAdmin(user)) {
+  // No admin rights — this page has no nav of its own to escape from, so
+  // send the user somewhere real instead of stranding them on a bare 403.
+  return Astro.redirect('https://www.bs4u-tech.com');
+}
 ---
 <!doctype html>
 <html lang="th">
@@ -16,36 +28,22 @@
   <body>
     <div id="app">
       <header class="topbar">
-        <div class="brand"><span class="mark">⬡</span>BS4U Tech <span class="admin-tag">ADMIN</span></div>
+        <a href="/" class="brand"><span class="mark">⬡</span>BS4U Tech <span class="admin-tag">ADMIN</span></a>
         <nav class="admin-nav">
           <a href="/admin/content/">Content</a>
           <a href="/admin/stories/">Stories</a>
           <a href="/admin/media/">Media</a>
         </nav>
         <div class="auth-box">
-          <div class="token-entry" id="token-entry">
-            <input id="token-input" type="password" placeholder="Admin token" autocomplete="off" />
-            <button id="token-save" type="button">เข้าสู่ระบบ</button>
-          </div>
-          <div class="profile-chip" id="profile-chip" hidden>
+          <div class="profile-chip" id="profile-chip">
             <span class="status-dot"></span>
-            <span>เข้าสู่ระบบแล้ว</span>
+            <span>{user.name || user.email}</span>
             <button id="token-logout" type="button" class="btn-logout">ออกจากระบบ</button>
           </div>
         </div>
       </header>
 
-      <section class="logged-out-hero container" id="logged-out-hero">
-        <div class="status-row">
-          <span class="pulse-dot"></span>
-          <span class="status-label">ACTIVE DEVELOPMENT · BUILD IN PUBLIC</span>
-        </div>
-        <h1>BS4U Tech</h1>
-        <p class="lead">ศูนย์รวมโปรเจกต์ด้าน IoT, Automation และ AI ที่พัฒนาแยกกันเป็น worker ย่อยภายใต้ bs4u-tech.com พร้อมพื้นที่ทดลองและเรียนรู้ Computer Vision</p>
-        <p class="hint">กรุณาเข้าสู่ระบบด้วย Admin token (มุมขวาบน) เพื่อจัดการเนื้อหา</p>
-      </section>
-
-      <main class="container" id="admin-main" hidden>
+      <main class="container" id="admin-main">
         <section class="panel">
           <div class="eyebrow">UPLOAD</div>
           <h1>อัพโหลดรูปภาพ</h1>
@@ -107,14 +105,8 @@
     </div>
 
     <script>
-      const TOKEN_KEY = "bs4u_admin_token";
-      const tokenInput = document.getElementById("token-input") as HTMLInputElement;
-      const tokenSave = document.getElementById("token-save") as HTMLButtonElement;
-      const tokenEntry = document.getElementById("token-entry") as HTMLElement;
-      const profileChip = document.getElementById("profile-chip") as HTMLElement;
+      const AUTH_ORIGIN = "https://auth.bs4u-tech.com";
       const tokenLogout = document.getElementById("token-logout") as HTMLButtonElement;
-      const adminMain = document.getElementById("admin-main") as HTMLElement;
-      const loggedOutHero = document.getElementById("logged-out-hero") as HTMLElement;
       const uploadForm = document.getElementById("upload-form") as HTMLFormElement;
       const uploadBtn = document.getElementById("upload-btn") as HTMLButtonElement;
       const uploadStatus = document.getElementById("upload-status")!;
@@ -127,37 +119,13 @@
       let cursor: string | null = null;
       let items: any[] = [];
 
-      function getToken(): string {
-        return sessionStorage.getItem(TOKEN_KEY) || "";
-      }
-      function setToken(t: string) {
-        sessionStorage.setItem(TOKEN_KEY, t);
-      }
-      function authHeaders(): Record<string, string> {
-        return { Authorization: `Bearer ${getToken()}` };
-      }
-      function setLoggedInUI(loggedIn: boolean) {
-        tokenEntry.hidden = loggedIn;
-        profileChip.hidden = !loggedIn;
-        adminMain.hidden = !loggedIn;
-        loggedOutHero.hidden = loggedIn;
-      }
       function handleUnauthorized() {
-        sessionStorage.removeItem(TOKEN_KEY);
-        tokenInput.value = "";
-        setLoggedInUI(false);
+        window.location.href = AUTH_ORIGIN + "/login?redirect=" + encodeURIComponent(window.location.href);
       }
 
-      setLoggedInUI(!!getToken());
-      tokenSave.addEventListener("click", () => {
-        const value = tokenInput.value.trim();
-        if (!value) return;
-        setToken(value);
-        setLoggedInUI(true);
-        loadMedia(true);
-      });
       tokenLogout.addEventListener("click", () => {
-        handleUnauthorized();
+        fetch(AUTH_ORIGIN + "/logout", { method: "POST", credentials: "include" })
+          .finally(() => { window.location.href = "/"; });
       });
 
       function formatSize(bytes: number): string {
@@ -211,7 +179,6 @@
         if (!confirm(`ลบไฟล์ "${key}" ใช่หรือไม่?`)) return;
         const res = await fetch(`/api/admin/media?key=${encodeURIComponent(key)}`, {
           method: "DELETE",
-          headers: authHeaders(),
         });
         if (res.status === 204) {
           el.remove();
@@ -230,7 +197,7 @@
         if (filterTrack.value) params.set("track", filterTrack.value);
         if (cursor) params.set("cursor", cursor);
 
-        const res = await fetch(`/api/admin/media?${params.toString()}`, { headers: authHeaders() });
+        const res = await fetch(`/api/admin/media?${params.toString()}`);
         if (res.status === 401) {
           handleUnauthorized();
           grid.innerHTML = "";
@@ -258,7 +225,6 @@
           const fd = new FormData(uploadForm);
           const res = await fetch("/api/admin/media", {
             method: "POST",
-            headers: authHeaders(),
             body: fd,
           });
           if (res.status === 401) {
@@ -282,7 +248,7 @@
         }
       });
 
-      if (getToken()) loadMedia(true);
+      loadMedia(true);
     </script>
 
     <style is:global>
@@ -299,27 +265,18 @@
       }
       * { box-sizing: border-box; }
       [hidden] { display: none !important; }
-      .logged-out-hero { text-align: center; padding: 4rem 0; }
-      .logged-out-hero .status-row { display: inline-flex; align-items: center; gap: 8px; margin: 0 auto 1.1rem; }
-      .logged-out-hero .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; animation: pulseDot 2s infinite; }
-      .logged-out-hero .status-label { font-family: var(--font-data); font-size: 0.72rem; letter-spacing: 0.12em; color: var(--green); }
-      @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.85); } }
-      .logged-out-hero h1 { font-family: var(--font-display); font-size: clamp(2.2rem, 6vw, 3rem); margin: 0 0 0.6rem; letter-spacing: 0.02em; }
-      .logged-out-hero .lead { font-family: var(--font-thai); font-size: 1.1rem; color: var(--text-secondary); max-width: 52ch; margin: 0 auto 1rem; }
-      .logged-out-hero .hint { font-size: 0.85rem; color: var(--text-muted); }
       body { margin: 0; background: var(--bg-void); color: var(--text-primary); font-family: var(--font-thai), var(--font-ui), sans-serif; line-height: 1.6; }
       h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; margin: 0 0 1rem; }
       .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
       .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.5rem; background: var(--bg-panel); border-bottom: 1px solid var(--border-card); flex-wrap: wrap; }
-      .brand { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; letter-spacing: 0.05em; display: flex; align-items: center; gap: 0.5rem; }
+      .brand { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; letter-spacing: 0.05em; display: flex; align-items: center; gap: 0.5rem; color: inherit; text-decoration: none; }
+      .brand:hover { text-decoration: none; opacity: .85; }
       .brand .mark { color: var(--cyan); }
       .admin-tag { font-family: var(--font-data); font-size: 0.65rem; color: var(--amber); border: 1px solid var(--amber); border-radius: var(--radius-sm); padding: 0.1rem 0.4rem; letter-spacing: 0.08em; }
       .admin-nav { display: flex; gap: 1rem; }
       .admin-nav a { font-size: 0.85rem; color: var(--text-secondary); }
       .admin-nav a:hover { color: var(--cyan); }
       .auth-box { display: flex; align-items: center; }
-      .token-entry { display: flex; gap: 0.5rem; }
-      .token-entry input { background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.5rem 0.7rem; font-family: var(--font-data); font-size: 0.85rem; width: 220px; }
       .profile-chip { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; color: var(--text-secondary); }
       .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); flex: none; }
       .btn-logout { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.4rem 0.8rem; font-size: 0.8rem; }

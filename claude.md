@@ -20,7 +20,7 @@ Handoff document สำหรับ Claude Code — อ่านคู่กั�
 
 เว็บมี 5 ส่วน เป็นหน้า static ทั้งหมด:
 - `/learn/` — 8 บทเรียน Computer Vision เรียงลำดับ ต้องเปลี่ยนชื่อ path เป็น `/foundations/computer-vision/`
-- `/tutorials/` — คู่มือฮาร์ดแวร์ (Pi 5, Radxa DRAGON Q6A) — คงโครงสร้างเดิม ไม่ต้องเข้า CMS ก่อน (priority ต่ำกว่า)
+- `/tutorials/` — คู่มือฮาร์ดแวร์ (Pi 5, Radxa DRAGON Q6A) — ย้ายเข้า D1 แล้ว (ดู Phase E ด้านล่าง)
 - `/tools/` — cheatsheet (ปัจจุบันมี 1 รายการ) → ย้ายเป็น `/tools/computer-vision/`
 - `/blog/` — 8 บทความ
 - `/stories/` — 1 เคส (ต้องกลายเป็นสารบัญรวมจากทุก Spoke)
@@ -112,6 +112,25 @@ CREATE TABLE blog_posts (
   published_at TEXT
 );
 
+-- คู่มือฮาร์ดแวร์ (เดิมคือ /tutorials — content collection, ย้ายเข้า D1 ใน 0005_tutorials.sql)
+CREATE TABLE tutorials (
+  id INTEGER PRIMARY KEY,
+  slug TEXT UNIQUE NOT NULL,
+  title TEXT NOT NULL,
+  device TEXT NOT NULL,             -- raspberry-pi5 | radxa-dragon-q6a | edge-generic
+  level TEXT DEFAULT 'beginner',    -- beginner | intermediate | advanced
+  order_index INTEGER,
+  description TEXT,
+  github_path TEXT,
+  body_md TEXT NOT NULL,
+  seo_title TEXT,
+  seo_description TEXT,
+  faq_json TEXT,
+  tags TEXT,
+  status TEXT DEFAULT 'draft',
+  created_at TEXT, updated_at TEXT
+);
+
 -- ทะเบียนโปรเจกต์ในเครือ (Spoke registry)
 CREATE TABLE projects (
   id INTEGER PRIMARY KEY,
@@ -198,6 +217,7 @@ Body: { project_slug, title, summary, metrics, source_url }
 - [x] **Phase C:** ทำ 301 redirect จาก `/learn/*` → `/foundations/computer-vision/*` และ `/tools/image-filter` → `/tools/computer-vision/image-filter` — เสร็จ 2569-07-22
 - [x] **Phase D:** สร้าง `POST /api/stories/submit` (Bearer `SPOKE_SHARED_TOKEN`) + admin approve/reject queue ที่ `/admin/stories/` — เสร็จ 2569-07-22 (ยังไม่ได้ตั้งค่า `SPOKE_SHARED_TOKEN` secret จริงบน production — ต้องตั้งก่อน Spoke จะเรียกได้)
 - [x] **Phase E:** ทำฟอร์ม admin เขียน/แก้เนื้อหาที่ `/admin/content/` (password-gated ด้วย `ADMIN_TOKEN` เดิม) — CRUD ครบ subjects/foundations/tools/blog — เสร็จ 2569-07-22
+- [x] **Phase E.1:** ย้าย `/tutorials/` จาก astro:content (markdown ไฟล์) เข้า D1 (`migrations/0005_tutorials.sql`) + เพิ่ม CRUD tab ที่ `/admin/content/` (`/api/admin/tutorials`) — เดิมถูกเลื่อนไว้ใน Phase A/B เพราะ priority ต่ำกว่า ตอนนี้ตามระบบ CMS เดียวกับ foundations/tools/blog ครบแล้ว — เสร็จ 2569-08-10 (**ต้อง apply migration บน remote/production ก่อนใช้งานจริง**: `npx wrangler d1 migrations apply bs4u-tech-cms --remote`)
 - [ ] **Phase F:** ประสานแต่ละ Spoke ให้เรียก submit API เมื่อมี Build Log ที่มีผลลัพธ์เด่น (งานนี้ทำทีละ Spoke ไม่ต้องรอทำพร้อมกันหมด) — **ทำจาก repo นี้ไม่ได้** เพราะต้องแก้โค้ดฝั่ง terra./iris./grow./ftia./synthlab. เอง (คนละ repo) ดู contract เต็ม + prompt template พร้อมใช้ใน [`phase-f-spoke-integration.md`](phase-f-spoke-integration.md) (แนบไฟล์นั้นไปพร้อม prompt ตอนเปิด session ใน repo ของแต่ละ Spoke)
 
 ---

@@ -1,44 +1,40 @@
 ---
-export const prerender = true;
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostNav from '../../components/PostNav.astro';
-import { getCollection } from 'astro:content';
+import FaqSection from '../../components/FaqSection.astro';
+import { getDb } from '../../lib/db';
+import { getTutorial, renderMarkdown, buildFaqJsonLd, parseFaqItems } from '../../lib/content';
 
-export async function getStaticPaths() {
-  const tutorials = (await getCollection('tutorials')).sort((a, b) => a.data.order - b.data.order);
-  // Same grouping/order as /tutorials/ index — Raspberry Pi 5 group, then Radxa DRAGON Q6A group.
-  const ordered = [
-    ...tutorials.filter((t) => t.data.device === 'raspberry-pi5'),
-    ...tutorials.filter((t) => t.data.device === 'radxa-dragon-q6a'),
-    ...tutorials.filter((t) => t.data.device === 'edge-generic'),
-  ];
-  return ordered.map((entry, i) => ({
-    params: { slug: entry.slug },
-    props: { entry, prevEntry: ordered[i - 1] ?? null, nextEntry: ordered[i + 1] ?? null },
-  }));
-}
+const { slug } = Astro.params;
+const db = getDb(Astro.locals);
+const result = await getTutorial(db, slug!);
+if (!result) return new Response(null, { status: 404, statusText: 'Not found' });
 
-const { entry, prevEntry, nextEntry } = Astro.props;
-const { Content } = await entry.render();
-const { title, description, device, level } = entry.data;
-const prev = prevEntry ? { href: `/tutorials/${prevEntry.slug}/`, label: prevEntry.data.title } : null;
-const next = nextEntry ? { href: `/tutorials/${nextEntry.slug}/`, label: nextEntry.data.title } : null;
+const { tutorial, prev, next } = result;
+const html = renderMarkdown(tutorial.body_md);
+const prevNav = prev ? { href: `/tutorials/${prev.slug}/`, label: prev.title } : null;
+const nextNav = next ? { href: `/tutorials/${next.slug}/`, label: next.title } : null;
+const faqJsonLd = buildFaqJsonLd(tutorial.faq_json);
+const faqItems = parseFaqItems(tutorial.faq_json);
+const deviceLabel =
+  tutorial.device === 'raspberry-pi5' ? 'Raspberry Pi 5' : tutorial.device === 'radxa-dragon-q6a' ? 'Radxa DRAGON Q6A' : 'Edge device';
 ---
 <BaseLayout
-  title={title}
-  description={description || `Tutorial สำหรับอุปกรณ์ ${device} ระดับ ${level}`}
+  title={tutorial.seo_title || tutorial.title}
+  description={tutorial.seo_description || tutorial.description || `Tutorial สำหรับอุปกรณ์ ${deviceLabel} ระดับ ${tutorial.level}`}
+  keywords={tutorial.tags}
+  ogType="article"
+  jsonLd={faqJsonLd}
 >
   <article class="tutorial">
     <header>
-      <p class="eyebrow">
-        Device: {device === 'raspberry-pi5' ? 'Raspberry Pi 5' : device === 'radxa-dragon-q6a' ? 'Radxa DRAGON Q6A' : 'Edge device'}
-        {' · '}ระดับ: {level}
-      </p>
-      <h1>{title}</h1>
-      {description && <p class="summary">{description}</p>}
+      <p class="eyebrow">Device: {deviceLabel} · ระดับ: {tutorial.level}</p>
+      <h1>{tutorial.title}</h1>
+      {tutorial.description && <p class="summary">{tutorial.description}</p>}
     </header>
-    <Content />
-    <PostNav indexHref="/tutorials/" indexLabel="สารบัญ Tutorials" prev={prev} next={next} />
+    <div class="content" set:html={html} />
+    <FaqSection items={faqItems} />
+    <PostNav indexHref="/tutorials/" indexLabel="สารบัญ Tutorials" prev={prevNav} next={nextNav} />
   </article>
 </BaseLayout>
 
@@ -53,9 +49,9 @@ const next = nextEntry ? { href: `/tutorials/${nextEntry.slug}/`, label: nextEnt
   }
   .tutorial h1 { margin: 0 0 0.5rem; }
   .summary { margin: 0; color: var(--muted); }
-  .tutorial :global(h2) { margin-top: 1.5rem; font-size: 1.25rem; }
-  .tutorial :global(h3) { margin-top: 1.25rem; font-size: 1.05rem; }
-  .tutorial :global(ul),
-  .tutorial :global(ol) { padding-left: 1.5rem; }
+  .content { max-width: 760px; }
+  .content :global(h2) { margin-top: 1.5rem; font-size: 1.25rem; }
+  .content :global(h3) { margin-top: 1.25rem; font-size: 1.05rem; }
+  .content :global(ul),
+  .content :global(ol) { padding-left: 1.5rem; }
 </style>
-

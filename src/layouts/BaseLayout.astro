@@ -39,6 +39,7 @@ const GA_ID = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
     {jsonLdItems.map((item) => (
       <script type="application/ld+json" set:html={JSON.stringify(item)} />
     ))}
+    <script src="/bs4u-footer.js" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -66,18 +67,55 @@ gtag('config', '${GA_ID}');`}
           <li><a href="/tutorials/">Tutorials</a></li>
           <li><a href="/tools/">เครื่องมือ</a></li>
           <li><a href="/blog/">บล็อก</a></li>
+          <li><a href="https://catalog.bs4u-tech.com">Catalog</a></li>
           <li><a href="/stories/">Stories</a></li>
+          <li id="admin-nav-item" hidden><a href="/admin/content/">Admin</a></li>
         </ul>
+        <div id="user-nav-slot"></div>
       </nav>
     </header>
+    <script>
+      (function () {
+        const slot = document.getElementById('user-nav-slot');
+        const adminNavItem = document.getElementById('admin-nav-item');
+        if (!slot) return;
+        fetch('https://auth.bs4u-tech.com/me', { credentials: 'include' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (user) {
+            if (!user || !user.email) {
+              slot.innerHTML = '<a href="https://auth.bs4u-tech.com/login?redirect=' + encodeURIComponent('https://www.bs4u-tech.com') + '" class="user-nav-login">เข้าสู่ระบบ</a>';
+              return;
+            }
+            if (adminNavItem && (user.role === 'super_admin' || (user.admin_scopes && user.admin_scopes.indexOf('www') !== -1))) {
+              adminNavItem.hidden = false;
+            }
+            const profileUrl = 'https://auth.bs4u-tech.com/profile';
+            const initials = (user.name || user.email || 'U').charAt(0).toUpperCase();
+            const avatarHtml = user.avatar_url
+              ? '<img src="' + user.avatar_url + '" alt="' + initials + '" class="user-nav-avatar" />'
+              : '<span class="user-nav-avatar user-nav-initials">' + initials + '</span>';
+            slot.innerHTML =
+              '<a href="' + profileUrl + '" class="user-nav-link" title="' + (user.name || user.email) + '">'
+                + avatarHtml
+                + '<span class="user-nav-name">' + (user.name || user.email) + '</span>'
+              + '</a>'
+              + '<span class="user-nav-role role-' + user.role + '">' + user.role + '</span>'
+              + '<button type="button" class="user-nav-logout" id="user-nav-logout">ออกจากระบบ</button>';
+            const logoutBtn = document.getElementById('user-nav-logout');
+            if (logoutBtn) {
+              logoutBtn.addEventListener('click', function () {
+                fetch('https://auth.bs4u-tech.com/logout', { method: 'POST', credentials: 'include' })
+                  .finally(function () { window.location.href = '/'; });
+              });
+            }
+          })
+          .catch(function () {});
+      })();
+    </script>
     <main class="container">
       <slot />
     </main>
-    <footer class="site-footer">
-      <div class="container">
-        <p>© {new Date().getFullYear()} BS4U Tech — Computer Vision learning & tools. <a href="/blog/">ดูบทความล่าสุด</a></p>
-      </div>
-    </footer>
+    <bs4u-footer></bs4u-footer>
   </body>
 </html>
 
@@ -128,7 +166,7 @@ gtag('config', '${GA_ID}');`}
   a { color: var(--cyan); text-decoration: none; }
   a:hover { color: var(--mil-sand); text-decoration: underline; }
   ::selection { background: rgba(200,168,50,0.35); }
-  .container { max-width: 900px; margin: 0 auto; padding: 0 1.5rem; }
+  .container { max-width: 1240px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 2.5rem); }
   .site-header { position: sticky; top: 0; z-index: 20; background: var(--bg-panel); border-bottom: 1px solid var(--border-card); }
   .site-header .container { display: flex; align-items: center; justify-content: space-between; padding-top: 0.9rem; padding-bottom: 0.9rem; }
   .site-header .logo { display: flex; align-items: center; gap: 0.5rem; font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; letter-spacing: 0.05em; color: var(--text-primary); }
@@ -141,6 +179,38 @@ gtag('config', '${GA_ID}');`}
   }
   .site-header ul li a:hover { color: var(--text-primary); background: var(--bg-hover); text-decoration: none; }
   main { flex: 1; padding: 2rem 0; }
-  .site-footer { background: var(--bg-panel); border-top: 1px solid var(--border-card); padding: 1.5rem 0; color: var(--text-muted); font-family: var(--font-data); font-size: 0.8rem; }
-  .site-footer a { color: var(--text-muted); }
+  /* .site-footer replaced by <bs4u-footer> web component */
+  /* User nav: {profile}{role}{login/logout} */
+  #user-nav-slot { display: flex; align-items: center; gap: .55rem; margin-left: .25rem; }
+  .user-nav-link { display: flex; align-items: center; gap: .4rem; text-decoration: none; }
+  .user-nav-link:hover { text-decoration: none; }
+  .user-nav-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--border-card); transition: border-color .15s; }
+  .user-nav-link:hover .user-nav-avatar { border-color: var(--cyan); }
+  .user-nav-avatar.user-nav-initials {
+    background: var(--bg-hover); color: var(--cyan); font-size: .78rem; font-weight: 700;
+    font-family: var(--font-display); display: flex; align-items: center; justify-content: center;
+  }
+  .user-nav-name { font-size: .82rem; color: var(--text-primary); font-weight: 600; white-space: nowrap; }
+  .user-nav-role {
+    font-family: var(--font-data); font-size: .62rem; letter-spacing: .05em; text-transform: uppercase;
+    padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border-card); color: var(--text-secondary);
+    white-space: nowrap;
+  }
+  .user-nav-role.role-pro { color: var(--amber); border-color: var(--amber-dim); }
+  .user-nav-role.role-admin, .user-nav-role.role-super_admin { color: var(--red); border-color: var(--red-dim); }
+  .user-nav-logout {
+    background: transparent; border: 1px solid var(--border-card); color: var(--text-secondary);
+    border-radius: var(--radius-sm); padding: .35rem .7rem; cursor: pointer;
+    font-family: inherit; font-size: .78rem; font-weight: 600; white-space: nowrap;
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  .user-nav-logout:hover { color: var(--red); border-color: var(--red-dim); background: var(--bg-hover); }
+  .user-nav-login {
+    display: inline-block; padding: .35rem .8rem; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-card); color: var(--text-secondary);
+    font-size: .8rem; font-weight: 600; letter-spacing: .04em;
+    text-decoration: none; transition: color .15s, border-color .15s, background .15s;
+    white-space: nowrap; margin-left: .25rem;
+  }
+  .user-nav-login:hover { color: var(--text-primary); border-color: var(--cyan); background: var(--bg-hover); text-decoration: none; }
 </style>

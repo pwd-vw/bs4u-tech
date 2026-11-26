@@ -5,9 +5,9 @@ import { listSubjects } from '../../lib/content';
 
 const subjects = await listSubjects(getDb(Astro.locals));
 ---
-<BaseLayout title="พื้นฐาน" description="พื้นฐานความรู้ Computer Vision และวิชาอื่น ๆ ที่ใช้ซ้ำได้ทุกโปรเจกต์ในเครือ BS4U Tech">
+<BaseLayout title="พื้นฐาน" description="พื้นฐานความรู้ Computer Vision และวิชาอื่น ๆ ที่ใช้ซ้ำได้ทุกโปรเจกต์ใน BS4U Tech">
   <h1>พื้นฐาน (Foundations)</h1>
-  <p class="intro">ฐานความรู้ทางทฤษฎีที่ไม่ผูกกับโปรเจกต์ใดโปรเจกต์หนึ่ง แบ่งเป็นวิชา — เลือกวิชาที่สนใจด้านล่าง</p>
+  <p class="intro">ฐานความรู้ทางทฤษฎีที่ไม่ผูกกับโปรเจกต์ใดโปรเจกต์หนึ่ง</p>
   <ul class="subject-list">
     {subjects.map((s) => (
       <li>

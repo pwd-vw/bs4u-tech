@@ -1,11 +1,32 @@
-# Cloudflare Pages: connect this project in dashboard or use direct upload:
-# npx wrangler pages deploy dist --project-name=bs4u-tech
-# SSR build (@astrojs/cloudflare) emits dist/_worker.js — Pages Functions in ./functions
-# are ignored once that exists, so all API routes live under src/pages/api/ instead.
+# Cloudflare Worker (with static assets) — migrated off classic Cloudflare Pages
+# because @astrojs/cloudflare v14 no longer emits a Pages-style dist/_worker.js;
+# it now emits dist/client (static) + dist/server/wrangler.json (Worker config).
+# Deploy with: wrangler deploy --config dist/server/wrangler.json
+#
+# NOTE: the [assets] binding must be named "ASSETS" (the adapter's default) —
+# @astrojs/cloudflare's own internal fallbackToAssets() hardcodes env.ASSETS,
+# so renaming it (as we briefly did to dodge a Pages-only build validation
+# error before we'd fully migrated off Pages) breaks the 404 fallback path
+# with "Cannot read properties of undefined (reading 'fetch')". Now that
+# pages_build_output_dir is gone, "ASSETS" is no longer a reserved name here.
 name = "bs4u-tech"
 compatibility_date = "2024-09-23"
 compatibility_flags = ["nodejs_compat"]
-pages_build_output_dir = "dist"
+workers_dev = true
+
+# Cutover from the Pages project's custom domains to this Worker.
+[[routes]]
+pattern = "www.bs4u-tech.com"
+custom_domain = true
+
+[[routes]]
+pattern = "bs4u-tech.com"
+custom_domain = true
+
+# Astro's built-in session feature (unrelated to the bs4u-auth JWT cookie).
+[[kv_namespaces]]
+binding = "SESSION"
+id = "84b8661f8fa74c8a8e0702c0e9669b62"
 
 # R2 bucket for admin media uploads (used by src/pages/api/admin/media.ts)
 [[r2_buckets]]
@@ -23,5 +44,6 @@ database_id = "1d8f19c1-4a0e-463e-930c-61a4fecd1e20"
 MEDIA_PUBLIC_BASE_URL = "https://asset.bs4u-tech.com"
 
 # Secrets to set before this works end-to-end:
-#   npx wrangler pages secret put ADMIN_TOKEN --project-name=bs4u-tech
-#   npx wrangler pages secret put SPOKE_SHARED_TOKEN --project-name=bs4u-tech
+#   npx wrangler secret put JWT_SECRET          (shared with bs4u-auth — CMS admin session)
+#   npx wrangler secret put SPOKE_SHARED_TOKEN   (Spoke -> Hub story submission)
+#   npx wrangler secret put CONTENT_AGENT_TOKEN  (external AI-agent -> Hub draft content submission)

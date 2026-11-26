@@ -4,26 +4,36 @@ export function renderMarkdown(md: string): string {
   return marked.parse(md, { async: false }) as string;
 }
 
-/** Builds FAQPage JSON-LD from the admin-authored faq_json (array of {q, a}) for GEO. */
-export function buildFaqJsonLd(faqJson: string | null | undefined): Record<string, unknown> | null {
-  if (!faqJson) return null;
+export interface FaqItem {
+  q: string;
+  a: string;
+}
+
+/** Parses the admin-authored faq_json into {q, a} pairs, shared by the JSON-LD builder and the visible <FaqSection>. */
+export function parseFaqItems(faqJson: string | null | undefined): FaqItem[] {
+  if (!faqJson) return [];
   try {
-    const items = JSON.parse(faqJson) as Array<{ q: string; a: string }>;
-    if (!Array.isArray(items) || items.length === 0) return null;
-    return {
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      mainEntity: items
-        .filter((item) => item.q && item.a)
-        .map((item) => ({
-          '@type': 'Question',
-          name: item.q,
-          acceptedAnswer: { '@type': 'Answer', text: item.a },
-        })),
-    };
+    const items = JSON.parse(faqJson) as FaqItem[];
+    if (!Array.isArray(items)) return [];
+    return items.filter((item) => item.q && item.a);
   } catch {
-    return null;
+    return [];
   }
+}
+
+/** Builds FAQPage JSON-LD from the admin-authored faq_json for GEO/rich results — mirrors <FaqSection>, the visible counterpart schema.org expects. */
+export function buildFaqJsonLd(faqJson: string | null | undefined): Record<string, unknown> | null {
+  const items = parseFaqItems(faqJson);
+  if (items.length === 0) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: items.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  };
 }
 
 export interface Subject {
@@ -85,6 +95,23 @@ export interface BlogPost {
   tags: string | null;
   status: string;
   published_at: string | null;
+}
+
+export interface Tutorial {
+  id: number;
+  slug: string;
+  title: string;
+  device: string;
+  level: string;
+  order_index: number | null;
+  description: string | null;
+  github_path: string | null;
+  body_md: string;
+  seo_title: string | null;
+  seo_description: string | null;
+  faq_json: string | null;
+  tags: string | null;
+  status: string;
 }
 
 export interface Project {
@@ -209,6 +236,36 @@ export async function getBlogPost(
   };
 }
 
+// Device group order matches the /tutorials/ index page grouping (Pi 5 first, then
+// Radxa, then generic edge devices) — not alphabetical, so it's spelled out explicitly.
+const TUTORIAL_DEVICE_ORDER = `CASE device WHEN 'raspberry-pi5' THEN 1 WHEN 'radxa-dragon-q6a' THEN 2 ELSE 3 END`;
+
+export async function listTutorials(db: D1Database): Promise<Tutorial[]> {
+  const { results } = await db
+    .prepare(`SELECT * FROM tutorials WHERE status = 'published' ORDER BY ${TUTORIAL_DEVICE_ORDER}, order_index`)
+    .all<Tutorial>();
+  return results;
+}
+
+export async function getTutorial(
+  db: D1Database,
+  slug: string
+): Promise<{ tutorial: Tutorial; prev: Tutorial | null; next: Tutorial | null } | null> {
+  const tutorial = await db
+    .prepare(`SELECT * FROM tutorials WHERE slug = ? AND status = 'published'`)
+    .bind(slug)
+    .first<Tutorial>();
+  if (!tutorial) return null;
+
+  const siblings = await listTutorials(db);
+  const idx = siblings.findIndex((t) => t.id === tutorial.id);
+  return {
+    tutorial,
+    prev: idx > 0 ? siblings[idx - 1] : null,
+    next: idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null,
+  };
+}
+
 export async function getRelatedFoundation(db: D1Database, id: number | null): Promise<FoundationArticle | null> {
   if (!id) return null;
   return db.prepare(`SELECT * FROM foundation_articles WHERE id = ?`).bind(id).first<FoundationArticle>();
@@ -273,6 +330,11 @@ export async function adminListTools(db: D1Database): Promise<Tool[]> {
 
 export async function adminListBlogPosts(db: D1Database): Promise<BlogPost[]> {
   const { results } = await db.prepare(`SELECT * FROM blog_posts ORDER BY id`).all<BlogPost>();
+  return results;
+}
+
+export async function adminListTutorials(db: D1Database): Promise<Tutorial[]> {
+  const { results } = await db.prepare(`SELECT * FROM tutorials ORDER BY ${TUTORIAL_DEVICE_ORDER}, order_index`).all<Tutorial>();
   return results;
 }
 
@@ -405,6 +467,38 @@ export async function adminUpsertBlogPost(db: D1Database, b: Partial<BlogPost> &
 
 export async function adminDeleteBlogPost(db: D1Database, id: number) {
   await db.prepare(`DELETE FROM blog_posts WHERE id = ?`).bind(id).run();
+}
+
+export async function adminUpsertTutorial(db: D1Database, t: Partial<Tutorial> & { slug: string; device: string }) {
+  if (t.id) {
+    await db
+      .prepare(
+        `UPDATE tutorials SET slug=?, title=?, device=?, level=?, order_index=?, description=?, github_path=?, body_md=?, seo_title=?, seo_description=?, faq_json=?, tags=?, status=?, updated_at=datetime('now') WHERE id=?`
+      )
+      .bind(
+        t.slug, t.title, t.device, t.level ?? 'beginner', t.order_index ?? null, t.description ?? null,
+        t.github_path ?? null, t.body_md, t.seo_title ?? null, t.seo_description ?? null,
+        t.faq_json ?? null, t.tags ?? null, t.status ?? 'draft', t.id
+      )
+      .run();
+    return { id: t.id };
+  }
+  const result = await db
+    .prepare(
+      `INSERT INTO tutorials (slug, title, device, level, order_index, description, github_path, body_md, seo_title, seo_description, faq_json, tags, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
+    )
+    .bind(
+      t.slug, t.title, t.device, t.level ?? 'beginner', t.order_index ?? null, t.description ?? null,
+      t.github_path ?? null, t.body_md, t.seo_title ?? null, t.seo_description ?? null,
+      t.faq_json ?? null, t.tags ?? null, t.status ?? 'draft'
+    )
+    .run();
+  return { id: result.meta.last_row_id as number };
+}
+
+export async function adminDeleteTutorial(db: D1Database, id: number) {
+  await db.prepare(`DELETE FROM tutorials WHERE id = ?`).bind(id).run();
 }
 
 export async function adminSetStoryStatus(db: D1Database, id: number, status: 'published' | 'rejected') {
