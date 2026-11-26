@@ -99,6 +99,8 @@ img, video { max-width: 100%; height: auto; }
 .prose table { border-collapse: collapse; min-width: min(100%, 32rem); font-size: 0.95rem; }
 .prose th, .prose td { border: 1px solid var(--border); padding: 0.5rem 0.8rem; text-align: left; vertical-align: top; }
 .prose th { background: var(--blue-soft); color: var(--heading); }
+/* ลิงก์บนพื้นฟ้าอ่อนใช้น้ำเงินเข้ม ให้ contrast ผ่าน 4.5 */
+.prose :is(blockquote, th) a { color: var(--blue-hover); }
 .prose hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }
 
 /* ---------- หน้ารายการ: หัวหน้า + กริดการ์ด ---------- */
