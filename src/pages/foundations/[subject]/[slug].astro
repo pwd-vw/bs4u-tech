@@ -1,9 +1,9 @@
 ---
-import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ArticleLayout from '../../../layouts/ArticleLayout.astro';
 import PostNav from '../../../components/PostNav.astro';
 import FaqSection from '../../../components/FaqSection.astro';
 import { getDb } from '../../../lib/db';
-import { getFoundationArticle, renderMarkdown, buildFaqJsonLd, parseFaqItems } from '../../../lib/content';
+import { getFoundationArticle, listFoundationArticles, renderArticle, buildFaqJsonLd, parseFaqItems } from '../../../lib/content';
 
 const { subject: subjectSlug, slug } = Astro.params;
 const db = getDb(Astro.locals);
@@ -11,20 +11,29 @@ const result = await getFoundationArticle(db, subjectSlug!, slug!);
 if (!result) return new Response(null, { status: 404, statusText: 'Not found' });
 
 const { article, prev, next } = result;
-const html = renderMarkdown(article.body_md);
+const { html, headings } = renderArticle(article.body_md, article.title);
+const series = [{
+  items: (await listFoundationArticles(db, subjectSlug!)).map((a) => ({
+    href: `/foundations/${subjectSlug}/${a.slug}/`, label: a.title, current: a.id === article.id,
+  })),
+}];
+
 const prevNav = prev ? { href: `/foundations/${subjectSlug}/${prev.slug}/`, label: prev.title } : null;
 const nextNav = next ? { href: `/foundations/${subjectSlug}/${next.slug}/`, label: next.title } : null;
 const faqJsonLd = buildFaqJsonLd(article.faq_json);
 const faqItems = parseFaqItems(article.faq_json);
 ---
-<BaseLayout
+<ArticleLayout
   title={article.seo_title || article.title}
   description={article.seo_description || article.summary || article.title}
   keywords={article.tags}
-  ogType="article"
+  seriesTitle="บทเรียนในวิชานี้"
+  seriesHref={`/foundations/${subjectSlug}/`}
+  series={series}
+  headings={headings}
   jsonLd={faqJsonLd}
 >
-  <article class="lesson">
+  <div class="lesson">
     <header>
       <h1>{article.title}</h1>
       <div class="links">
@@ -36,29 +45,23 @@ const faqItems = parseFaqItems(article.faq_json);
         )}
       </div>
     </header>
-    <div class="content" set:html={html} />
+    <div class="prose" set:html={html} />
     <footer class="links">
       {article.github_url && <a href={article.github_url} target="_blank" rel="noopener">ตัวอย่างโค้ด (GitHub)</a>}
       {article.colab_url && <a href={article.colab_url} target="_blank" rel="noopener">รันบน Google Colab</a>}
     </footer>
     <FaqSection items={faqItems} />
     <PostNav indexHref={`/foundations/${subjectSlug}/`} indexLabel="สารบัญ" prev={prevNav} next={nextNav} />
-  </article>
-</BaseLayout>
+  </div>
+</ArticleLayout>
 
 <style>
-  .lesson header { margin-bottom: 1.5rem; }
+  .lesson > header { margin-bottom: 1.5rem; }
   .lesson h1 { margin: 0 0 0.5rem; }
   .links { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 0.5rem; }
-  .btn-link { padding: 0.4rem 0.8rem; background: var(--surface); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; font-size: 0.9rem; }
+  .btn-link { padding: 0.4rem 0.8rem; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; font-size: 0.9rem; }
   .btn-link:hover { border-color: var(--accent); text-decoration: none; }
   .btn-link.colab { background: #f9ab00; color: #000; border-color: #f9ab00; }
   .btn-link.colab:hover { filter: brightness(1.1); text-decoration: none; }
-  .lesson footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.06); color: var(--muted); font-size: 0.9rem; }
-  .content { max-width: 760px; }
-  .content :global(h2) { margin-top: 1.5rem; font-size: 1.25rem; }
-  .content :global(h3) { margin-top: 1.25rem; font-size: 1.1rem; }
-  .content :global(ul), .content :global(ol) { padding-left: 1.5rem; }
-  .content :global(pre) { background: var(--bg); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.9rem; overflow-x: auto; }
-  .content :global(code) { font-family: var(--font-data, monospace); }
+  .lesson > footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9rem; }
 </style>

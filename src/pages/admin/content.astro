@@ -1,4 +1,5 @@
 ---
+import '../../styles/theme.css';
 import { getSessionUser, isCmsAdmin } from '../../lib/adminAuth';
 import { env } from 'cloudflare:workers';
 export const prerender = false;
@@ -26,7 +27,7 @@ if (!isCmsAdmin(user)) {
     <title>Content Admin | BS4U Tech</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="app">
@@ -553,70 +554,59 @@ if (!isCmsAdmin(user)) {
     </script>
 
     <style is:global>
-      :root {
-        --bg-void: #0e1008; --bg-panel: #161a0c; --bg-surface: #1e2414; --bg-hover: #252e18;
-        --border-dim: rgba(140,160,80,0.14); --border-card: rgba(140,160,80,0.24); --border-bright: rgba(180,200,80,0.55);
-        --cyan: #c8a832; --green: #7ab648; --green-dim: rgba(122,182,72,0.15);
-        --amber: #d4841a; --red: #c23232; --red-dim: rgba(194,50,50,0.15);
-        --text-primary: rgba(235,225,200,0.94); --text-secondary: rgba(197,187,160,0.68); --text-muted: rgba(150,140,110,0.55);
-        --font-display: 'Rajdhani', sans-serif; --font-ui: 'Inter', sans-serif;
-        --font-data: 'JetBrains Mono', monospace; --font-thai: 'Sarabun', sans-serif;
-        --radius-sm: 4px; --radius-md: 8px;
-        --shadow-card: 0 1px 8px rgba(0,0,0,0.5);
-      }
       * { box-sizing: border-box; }
       [hidden] { display: none !important; }
       body { margin: 0; background: var(--bg-void); color: var(--text-primary); font-family: var(--font-thai), var(--font-ui), sans-serif; line-height: 1.6; }
       h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.4rem; margin: 0 0 1rem; }
-      .container { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+      .container { padding-top: 2rem; padding-bottom: 4rem; }
       .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.5rem; background: var(--bg-panel); border-bottom: 1px solid var(--border-card); flex-wrap: wrap; }
       .brand { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; letter-spacing: 0.05em; display: flex; align-items: center; gap: 0.5rem; color: inherit; text-decoration: none; }
       .brand:hover { text-decoration: none; opacity: .85; }
       .brand .mark { color: var(--cyan); }
-      .admin-tag { font-family: var(--font-data); font-size: 0.65rem; color: var(--amber); border: 1px solid var(--amber); border-radius: var(--radius-sm); padding: 0.1rem 0.4rem; letter-spacing: 0.08em; }
+      .admin-tag { font-family: var(--font-data); font-size: 0.8125rem; color: var(--amber); border: 1px solid var(--amber); border-radius: var(--radius-sm); padding: 0.1rem 0.4rem; letter-spacing: 0.08em; }
       .admin-nav { display: flex; gap: 1rem; }
       .admin-nav a { font-size: 0.85rem; color: var(--text-secondary); }
       .admin-nav a:hover { color: var(--cyan); }
       .auth-box { display: flex; align-items: center; }
       .profile-chip { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; color: var(--text-secondary); }
-      .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); flex: none; }
-      .btn-logout { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.4rem 0.8rem; font-size: 0.8rem; }
-      .btn-logout:hover { border-color: var(--red); color: #f0a0a0; }
+      .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
+      .btn-logout { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.4rem 0.8rem; font-size: 0.8125rem; }
+      .btn-logout:hover { border-color: var(--red); color: var(--red); }
       .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
       .tab { background: var(--bg-panel); border: 1px solid var(--border-card); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.5rem 1rem; font-size: 0.85rem; cursor: pointer; }
-      .tab.active { color: var(--cyan); border-color: var(--border-bright); background: rgba(200,168,50,0.1); }
+      .tab.active { color: var(--blue-hover); border-color: var(--border-bright); background: var(--blue-soft); }
       .panel { background: var(--bg-panel); border: 1px solid var(--border-card); border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: 1.75rem; margin-bottom: 1.5rem; }
       .entity-form { margin-bottom: 1.5rem; }
       .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
       .field { margin-bottom: 1rem; }
       .field.grow { grid-column: span 1; }
       .field label { display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.3rem; }
-      .field input, .field select, .field textarea { width: 100%; background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.55rem 0.7rem; font-family: var(--font-ui); font-size: 0.9rem; }
+      .field input, .field select, .field textarea { width: 100%; background: var(--white); border: 1px solid var(--border-strong); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.55rem 0.7rem; font-family: var(--font-ui); font-size: 0.9rem; }
       .field textarea { font-family: var(--font-data); font-size: 0.82rem; }
       .field textarea.md-editor { min-height: 480px; line-height: 1.6; resize: vertical; }
       button { font-family: var(--font-ui); cursor: pointer; }
 
       .seo-block { border: 1px solid var(--border-dim); border-radius: var(--radius-md); padding: 1rem 1.25rem 0.25rem; margin: 0 0 1.25rem; }
-      .seo-block legend { padding: 0 0.5rem; font-family: var(--font-data); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cyan); }
+      .seo-block legend { padding: 0 0.5rem; font-family: var(--font-data); font-size: 0.8125rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cyan); }
 
       .faq-builder { margin-bottom: 1rem; }
       .faq-builder label { display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.4rem; }
       .faq-rows { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.6rem; }
       .faq-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.5rem; }
-      .faq-row input { background: var(--bg-surface); border: 1px solid var(--border-card); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.5rem 0.6rem; font-family: var(--font-ui); font-size: 0.85rem; }
-      .faq-remove { background: var(--red-dim); border: 1px solid var(--red); color: var(--red); border-radius: var(--radius-sm); padding: 0 0.7rem; font-size: 1rem; line-height: 1; }
+      .faq-row input { background: var(--white); border: 1px solid var(--border-strong); color: var(--text-primary); border-radius: var(--radius-sm); padding: 0.5rem 0.6rem; font-family: var(--font-ui); font-size: 0.85rem; }
+      .faq-remove { background: var(--white); border: 1px solid var(--red); color: var(--red); border-radius: var(--radius-sm); padding: 0 0.7rem; font-size: 1rem; line-height: 1; }
       .faq-remove:hover { filter: brightness(1.2); }
 
       .md-toolbar { display: flex; gap: 0.4rem; margin-bottom: 0.4rem; flex-wrap: wrap; }
-      .md-toolbar button { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.3rem 0.7rem; font-size: 0.78rem; font-family: var(--font-data); }
+      .md-toolbar button { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.3rem 0.7rem; font-size: 0.8125rem; font-family: var(--font-data); }
       .md-toolbar button:hover { border-color: var(--border-bright); color: var(--cyan); }
-      .btn-primary { background: rgba(200,168,50,0.15); border: 1px solid var(--border-bright); color: var(--cyan); border-radius: var(--radius-sm); padding: 0.6rem 1.3rem; font-weight: 700; font-size: 0.85rem; }
+      .btn-primary { background: var(--blue); border: 1px solid var(--blue); color: var(--white); border-radius: var(--radius-sm); padding: 0.6rem 1.3rem; font-weight: 700; font-size: 0.85rem; }
       .btn-secondary { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.55rem 1rem; font-size: 0.85rem; margin-left: 0.5rem; }
       .table-wrap { overflow-x: auto; }
       table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
       th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border-dim); }
-      th { color: var(--text-muted); font-family: var(--font-data); font-size: 0.72rem; text-transform: uppercase; }
-      td button { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.3rem 0.6rem; font-size: 0.78rem; }
+      th { color: var(--text-muted); font-family: var(--font-data); font-size: 0.8125rem; text-transform: uppercase; }
+      td button { background: var(--bg-surface); border: 1px solid var(--border-dim); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.3rem 0.6rem; font-size: 0.8125rem; }
       td button:hover { border-color: var(--border-bright); color: var(--cyan); }
     </style>
   </body>

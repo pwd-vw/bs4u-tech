@@ -1,0 +1,120 @@
+/* Theme กลางของ www. — พื้นขาว / อักษรน้ำเงิน-ดำ แนวทางเดียวกับ catalog.bs4u-tech.com */
+:root {
+  color-scheme: light;
+
+  --blue: #1f6feb;
+  --blue-hover: #1a5fce;
+  --blue-soft: #f5f8ff;
+  --blue-border: #b6cbe8;
+  --white: #ffffff;
+  --heading: #111827;
+  --text: #1a1a1a;
+  --text-secondary: #4b5563;
+  --border: #e2e4e8;
+  --border-strong: #cdd5e0;
+  --surface-alt: #f7f8fa;
+
+  /* สีสถานะ — ใช้เฉพาะ error / approve / ป้าย role */
+  --red: #b02a2a;
+  --red-dim: #e8b6b6;
+  --green: #1e7a34;
+  --green-dim: #e6f4ea;
+  --amber: #8a6a00;
+  --amber-dim: #e6d28a;
+
+  --font-ui: 'Noto Sans Thai', 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', Thonburi, Tahoma, system-ui, sans-serif;
+  --font-data: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --shell-max: 1680px;
+  --shell-pad: clamp(1rem, 2.5vw, 3rem);
+  --measure: 80ch;
+  --header-h: 4rem;
+
+  /* ชื่อตัวแปรเดิมที่หน้าต่าง ๆ ยังอ้างถึง */
+  --font-display: var(--font-ui);
+  --font-thai: var(--font-ui);
+  --bg: var(--white);
+  --bg-void: var(--white);
+  --bg-panel: var(--white);
+  --bg-surface: var(--surface-alt);
+  --bg-hover: var(--blue-soft);
+  --surface: var(--white);
+  --border-dim: var(--border);
+  --border-card: var(--border);
+  --border-bright: var(--blue);
+  --muted: var(--text-secondary);
+  --text-primary: var(--text);
+  --text-muted: var(--text-secondary);
+  --accent: var(--blue);
+  --accent-hover: var(--blue-hover);
+  --cyan: var(--blue);
+  --shadow-card: none;
+}
+
+* { box-sizing: border-box; }
+html { font-family: var(--font-ui); background: var(--white); color: var(--text); line-height: 1.7; scroll-padding-top: calc(var(--header-h) + 1rem); }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
+h1, h2, h3, h4 { color: var(--heading); font-weight: 700; line-height: 1.35; letter-spacing: -0.005em; }
+h1 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.1rem); }
+a { color: var(--blue); text-decoration: none; }
+a:hover { color: var(--blue-hover); text-decoration: underline; }
+::selection { background: rgba(31, 111, 235, 0.2); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+button, input, select, textarea { font: inherit; }
+img, video { max-width: 100%; height: auto; }
+
+.container { width: 100%; max-width: var(--shell-max); margin: 0 auto; padding-left: var(--shell-pad); padding-right: var(--shell-pad); }
+
+.btn {
+  display: inline-block; padding: 0.55rem 1.25rem; border: 1px solid var(--blue); border-radius: var(--radius-md);
+  font-weight: 600; font-size: 0.9rem; cursor: pointer;
+}
+.btn:hover { text-decoration: none; }
+.btn-primary { background: var(--blue); color: var(--white); }
+.btn-primary:hover { background: var(--blue-hover); color: var(--white); }
+.btn-secondary { background: var(--white); color: var(--blue); }
+.btn-secondary:hover { background: var(--blue-soft); }
+
+/* ---------- เนื้อหาจาก Markdown ---------- */
+.prose { font-size: 1.0625rem; min-width: 0; }
+/* ข้อความยาวจำกัดความกว้างให้อ่านง่าย ส่วนโค้ด ตาราง รูป ใช้ได้เต็มคอลัมน์ */
+.prose > :is(p, ul, ol, blockquote, h1, h2, h3, h4) { max-width: var(--measure); }
+.prose h2 { font-size: 1.4rem; margin: 2.25rem 0 0.75rem; }
+.prose h3 { font-size: 1.15rem; margin: 1.75rem 0 0.5rem; }
+.prose ul, .prose ol { padding-left: 1.5rem; }
+.prose li { margin-bottom: 0.25rem; }
+.prose blockquote { margin-left: 0; padding: 0.25rem 1rem; border-left: 3px solid var(--blue); background: var(--blue-soft); }
+.prose pre {
+  background: var(--surface-alt); color: var(--heading); border: 1px solid var(--border); border-radius: var(--radius-md);
+  padding: 1rem 1.15rem; overflow-x: auto; font-size: 0.875rem; line-height: 1.6;
+}
+.prose code { font-family: var(--font-data); font-size: 0.9em; }
+.prose :not(pre) > code { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 4px; padding: 0.05em 0.35em; }
+.prose pre code { font-size: inherit; }
+.prose .table-scroll { overflow-x: auto; margin: 1.25rem 0; }
+.prose table { border-collapse: collapse; min-width: min(100%, 32rem); font-size: 0.95rem; }
+.prose th, .prose td { border: 1px solid var(--border); padding: 0.5rem 0.8rem; text-align: left; vertical-align: top; }
+.prose th { background: var(--blue-soft); color: var(--heading); }
+.prose hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+/* ---------- หน้ารายการ: หัวหน้า + กริดการ์ด ---------- */
+.page-intro { color: var(--text-secondary); max-width: var(--measure); margin: 0 0 1.75rem; }
+.card-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1.25rem; }
+.card-grid > li { display: flex; min-width: 0; }
+.link-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; width: 100%; min-width: 0;
+  padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--white); color: var(--text);
+}
+a.link-card:hover { border-color: var(--blue); color: var(--text); text-decoration: none; }
+a.link-card:hover .card-title { color: var(--blue); }
+.card-title { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.45; color: var(--heading); }
+.card-desc { margin: 0; font-size: 0.95rem; line-height: 1.65; color: var(--text-secondary); }
+.card-meta { font-size: 0.8125rem; color: var(--text-secondary); }
+.badge {
+  display: inline-block; padding: 0.1rem 0.65rem; border: 1px solid var(--blue-border); border-radius: 999px;
+  background: var(--blue-soft); color: var(--blue-hover); font-size: 0.8125rem; font-weight: 600; line-height: 1.6;
+}

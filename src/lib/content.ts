@@ -1,7 +1,44 @@
-import { marked } from 'marked';
+import { Marked } from 'marked';
+
+export interface Heading {
+  id: string;
+  text: string;
+  depth: number;
+}
+
+const HTML_ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+
+/** Renders Markdown and returns the h2/h3 outline for the "หัวข้อในหน้า" sidebar. Heading ids keep Thai characters (incl. vowel/tone marks). */
+export function renderArticle(md: string, pageTitle?: string): { html: string; headings: Heading[] } {
+  // The page template already prints the title as the only <h1>: drop a leading "# title" that repeats it.
+  const leading = md.match(/^\s*#[ \t]+(.+?)[ \t]*(?:\r?\n|$)/);
+  if (leading && pageTitle && leading[1].trim() === pageTitle.trim()) md = md.slice(leading[0].length);
+  const headings: Heading[] = [];
+  const used = new Set<string>();
+  const parser = new Marked({
+    renderer: {
+      heading({ tokens, depth: sourceDepth }) {
+        const depth = Math.max(sourceDepth, 2); // any other "#" in the body becomes <h2>
+        const inner = this.parser.parseInline(tokens);
+        const text = inner.replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (e) => HTML_ENTITIES[e]).trim();
+        const base =
+          text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s-]/gu, '').trim().replace(/\s+/g, '-') || 'section';
+        let id = base;
+        for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+        used.add(id);
+        if (depth === 2 || depth === 3) headings.push({ id, text, depth });
+        return `<h${depth} id="${id}">${inner}</h${depth}>\n`;
+      },
+    },
+  });
+  const html = (parser.parse(md, { async: false }) as string)
+    .replace(/<table>/g, '<div class="table-scroll"><table>')
+    .replace(/<\/table>/g, '</table></div>');
+  return { html, headings };
+}
 
 export function renderMarkdown(md: string): string {
-  return marked.parse(md, { async: false }) as string;
+  return renderArticle(md).html;
 }
 
 export interface FaqItem {

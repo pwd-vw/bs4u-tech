@@ -12,18 +12,16 @@ const chapters = await Promise.all(
 <BaseLayout title="บล็อก" description="บันทึกจริงจากทุกโปรเจกต์ Computer Vision และ Edge AI ที่ทีม PWD Vision Works ลงมือทำ — ทุกปัญหา ทุกทางตัน และทุกวิธีแก้ที่เจอจริงหน้างาน">
   <h1>Behind the Build — เรื่องจริงจากหน้างาน Computer Vision &amp; Edge AI</h1>
   <p class="subheadline">บันทึกจริงจากทุกโปรเจกต์ที่เราลงมือทำ</p>
-  <p class="intro">
+  <p class="page-intro">
     สมุดบันทึกของทีม PWD Vision Works ที่เก็บทุกปัญหา ทุกทางตัน และทุกวิธีแก้ที่เจอจริงระหว่างสร้างโซลูชัน Computer Vision และ Edge AI — เรียนรู้ไปด้วยกันครับผม
   </p>
-  <ol class="post-list">
+  <ol class="card-grid">
     {chapters.map(({ post, foundation }) => (
       <li>
-        <a href={`/blog/${post.slug}/`}>
-          <span class="chapter">{foundation?.order_index ?? '—'}</span>
-          <div>
-            <strong>{post.title}</strong>
-            {post.hook && <span class="desc">{post.hook}</span>}
-          </div>
+        <a href={`/blog/${post.slug}/`} class="link-card">
+          {foundation && <span class="badge">ประกอบบทเรียนที่ {foundation.order_index}</span>}
+          <strong class="card-title">{post.title}</strong>
+          {post.hook && <span class="card-desc">{post.hook}</span>}
         </a>
       </li>
     ))}
@@ -31,35 +29,5 @@ const chapters = await Promise.all(
 </BaseLayout>
 
 <style>
-  .subheadline { color: var(--muted); font-size: 1.05rem; margin: 0.25rem 0 0.75rem; }
-  .intro { color: var(--muted); margin-bottom: 1.5rem; }
-  .post-list { list-style: none; padding: 0; margin: 0; }
-  .post-list li { margin-bottom: 0.75rem; }
-  .post-list a {
-    display: flex;
-    gap: 1rem;
-    padding: 1rem;
-    background: var(--surface);
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    transition: border-color 0.2s;
-  }
-  .post-list a:hover {
-    border-color: var(--accent);
-    text-decoration: none;
-  }
-  .chapter {
-    flex-shrink: 0;
-    min-width: 4.5rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 999px;
-    background: var(--accent);
-    color: #fff;
-    font-weight: 600;
-    font-size: 0.9rem;
-  }
-  .post-list strong { display: block; margin-bottom: 0.25rem; }
-  .desc { font-size: 0.9rem; color: var(--muted); }
+  .subheadline { color: var(--blue); font-size: 1.05rem; font-weight: 600; margin: 0 0 0.5rem; }
 </style>

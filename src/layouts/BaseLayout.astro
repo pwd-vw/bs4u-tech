@@ -1,4 +1,6 @@
 ---
+import '../styles/theme.css';
+
 interface Props {
   title: string;
   description?: string;
@@ -17,6 +19,17 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 const pageTitle = `${title} | BS4U Tech — Computer Vision`;
 const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 const GA_ID = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
+const NAV = [
+  { href: '/', label: 'หน้าแรก' },
+  { href: '/foundations/', label: 'พื้นฐาน' },
+  { href: '/tutorials/', label: 'Tutorials' },
+  { href: '/tools/', label: 'เครื่องมือ' },
+  { href: '/blog/', label: 'บล็อก' },
+  { href: 'https://catalog.bs4u-tech.com', label: 'Catalog' },
+  { href: '/stories/', label: 'Stories' },
+];
+const isCurrent = (href: string) =>
+  href === '/' ? Astro.url.pathname === '/' : href.startsWith('/') && `${Astro.url.pathname}/`.startsWith(href);
 ---
 <!doctype html>
 <html lang="th">
@@ -42,7 +55,7 @@ const GA_ID = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
     <script src="/bs4u-footer.js" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
     {GA_ID && (
       <>
         <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}></script>
@@ -59,21 +72,31 @@ gtag('config', '${GA_ID}');`}
   </head>
   <body>
     <header class="site-header">
-      <nav class="container">
-        <a href="/" class="logo"><span class="logo-mark">⬡</span>BS4U Tech</a>
-        <ul>
-          <li><a href="/">หน้าแรก</a></li>
-          <li><a href="/foundations/">พื้นฐาน</a></li>
-          <li><a href="/tutorials/">Tutorials</a></li>
-          <li><a href="/tools/">เครื่องมือ</a></li>
-          <li><a href="/blog/">บล็อก</a></li>
-          <li><a href="https://catalog.bs4u-tech.com">Catalog</a></li>
-          <li><a href="/stories/">Stories</a></li>
-          <li id="admin-nav-item" hidden><a href="/admin/content/">Admin</a></li>
-        </ul>
-        <div id="user-nav-slot"></div>
+      <nav class="container" aria-label="เมนูหลัก">
+        <a href="/" class="logo">BS4U Tech</a>
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-menu">☰ เมนู</button>
+        <div class="site-menu" id="site-menu">
+          <ul>
+            {NAV.map((item) => (
+              <li><a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>{item.label}</a></li>
+            ))}
+            <li id="admin-nav-item" hidden><a href="/admin/content/">Admin</a></li>
+          </ul>
+          <div id="user-nav-slot"></div>
+        </div>
       </nav>
     </header>
+    <script is:inline>
+      (function () {
+        var header = document.querySelector('.site-header');
+        var toggle = header.querySelector('.nav-toggle');
+        header.classList.add('js');
+        toggle.addEventListener('click', function () {
+          var open = header.classList.toggle('open');
+          toggle.setAttribute('aria-expanded', String(open));
+        });
+      })();
+    </script>
     <script>
       (function () {
         const slot = document.getElementById('user-nav-slot');
@@ -115,102 +138,57 @@ gtag('config', '${GA_ID}');`}
     <main class="container">
       <slot />
     </main>
-    <bs4u-footer></bs4u-footer>
+    <bs4u-footer theme="light"></bs4u-footer>
   </body>
 </html>
 
 <style is:global>
-  :root {
-    --bg-void: #0e1008;
-    --bg-panel: #161a0c;
-    --bg-surface: #1e2414;
-    --bg-hover: #252e18;
-    --border-dim: rgba(140,160,80,0.14);
-    --border-card: rgba(140,160,80,0.24);
-    --border-bright: rgba(180,200,80,0.55);
-    --cyan: #c8a832;
-    --cyan-dim: rgba(200,168,50,0.65);
-    --cyan-glow: 0 0 12px rgba(200,168,50,0.30);
-    --green: #7ab648;
-    --green-dim: rgba(122,182,72,0.15);
-    --amber: #d4841a;
-    --amber-dim: rgba(212,132,26,0.16);
-    --red: #c23232;
-    --red-dim: rgba(194,50,50,0.15);
-    --text-primary: rgba(235,225,200,0.94);
-    --text-secondary: rgba(197,187,160,0.68);
-    --text-muted: rgba(150,140,110,0.55);
-    --mil-tan: #c4a882;
-    --mil-sand: #d9c9a8;
-    --font-display: 'Rajdhani', sans-serif;
-    --font-ui: 'Inter', sans-serif;
-    --font-data: 'JetBrains Mono', monospace;
-    --font-thai: 'Sarabun', sans-serif;
-    --radius-sm: 4px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
-    --shadow-card: 0 1px 8px rgba(0,0,0,0.5);
-
-    /* legacy aliases used across pages */
-    --bg: var(--bg-void);
-    --surface: var(--bg-panel);
-    --text: var(--text-primary);
-    --muted: var(--text-secondary);
-    --accent: var(--cyan);
-    --accent-hover: var(--mil-sand);
+  .site-header { position: sticky; top: 0; z-index: 20; background: var(--white); border-bottom: 1px solid var(--border); }
+  .site-header nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: 2rem; min-height: var(--header-h); }
+  .site-header .logo { font-weight: 700; font-size: 1.25rem; color: var(--blue); }
+  .site-header .logo:hover { text-decoration: none; }
+  .site-menu { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: 1.5rem; }
+  .site-header ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 1.5rem; flex-wrap: wrap; }
+  .site-header ul li a { display: inline-block; padding: 0.35rem 0; color: #1f2937; font-size: 0.95rem; font-weight: 500; border-bottom: 2px solid transparent; }
+  .site-header ul li a:hover { color: var(--blue); text-decoration: none; }
+  .site-header ul li a[aria-current='page'] { color: var(--blue); border-bottom-color: var(--blue); }
+  .nav-toggle {
+    display: none; background: var(--white); color: var(--heading); border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm); padding: 0.4rem 0.8rem; font-size: 0.9rem; font-weight: 600; cursor: pointer;
   }
-  * { box-sizing: border-box; }
-  html { font-family: var(--font-thai), var(--font-ui), sans-serif; background: var(--bg-void); color: var(--text-primary); line-height: 1.6; }
-  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
-  h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.01em; }
-  a { color: var(--cyan); text-decoration: none; }
-  a:hover { color: var(--mil-sand); text-decoration: underline; }
-  ::selection { background: rgba(200,168,50,0.35); }
-  .container { max-width: 1240px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 2.5rem); }
-  .site-header { position: sticky; top: 0; z-index: 20; background: var(--bg-panel); border-bottom: 1px solid var(--border-card); }
-  .site-header .container { display: flex; align-items: center; justify-content: space-between; padding-top: 0.9rem; padding-bottom: 0.9rem; }
-  .site-header .logo { display: flex; align-items: center; gap: 0.5rem; font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; letter-spacing: 0.05em; color: var(--text-primary); }
-  .site-header .logo:hover { color: var(--text-primary); text-decoration: none; }
-  .site-header .logo-mark { color: var(--cyan); font-size: 1.3rem; }
-  .site-header ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 0.25rem; flex-wrap: wrap; }
-  .site-header ul li a {
-    display: inline-block; padding: 0.4rem 0.7rem; border-radius: var(--radius-sm);
-    color: var(--text-secondary); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em;
-  }
-  .site-header ul li a:hover { color: var(--text-primary); background: var(--bg-hover); text-decoration: none; }
-  main { flex: 1; padding: 2rem 0; }
+  main { flex: 1; padding-top: 2rem; padding-bottom: 3rem; }
   /* .site-footer replaced by <bs4u-footer> web component */
   /* User nav: {profile}{role}{login/logout} */
-  #user-nav-slot { display: flex; align-items: center; gap: .55rem; margin-left: .25rem; }
+  #user-nav-slot { display: flex; align-items: center; gap: .6rem; }
+  #user-nav-slot:not(:empty) { padding-left: 1.5rem; border-left: 1px solid var(--border); }
   .user-nav-link { display: flex; align-items: center; gap: .4rem; text-decoration: none; }
   .user-nav-link:hover { text-decoration: none; }
-  .user-nav-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--border-card); transition: border-color .15s; }
-  .user-nav-link:hover .user-nav-avatar { border-color: var(--cyan); }
-  .user-nav-avatar.user-nav-initials {
-    background: var(--bg-hover); color: var(--cyan); font-size: .78rem; font-weight: 700;
-    font-family: var(--font-display); display: flex; align-items: center; justify-content: center;
-  }
-  .user-nav-name { font-size: .82rem; color: var(--text-primary); font-weight: 600; white-space: nowrap; }
+  .user-nav-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+  .user-nav-avatar.user-nav-initials { background: var(--blue); color: var(--white); font-size: .8rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .user-nav-name { font-size: .9rem; color: var(--text); font-weight: 600; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
   .user-nav-role {
-    font-family: var(--font-data); font-size: .62rem; letter-spacing: .05em; text-transform: uppercase;
-    padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border-card); color: var(--text-secondary);
-    white-space: nowrap;
+    font-family: var(--font-data); font-size: .65rem; letter-spacing: .04em; text-transform: uppercase;
+    padding: 1px 6px; border-radius: 3px; border: 1px solid var(--border-strong); color: var(--text-secondary); white-space: nowrap;
   }
-  .user-nav-role.role-pro { color: var(--amber); border-color: var(--amber-dim); }
-  .user-nav-role.role-admin, .user-nav-role.role-super_admin { color: var(--red); border-color: var(--red-dim); }
-  .user-nav-logout {
-    background: transparent; border: 1px solid var(--border-card); color: var(--text-secondary);
-    border-radius: var(--radius-sm); padding: .35rem .7rem; cursor: pointer;
-    font-family: inherit; font-size: .78rem; font-weight: 600; white-space: nowrap;
-    transition: color .15s, border-color .15s, background .15s;
+  .user-nav-role.role-pro { color: var(--blue-hover); border-color: var(--blue-border); }
+  .user-nav-role.role-admin { color: var(--amber); border-color: var(--amber-dim); }
+  .user-nav-role.role-super_admin { color: var(--red); border-color: var(--red-dim); }
+  .user-nav-logout { background: var(--white); border: 1px solid var(--border-strong); color: var(--text-secondary); border-radius: var(--radius-sm); padding: .3rem .75rem; cursor: pointer; font-size: .8125rem; white-space: nowrap; }
+  .user-nav-logout:hover { color: var(--red); border-color: var(--red); }
+  .user-nav-login { display: inline-block; padding: .35rem .9rem; border-radius: var(--radius-sm); background: var(--blue); color: var(--white); font-size: .875rem; font-weight: 600; white-space: nowrap; }
+  .user-nav-login:hover { background: var(--blue-hover); color: var(--white); text-decoration: none; }
+
+  @media (max-width: 1099px) {
+    .site-header .logo { display: flex; align-items: center; min-height: var(--header-h); }
+    .site-header.js .nav-toggle { display: block; }
+    .site-header.js .site-menu { display: none; }
+    .site-header.js.open .site-menu { display: flex; }
+    .site-header .site-menu { flex-basis: 100%; flex-direction: column; align-items: stretch; gap: 0.5rem; padding-bottom: 0.75rem; }
+    .site-header ul { flex-direction: column; gap: 0; }
+    .site-header ul li a { display: block; padding: 0.6rem 0.75rem; border-bottom: 0; border-radius: var(--radius-sm); }
+    .site-header ul li a[aria-current='page'] { background: var(--blue-soft); color: var(--blue-hover); }
+    .site-header.js.open { max-height: 100dvh; overflow-y: auto; }
+    #user-nav-slot { flex-wrap: wrap; }
+    #user-nav-slot:not(:empty) { padding: 0.75rem 0 0; border-left: 0; border-top: 1px solid var(--border); }
   }
-  .user-nav-logout:hover { color: var(--red); border-color: var(--red-dim); background: var(--bg-hover); }
-  .user-nav-login {
-    display: inline-block; padding: .35rem .8rem; border-radius: var(--radius-sm);
-    border: 1px solid var(--border-card); color: var(--text-secondary);
-    font-size: .8rem; font-weight: 600; letter-spacing: .04em;
-    text-decoration: none; transition: color .15s, border-color .15s, background .15s;
-    white-space: nowrap; margin-left: .25rem;
-  }
-  .user-nav-login:hover { color: var(--text-primary); border-color: var(--cyan); background: var(--bg-hover); text-decoration: none; }
 </style>

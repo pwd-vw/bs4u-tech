@@ -68,7 +68,7 @@ const projects = [
     <div class="cards project-cards">
       {projects.map((p) => (
         <a href={`https://${p.domain}`} class="card project-card" rel="noopener">
-          <span class="tag">{p.tag}</span>
+          <span class="tag badge">{p.tag}</span>
           <h3>{p.name}</h3>
           <p class="domain">{p.domain}</p>
           <p>{p.desc}</p>
@@ -92,7 +92,7 @@ const projects = [
       <a href="/foundations/computer-vision/" class="btn btn-primary">เริ่มเรียนพื้นฐาน</a>
       <a href="/tools/computer-vision/image-filter/" class="btn btn-secondary">ดูเบื้องหลัง Image Filter</a>
     </div>
-    <div class="cards">
+    <div class="cards track-cards">
       <a href="/foundations/computer-vision/" class="card">
         <h3>พื้นฐาน</h3>
         <p>หลักการ พื้นฐาน: Intro → Image basics → Filters → Detection → Deep Learning</p>
@@ -114,57 +114,41 @@ const projects = [
 </BaseLayout> 
 
 <style>
-  .hero { text-align: center; padding: 2.5rem 0; }
-  .status-row { display: inline-flex; align-items: center; gap: 8px; margin: 0 auto 1.1rem; }
-  .pulse-dot {
-    width: 8px; height: 8px; border-radius: 50%; background: var(--green);
-    display: inline-block; animation: pulseDot 2s infinite;
-  }
-  .status-label { font-family: var(--font-data); font-size: 0.72rem; letter-spacing: 0.12em; color: var(--green); }
+  .hero { text-align: center; padding: clamp(2rem, 5vw, 3.5rem) 1rem; background: linear-gradient(180deg, var(--blue-soft) 0%, var(--white) 100%); border-radius: var(--radius-lg); }
+  .status-row { display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 0.75rem; }
+  .pulse-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--blue); animation: pulseDot 2s infinite; }
+  .status-label { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.03em; color: var(--blue); }
   @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.85); } }
+  @media (prefers-reduced-motion: reduce) { .pulse-dot { animation: none; } }
 
-  .hero h1 { font-size: clamp(2.2rem, 6vw, 3rem); margin: 0 0 0.6rem; letter-spacing: 0.02em; }
-  .lead { font-family: var(--font-thai); font-size: 1.1rem; color: var(--text-secondary); max-width: 52ch; margin: 0 auto 1.5rem; }
-  .lead-small { font-family: var(--font-thai); color: var(--text-secondary); max-width: 60ch; margin: 0 0 1.25rem; }
+  .hero h1 { font-size: clamp(2rem, 5vw, 2.75rem); margin: 0 0 0.5rem; }
+  .lead { font-size: 1.1rem; color: var(--text-secondary); max-width: 60ch; margin: 0 auto; }
+  .lead-small { color: var(--text-secondary); max-width: var(--measure); margin: 0 0 1.25rem; }
 
-  .eyebrow { font-family: var(--font-data); font-size: 0.7rem; letter-spacing: 0.15em; color: var(--text-muted); margin-bottom: 0.5rem; }
-  .section-title { font-size: 1.5rem; margin: 0 0 1rem; color: var(--text-primary); }
-  .projects, .cv-section { margin-top: 3.5rem; }
+  .eyebrow { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.06em; color: var(--blue); }
+  .section-title { font-size: 1.5rem; margin: 0 0 1rem; }
+  .projects, .cv-section { margin-top: 3rem; }
 
-  .breadcrumb-note {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
-    font-family: var(--font-data); font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1.75rem;
-    background: var(--bg-panel); border: 1px solid var(--border-card);
-    border-radius: var(--radius-md); padding: 0.7rem 1rem;
-  }
-  .breadcrumb-note .sep { color: var(--cyan); }
-  .breadcrumb-note .nested { color: var(--text-muted); font-style: italic; }
+  .breadcrumb-note { display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.875rem; color: var(--text-secondary); margin-bottom: 1.25rem; }
+  .breadcrumb-note .sep { color: var(--blue); }
 
   .cta { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
-  .btn { padding: 0.6rem 1.3rem; border-radius: var(--radius-sm); font-weight: 700; font-size: 0.85rem; letter-spacing: 0.03em; display: inline-block; }
-  .btn-primary { background: rgba(200,168,50,0.15); border: 1px solid var(--border-bright); color: var(--cyan); }
-  .btn-primary:hover { background: rgba(200,168,50,0.25); text-decoration: none; }
-  .btn-secondary { background: var(--bg-panel); border: 1px solid var(--border-dim); color: var(--text-secondary); }
-  .btn-secondary:hover { text-decoration: none; border-color: var(--border-bright); color: var(--cyan); }
 
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; }
-  .card {
-    background: var(--bg-panel); border: 1px solid var(--border-card); border-radius: var(--radius-md);
-    padding: 1.5rem; box-shadow: var(--shadow-card); transition: border-color 0.2s;
-  }
-  .card:hover { border-color: var(--border-bright); text-decoration: none; }
+  .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  @media (min-width: 640px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1024px) { .project-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 1200px) { .track-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+  .card { display: block; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.5rem; color: var(--text); }
+  .card:hover { border-color: var(--blue); color: var(--text); text-decoration: none; }
+  .card:hover h3 { color: var(--blue); }
   .card h3 { margin: 0 0 0.35rem; font-size: 1.15rem; }
-  .card p { font-family: var(--font-thai); margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.92rem; }
+  .card p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.95rem; }
 
-  .project-card { position: relative; display: flex; flex-direction: column; }
-  .project-card .tag {
-    position: absolute; top: 1rem; right: 1rem;
-    font-family: var(--font-data); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em;
-    color: var(--cyan); border: 1px solid var(--border-card); background: rgba(200,168,50,0.12);
-    border-radius: var(--radius-sm); padding: 0.15rem 0.6rem;
-  }
-  .project-card .domain { font-family: var(--font-data); font-size: 0.8rem; color: var(--cyan); margin-bottom: 0.5rem; }
-  .sub-list { list-style: none; margin: 0.75rem 0 0; padding: 0.75rem 0 0; border-top: 1px dashed var(--border-dim); font-family: var(--font-thai); font-size: 0.88rem; }
+  .project-card { display: flex; flex-direction: column; align-items: flex-start; }
+  .project-card .tag { align-self: flex-end; margin-bottom: -1.75rem; }
+  .project-card .domain { font-size: 0.875rem; color: var(--blue); margin-bottom: 0.5rem; }
+  .sub-list { list-style: none; margin: 0.75rem 0 0; padding: 0.75rem 0 0; border-top: 1px dashed var(--border); font-size: 0.9rem; }
   .sub-list li { color: var(--text-secondary); }
-  .sub-list strong { color: var(--text-primary); font-family: var(--font-ui); }
+  .sub-list strong { color: var(--heading); }
 </style>

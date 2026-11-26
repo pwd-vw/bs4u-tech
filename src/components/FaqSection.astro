@@ -21,12 +21,12 @@ const { items } = Astro.props;
 )}
 
 <style>
-  .faq-section { margin-top: 2rem; }
+  .faq-section { margin-top: 2rem; max-width: var(--measure); }
   .faq-section h2 { font-size: 1.15rem; margin-bottom: 0.75rem; }
   .faq-list { display: flex; flex-direction: column; gap: 0.5rem; }
   .faq-item {
     background: var(--surface);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--border);
     border-radius: 10px;
     padding: 0.85rem 1rem;
   }

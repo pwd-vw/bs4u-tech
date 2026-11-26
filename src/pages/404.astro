@@ -10,12 +10,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <div class="not-found">
     <h1>404</h1>
     <p>ไม่พบหน้าที่คุณกำลังค้นหา</p>
-    <a href="/">กลับไปหน้าแรก</a>
+    <a href="/" class="btn btn-primary">กลับไปหน้าแรก</a>
   </div>
 </BaseLayout>
 
 <style>
   .not-found { text-align: center; padding: 4rem 0; }
-  .not-found h1 { font-size: 4rem; margin: 0 0 1rem; }
+  .not-found h1 { font-size: 4rem; margin: 0 0 1rem; color: var(--blue); }
   .not-found p { color: var(--muted); margin: 0 0 1.5rem; }
 </style>

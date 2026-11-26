@@ -1,5 +1,6 @@
 /* BS4U-TECH Shared Footer — single source of truth
  * Host: https://www.bs4u-tech.com/bs4u-footer.js
+ * Theme: เพิ่ม theme="light" สำหรับพื้นขาว (ค่าเริ่มต้น = สีเข้ม)
  * Usage: <script src="https://www.bs4u-tech.com/bs4u-footer.js" defer></script>
  *        <bs4u-footer></bs4u-footer>
  * Applicable sites: www, TERRA, IRIS, GROW, FTIA, SynthLab, Catalog
@@ -34,6 +35,17 @@
 .bsf-bottom a{color:rgba(150,140,110,.5);text-decoration:none;transition:color .15s}
 .bsf-bottom a:hover{color:rgba(197,187,160,.68)}
 .bsf-spacer{margin-left:auto}
+.bsf-light{background:#fff;border-top-color:#e2e4e8;font-family:'Noto Sans Thai','Sarabun',system-ui,sans-serif;color:#4b5563}
+.bsf-light .bsf-inner{max-width:1680px;padding-left:clamp(1rem,2.5vw,3rem);padding-right:clamp(1rem,2.5vw,3rem)}
+.bsf-light .bsf-col-title{font-family:inherit;font-size:.8125rem;font-weight:700;letter-spacing:.02em;color:#111827}
+.bsf-light .bsf-brand-name{font-family:inherit;letter-spacing:0;color:#1f6feb}
+.bsf-light .bsf-brand-sub,.bsf-light .bsf-brand-desc{color:#4b5563}
+.bsf-light .bsf-brand-sub{font-size:.8125rem}
+.bsf-light .bsf-ecosystem-links li a,.bsf-light .bsf-links li a,.bsf-light .bsf-social-link{color:#1f2937}
+.bsf-light .bsf-ecosystem-links li a:hover,.bsf-light .bsf-links li a:hover,.bsf-light .bsf-social-link:hover{color:#1f6feb}
+.bsf-light .bsf-bottom{border-top-color:#e2e4e8;font-family:inherit;font-size:.8125rem;color:#4b5563}
+.bsf-light .bsf-bottom a{color:#1f6feb}
+.bsf-light .bsf-bottom a:hover{color:#1a5fce}
 `;
 
   const ICON_LINE = `<svg viewBox="0 0 32 32" fill="currentColor"><path d="M16 4C9.4 4 4 8.5 4 14c0 5 4.2 9.2 10 10.1l-1.4 5.2 6-3.3c.4.1.9.1 1.4.1 6.6 0 12-4.5 12-10S22.6 4 16 4zm-3.2 12.5H9.2V10h1.7v4.8h1.9v1.7zm2.5 0h-1.7V10h1.7v6.5zm5.3 0h-1.7l-2.2-3v3h-1.7V10h1.7l2.2 3.1V10h1.7v6.5zm4.6-4.8H23v.9h2.2v1.7H23v.5h2.2v1.7h-3.9V10h3.9v1.7z"/></svg>`;
@@ -98,6 +110,10 @@
   customElements.define('bs4u-footer', class extends HTMLElement {
     connectedCallback() {
       this.innerHTML = html;
+      // <bs4u-footer theme="light"> = พื้นขาว; ไม่ใส่ attribute = สีเข้มเหมือนเดิม
+      if (this.getAttribute('theme') === 'light') {
+        this.querySelector('.bs4u-footer').classList.add('bsf-light');
+      }
     }
   });
 })();

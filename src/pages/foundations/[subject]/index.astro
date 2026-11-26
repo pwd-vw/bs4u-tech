@@ -12,29 +12,16 @@ const articles = await listFoundationArticles(db, subjectSlug!);
 ---
 <BaseLayout title={subject.name_th} description={subject.description || `พื้นฐาน ${subject.name_th} เรียงจากง่ายไปยาก`}>
   <h1>พื้นฐาน{subject.name_th}</h1>
-  <p class="intro">เรียนตามลำดับจากง่ายไปยาก แต่ละบทมีคำอธิบาย ลิงก์ตัวอย่างโค้ดบน GitHub และปุ่มเปิด Notebook บน Google Colab</p>
-  <ol class="lesson-list">
+  <p class="page-intro">เรียนตามลำดับจากง่ายไปยาก แต่ละบทมีคำอธิบาย ลิงก์ตัวอย่างโค้ดบน GitHub และปุ่มเปิด Notebook บน Google Colab</p>
+  <ol class="card-grid">
     {articles.map((a) => (
       <li>
-        <a href={`/foundations/${subject.slug}/${a.slug}/`}>
-          <span class="order">{a.order_index}</span>
-          <div>
-            <strong>{a.title}</strong>
-            {a.summary && <span class="desc">{a.summary}</span>}
-          </div>
+        <a href={`/foundations/${subject.slug}/${a.slug}/`} class="link-card">
+          <span class="badge">บทที่ {a.order_index}</span>
+          <strong class="card-title">{a.title}</strong>
+          {a.summary && <span class="card-desc">{a.summary}</span>}
         </a>
       </li>
     ))}
   </ol>
 </BaseLayout>
-
-<style>
-  .intro { color: var(--muted); margin-bottom: 1.5rem; }
-  .lesson-list { list-style: none; padding: 0; margin: 0; }
-  .lesson-list li { margin-bottom: 0.5rem; }
-  .lesson-list a { display: flex; align-items: flex-start; gap: 1rem; padding: 1rem; background: var(--surface); border-radius: 8px; border: 1px solid rgba(255,255,255,0.06); transition: border-color 0.2s; }
-  .lesson-list a:hover { border-color: var(--accent); text-decoration: none; }
-  .order { flex-shrink: 0; width: 2rem; height: 2rem; display: flex; align-items: center; justify-content: center; background: var(--accent); color: #fff; border-radius: 6px; font-weight: 700; }
-  .lesson-list strong { display: block; margin-bottom: 0.25rem; }
-  .desc { font-size: 0.9rem; color: var(--muted); }
-</style>

@@ -102,19 +102,19 @@ export const prerender = true;
   .step-label { display: block; font-weight: 700; font-family: var(--font-display); margin-bottom: 0.5rem; letter-spacing: 0.02em; }
   .step { margin-bottom: 1rem; }
   input[type="file"] { color: var(--text); }
-  .queue-info { margin-top: 0.5rem; font-size: 0.85rem; color: var(--muted); font-family: var(--font-data); }
+  .queue-info { margin-top: 0.5rem; font-size: 0.85rem; color: var(--muted); }
 
-  .workspace { display: grid; grid-template-columns: 1fr 280px; gap: 1.5rem; margin-top: 1.5rem; }
-  @media (max-width: 720px) { .workspace { grid-template-columns: 1fr; } }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 380px); gap: 1.5rem; margin-top: 1.5rem; }
+  @media (max-width: 800px) { .workspace { grid-template-columns: minmax(0, 1fr); } }
 
   .canvas-wrap {
     border: 1px solid var(--border-dim); border-radius: var(--radius-md); overflow: hidden;
-    background: #000; display: inline-block; max-width: 100%;
+    background: var(--surface-alt); display: inline-block; max-width: 100%;
   }
-  #mainCanvas { display: block; max-width: 100%; cursor: crosshair; touch-action: none; }
+  #mainCanvas { display: block; max-width: 100%; max-height: 78vh; cursor: crosshair; touch-action: none; }
 
   .nav-buttons { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }
-  .nav-buttons span { font-family: var(--font-data); font-size: 0.85rem; color: var(--muted); }
+  .nav-buttons span { font-size: 0.85rem; color: var(--muted); }
 
   .form-col { display: flex; flex-direction: column; gap: 0.5rem; }
   #previewCanvas {
@@ -122,12 +122,12 @@ export const prerender = true;
     border: 1px solid var(--border-dim); border-radius: var(--radius-sm); image-rendering: pixelated;
   }
   .field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.4rem; }
-  .field label { font-size: 0.8rem; color: var(--muted); }
+  .field label { font-size: 0.875rem; color: var(--muted); }
   .field input, .field select {
-    background: var(--bg-void); border: 1px solid var(--border-dim); border-radius: var(--radius-sm);
-    color: var(--text); padding: 0.5rem 0.6rem; font-family: var(--font-data); font-size: 0.95rem;
+    background: var(--bg-void); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    color: var(--text); padding: 0.55rem 0.7rem; font-size: 1rem;
   }
-  .field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
 
   .filename-preview {
     font-family: var(--font-data); font-size: 0.78rem; color: var(--accent);
@@ -137,7 +137,7 @@ export const prerender = true;
 
   button {
     font-family: var(--font-display); font-weight: 700; letter-spacing: 0.02em;
-    background: var(--accent); color: #0e1008; border: none; border-radius: var(--radius-md);
+    background: var(--accent); color: var(--white); border: none; border-radius: var(--radius-md);
     padding: 0.65rem 1rem; cursor: pointer; transition: background 0.15s;
   }
   button:hover:not(:disabled) { background: var(--accent-hover); }
@@ -150,13 +150,14 @@ export const prerender = true;
     padding: 1.5rem; margin-bottom: 2rem;
   }
   .stats-panel h2 { margin: 0 0 0.4rem; }
-  .stats-panel .muted { color: var(--muted); font-size: 0.85rem; margin: 0 0 1rem; }
-  .stat-row { display: grid; grid-template-columns: 160px 40px 1fr; align-items: center; gap: 0.6rem; font-family: var(--font-data); font-size: 0.82rem; margin-bottom: 0.3rem; }
-  .stat-bar-wrap { background: var(--bg-void); border-radius: 4px; overflow: hidden; height: 10px; }
-  .stat-bar { background: var(--accent); height: 100%; }
+  .stats-panel :global(.muted) { color: var(--muted); font-size: 0.85rem; margin: 0 0 1rem; }
+  .stats-panel :global(.stat-row) { display: grid; grid-template-columns: 160px 40px 1fr; align-items: center; gap: 0.6rem; font-family: var(--font-data); font-size: 0.82rem; margin-bottom: 0.3rem; }
+  .stats-panel :global(.stat-bar-wrap) { background: var(--bg-void); border-radius: 4px; overflow: hidden; height: 10px; }
+  .stats-panel :global(.stat-bar) { background: var(--accent); height: 100%; }
 
-  .content h2 { font-size: 1.4rem; margin: 2rem 0 0.75rem; }
-  .content h3 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+  .content { columns: 2 28rem; column-gap: 3rem; }
+  .content h2 { column-span: all; font-size: 1.4rem; margin: 2rem 0 0.75rem; }
+  .content h3 { font-size: 1.1rem; margin: 0 0 0.5rem; break-after: avoid; }
   .content p { color: var(--muted); margin: 0 0 1rem; max-width: 75ch; }
   .content code { font-family: var(--font-data); color: var(--text); background: var(--bg-hover); padding: 0.1em 0.35em; border-radius: 4px; }
 </style>
@@ -256,8 +257,10 @@ export const prerender = true;
   function loadImage(index: number) {
     queueIndex = Math.max(0, Math.min(index, queue.length - 1));
     const img = queue[queueIndex];
-    const maxDim = 900;
-    scale = Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight, 1);
+    // ขนาดสูงสุดของภาพบนจอ — การครอปคำนวณกลับไปที่รูปต้นฉบับด้วย box / scale
+    const maxW = 1600;
+    const maxH = 1000;
+    scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight, 1);
     mainCanvas.width = img.naturalWidth * scale;
     mainCanvas.height = img.naturalHeight * scale;
     box = null;
@@ -273,8 +276,12 @@ export const prerender = true;
     mainCtx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
     mainCtx.drawImage(img, 0, 0, mainCanvas.width, mainCanvas.height);
     if (box) {
-      mainCtx.strokeStyle = '#c8a832';
-      mainCtx.lineWidth = 2;
+      // ขอบขาวรองใต้เส้นน้ำเงิน ให้เห็นชัดทั้งบนภาพมืดและสว่าง
+      mainCtx.strokeStyle = '#fff';
+      mainCtx.lineWidth = 5;
+      mainCtx.strokeRect(box.x, box.y, box.w, box.h);
+      mainCtx.strokeStyle = '#1f6feb';
+      mainCtx.lineWidth = 3;
       mainCtx.strokeRect(box.x, box.y, box.w, box.h);
     }
   }

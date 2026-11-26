@@ -1,0 +1,117 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import type { Heading } from '../lib/content';
+
+export interface SeriesItem {
+  href: string;
+  label: string;
+  current?: boolean;
+}
+export interface SeriesGroup {
+  title?: string;
+  items: SeriesItem[];
+}
+interface Props {
+  title: string;
+  description?: string;
+  keywords?: string | null;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[] | null;
+  seriesTitle: string;
+  seriesHref: string;
+  series: SeriesGroup[];
+  headings: Heading[];
+}
+const { seriesTitle, seriesHref, series, headings, ...seo } = Astro.props;
+const hasToc = headings.length > 1;
+---
+<BaseLayout {...seo} ogType="article">
+  <div class:list={['article-grid', { 'no-toc': !hasToc }]}>
+    <aside class="series">
+      <details class="side-panel" data-open-from="900" open>
+        <summary>{seriesTitle}</summary>
+        <nav aria-label={seriesTitle}>
+          {series.map((group) => (
+            <>
+              {group.title && <p class="group-title">{group.title}</p>}
+              <ol>
+                {group.items.map((item) => (
+                  <li><a href={item.href} aria-current={item.current ? 'page' : undefined}>{item.label}</a></li>
+                ))}
+              </ol>
+            </>
+          ))}
+          <a href={seriesHref} class="all-link">ดูสารบัญทั้งหมด →</a>
+        </nav>
+      </details>
+    </aside>
+
+    {hasToc && (
+      <aside class="toc">
+        <details class="side-panel" data-open-from="1280" open>
+          <summary>หัวข้อในหน้า</summary>
+          <nav aria-label="หัวข้อในหน้า">
+            <ol>
+              {headings.map((h) => (
+                <li class={`depth-${h.depth}`}><a href={`#${h.id}`}>{h.text}</a></li>
+              ))}
+            </ol>
+          </nav>
+        </details>
+      </aside>
+    )}
+
+    <article class="article-main">
+      <slot />
+    </article>
+  </div>
+
+  <script is:inline>
+    // จอแคบ: พับแถบข้างไว้ก่อน เพื่อให้เนื้อหาขึ้นมาอยู่บนสุด (ไม่มี JS ก็ยังกางให้อ่านได้)
+    document.querySelectorAll('details[data-open-from]').forEach(function (el) {
+      var mq = window.matchMedia('(min-width: ' + el.getAttribute('data-open-from') + 'px)');
+      function sync() { el.open = mq.matches; }
+      sync();
+      mq.addEventListener('change', sync);
+    });
+  </script>
+</BaseLayout>
+
+<style>
+  .article-grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'series' 'toc' 'main'; gap: 1rem; }
+  .series { grid-area: series; min-width: 0; }
+  .toc { grid-area: toc; min-width: 0; }
+  .article-main { grid-area: main; min-width: 0; }
+  .no-toc { grid-template-areas: 'series' 'main'; }
+
+  .side-panel { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0.6rem 0.9rem; font-size: 0.9rem; line-height: 1.55; }
+  .side-panel summary { cursor: pointer; font-weight: 700; color: var(--heading); }
+  .side-panel ol { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+  .side-panel li a { display: block; padding: 0.35rem 0.65rem; border-left: 2px solid var(--border); color: var(--text); }
+  .side-panel li a:hover { color: var(--blue); border-left-color: var(--blue-border); text-decoration: none; }
+  .side-panel li a[aria-current='page'] { color: var(--blue-hover); border-left-color: var(--blue); background: var(--blue-soft); font-weight: 600; }
+  .side-panel li.depth-3 a { padding-left: 1.5rem; color: var(--text-secondary); }
+  .group-title { margin: 0.9rem 0 0; font-weight: 600; color: var(--text-secondary); font-size: 0.8125rem; }
+  .all-link { display: inline-block; margin-top: 0.75rem; font-weight: 600; }
+
+  @media (min-width: 900px) {
+    .article-grid { grid-template-columns: 16rem minmax(0, 1fr); grid-template-areas: 'series toc' 'series main'; grid-template-rows: auto 1fr; column-gap: 2.5rem; }
+    .article-grid.no-toc { grid-template-areas: 'series main'; grid-template-rows: auto; }
+    .series .side-panel {
+      position: sticky; top: calc(var(--header-h) + 1rem); max-height: calc(100vh - var(--header-h) - 2rem); overflow-y: auto;
+      border: 0; padding: 0 0.25rem 0 0;
+    }
+    .series summary { pointer-events: none; list-style: none; }
+    .series summary::-webkit-details-marker { display: none; }
+  }
+
+  @media (min-width: 1280px) {
+    .article-grid { grid-template-columns: 17rem minmax(0, 1fr) 15rem; grid-template-areas: 'series main toc'; grid-template-rows: auto; column-gap: clamp(2rem, 3vw, 3.5rem); }
+    .article-grid.no-toc { grid-template-columns: 17rem minmax(0, 1fr); grid-template-areas: 'series main'; }
+    .toc .side-panel {
+      position: sticky; top: calc(var(--header-h) + 1rem); max-height: calc(100vh - var(--header-h) - 2rem); overflow-y: auto;
+      border: 0; padding: 0;
+    }
+    .toc summary { pointer-events: none; list-style: none; }
+    .toc summary::-webkit-details-marker { display: none; }
+  }
+</style>

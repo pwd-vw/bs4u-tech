@@ -1,46 +1,42 @@
 ---
-import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ArticleLayout from '../../../layouts/ArticleLayout.astro';
 import FaqSection from '../../../components/FaqSection.astro';
 import { getDb } from '../../../lib/db';
-import { getTool, renderMarkdown, buildFaqJsonLd, parseFaqItems } from '../../../lib/content';
+import { getTool, listTools, renderArticle, buildFaqJsonLd, parseFaqItems } from '../../../lib/content';
 
 const { subject: subjectSlug, slug } = Astro.params;
 const db = getDb(Astro.locals);
 const tool = await getTool(db, subjectSlug!, slug!);
 if (!tool) return new Response(null, { status: 404, statusText: 'Not found' });
 
-const html = tool.body_md ? renderMarkdown(tool.body_md) : '';
+const { html, headings } = renderArticle(tool.body_md ?? '', tool.title);
+const series = [{
+  items: (await listTools(db, subjectSlug!)).map((t) => ({
+    href: `/tools/${subjectSlug}/${t.slug}/`, label: t.title, current: t.id === tool.id,
+  })),
+}];
 const faqJsonLd = buildFaqJsonLd(tool.faq_json);
 const faqItems = parseFaqItems(tool.faq_json);
 ---
-<BaseLayout
+<ArticleLayout
   title={tool.seo_title || tool.title}
   description={tool.seo_description || tool.summary || `${tool.title} — สูตร สมการ และแนวคิดเบื้องหลัง พร้อมลิงก์ไปรันโค้ดจริงบน Colab`}
   keywords={tool.tags}
-  ogType="article"
+  seriesTitle="เครื่องมือในวิชานี้"
+  seriesHref={`/tools/${subjectSlug}/`}
+  series={series}
+  headings={headings}
   jsonLd={faqJsonLd}
 >
   <h1>{tool.title}</h1>
   {tool.colab_url && (
     <a href={tool.colab_url} target="_blank" rel="noopener" class="btn-colab">เปิด Colab Notebook: {tool.title} →</a>
   )}
-  <div class="content" set:html={html} />
+  <div class="prose" set:html={html} />
   <FaqSection items={faqItems} />
-</BaseLayout>
+</ArticleLayout>
 
 <style>
-  .btn-colab {
-    display: inline-block; margin: 0.5rem 0 2rem; padding: 0.75rem 1.5rem;
-    background: var(--accent); color: #fff; border-radius: 8px; font-weight: 700;
-  }
-  .btn-colab:hover { background: var(--accent-hover); text-decoration: none; }
-  .content :global(h2) { font-size: 1.4rem; margin: 2rem 0 0.75rem; }
-  .content :global(h3) { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
-  .content :global(p) { color: var(--muted); margin: 0 0 1rem; max-width: 75ch; }
-  .content :global(pre) {
-    background: var(--surface); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
-    padding: 0.9rem; overflow-x: auto; font-size: 0.85rem; margin: 0 0 0.75rem;
-  }
-  .content :global(code) { font-family: var(--font-data, monospace); }
-  .content :global(a) { color: var(--accent); }
+  .btn-colab { display: inline-block; margin: 0.25rem 0 1rem; padding: 0.7rem 1.4rem; background: var(--blue); color: var(--white); border-radius: var(--radius-md); font-weight: 600; }
+  .btn-colab:hover { background: var(--blue-hover); color: var(--white); text-decoration: none; }
 </style>
