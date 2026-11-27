@@ -305,6 +305,9 @@ if (!isCmsAdmin(user)) {
     </div>
 
     <script>
+      // ทุกค่าที่ต่อเข้า innerHTML ต้องผ่าน esc() — ข้อมูลบางส่วนมาจาก AI agent ภายนอก (/api/agent/*)
+      import { escapeHtml as esc } from '../../lib/escapeHtml';
+
       const AUTH_ORIGIN = 'https://auth.bs4u-tech.com';
       const tokenLogout = document.getElementById('token-logout') as HTMLButtonElement;
 
@@ -334,7 +337,7 @@ if (!isCmsAdmin(user)) {
 
       function fillSubjectSelects() {
         document.querySelectorAll<HTMLSelectElement>('.subject-select').forEach((sel) => {
-          sel.innerHTML = subjects.map((s) => `<option value="${s.id}">${s.name_th} (${s.slug})</option>`).join('');
+          sel.innerHTML = subjects.map((s) => `<option value="${esc(s.id)}">${esc(s.name_th)} (${esc(s.slug)})</option>`).join('');
         });
       }
 
@@ -466,7 +469,7 @@ if (!isCmsAdmin(user)) {
         fillSubjectSelects();
         const tbody = document.querySelector('#table-subjects tbody')!;
         tbody.innerHTML = subjects
-          .map((s) => `<tr><td>${s.id}</td><td>${s.slug}</td><td>${s.name_th}</td><td>${s.status}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`)
+          .map((s) => `<tr><td>${esc(s.id)}</td><td>${esc(s.slug)}</td><td>${esc(s.name_th)}</td><td>${esc(s.status)}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`)
           .join('');
         tbody.querySelectorAll('tr').forEach((tr, i) => {
           tr.querySelector('[data-edit]')!.addEventListener('click', () => editRow('subjects', subjects[i]));
@@ -483,7 +486,7 @@ if (!isCmsAdmin(user)) {
         tbody.innerHTML = rows
           .map((a: any) => {
             const subj = subjects.find((s) => s.id === a.subject_id);
-            return `<tr><td>${a.id}</td><td>${subj?.slug ?? a.subject_id}</td><td>${a.order_index ?? ''}</td><td>${a.slug}</td><td>${a.title}</td><td>${a.status}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`;
+            return `<tr><td>${esc(a.id)}</td><td>${esc(subj?.slug ?? a.subject_id)}</td><td>${esc(a.order_index ?? '')}</td><td>${esc(a.slug)}</td><td>${esc(a.title)}</td><td>${esc(a.status)}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`;
           })
           .join('');
         tbody.querySelectorAll('tr').forEach((tr, i) => {
@@ -501,7 +504,7 @@ if (!isCmsAdmin(user)) {
         tbody.innerHTML = rows
           .map((t: any) => {
             const subj = subjects.find((s) => s.id === t.subject_id);
-            return `<tr><td>${t.id}</td><td>${subj?.slug ?? t.subject_id}</td><td>${t.slug}</td><td>${t.title}</td><td>${t.status}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`;
+            return `<tr><td>${esc(t.id)}</td><td>${esc(subj?.slug ?? t.subject_id)}</td><td>${esc(t.slug)}</td><td>${esc(t.title)}</td><td>${esc(t.status)}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`;
           })
           .join('');
         tbody.querySelectorAll('tr').forEach((tr, i) => {
@@ -517,7 +520,7 @@ if (!isCmsAdmin(user)) {
         const rows = data.posts;
         const tbody = document.querySelector('#table-blog tbody')!;
         tbody.innerHTML = rows
-          .map((b: any) => `<tr><td>${b.id}</td><td>${b.slug}</td><td>${b.title}</td><td>${b.status}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`)
+          .map((b: any) => `<tr><td>${esc(b.id)}</td><td>${esc(b.slug)}</td><td>${esc(b.title)}</td><td>${esc(b.status)}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`)
           .join('');
         tbody.querySelectorAll('tr').forEach((tr, i) => {
           tr.querySelector('[data-edit]')!.addEventListener('click', () => editRow('blog', rows[i]));
@@ -532,7 +535,7 @@ if (!isCmsAdmin(user)) {
         const rows = data.tutorials;
         const tbody = document.querySelector('#table-tutorials tbody')!;
         tbody.innerHTML = rows
-          .map((t: any) => `<tr><td>${t.id}</td><td>${t.device}</td><td>${t.order_index ?? ''}</td><td>${t.slug}</td><td>${t.title}</td><td>${t.status}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`)
+          .map((t: any) => `<tr><td>${esc(t.id)}</td><td>${esc(t.device)}</td><td>${esc(t.order_index ?? '')}</td><td>${esc(t.slug)}</td><td>${esc(t.title)}</td><td>${esc(t.status)}</td><td><button data-edit>แก้ไข</button> <button data-del>ลบ</button></td></tr>`)
           .join('');
         tbody.querySelectorAll('tr').forEach((tr, i) => {
           tr.querySelector('[data-edit]')!.addEventListener('click', () => editRow('tutorials', rows[i]));

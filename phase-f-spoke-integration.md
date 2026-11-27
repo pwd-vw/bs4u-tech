@@ -37,7 +37,7 @@ Content-Type: application/json
 ### กฎว่าเมื่อไหร่ควร submit (จาก context.md ข้อ 4 + prompt.md Stories template)
 
 - ส่งเฉพาะ Build Log ที่ **มีผลลัพธ์วัดได้จริง** (ตัวเลข/เปรียบเทียบก่อน-หลัง) เท่านั้น — ถ้ายังไม่มีตัวเลขจริง **ห้าม submit**
-- `source_url` ต้องลิงก์กลับไปหน้า Build Log เต็มที่ subdomain ของ Spoke เอง (ไม่ใช่ลิงก์ไปหน้าอื่น)
+- `source_url` ต้องลิงก์กลับไปหน้า Build Log เต็มที่ subdomain ของ Spoke เอง (ไม่ใช่ลิงก์ไปหน้าอื่น) และต้องเป็น URL เต็มแบบ `https://` เท่านั้น (อย่างอื่นได้ `400`) — `title`/`summary` ต้องเป็นข้อความ, `metrics` ต้องเป็น object
 - Hub เป็นคน**อนุมัติ**ก่อนถึงจะ public — ฝั่ง Spoke ไม่ต้องกังวลเรื่อง spam/คุณภาพเกินไป แต่ควร submit เฉพาะที่คิดว่าคุ้มค่าจริง ๆ เพื่อไม่ให้ Hub ต้องคัดทิ้งเยอะ
 
 ### Secret ที่ต้องมีก่อน integration นี้จะทำงานได้

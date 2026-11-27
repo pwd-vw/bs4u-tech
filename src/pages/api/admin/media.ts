@@ -17,6 +17,8 @@ const TRACKS = ['foundations', 'tools', 'blog', 'tutorials', 'stories'] as const
 const MAX_SIZE = 8 * 1024 * 1024; // 8MB
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml', 'image/gif']);
 const TRANSCODABLE_TYPES = new Set(['image/jpeg', 'image/png']);
+// นามสกุลไฟล์กำหนดจากชนิดที่ตรวจแล้ว ไม่ใช้นามสกุลจากชื่อไฟล์ของผู้อัปโหลด
+const KEPT_EXTENSIONS: Record<string, string> = { 'image/webp': '.webp', 'image/gif': '.gif', 'image/svg+xml': '.svg' };
 
 function slugify(input: string): string {
   return input
@@ -33,8 +35,7 @@ async function prepareUpload(
   file: File
 ): Promise<{ bytes: Uint8Array | ArrayBuffer; contentType: string; extension: string }> {
   if (!TRANSCODABLE_TYPES.has(file.type)) {
-    const ext = file.name.match(/\.[^.]+$/)?.[0]?.toLowerCase() || '';
-    return { bytes: await file.arrayBuffer(), contentType: file.type, extension: ext };
+    return { bytes: await file.arrayBuffer(), contentType: file.type, extension: KEPT_EXTENSIONS[file.type] ?? '' };
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const img = PhotonImage.new_from_byteslice(bytes);
@@ -101,7 +102,12 @@ export const POST: APIRoute = async ({ request }) => {
   if (!baseName) return jsonError('Invalid filename');
   const key = `${track}/${slug}/${baseName}${extension}`;
 
-  const obj = await env.MEDIA_BUCKET.put(key, bytes, { httpMetadata: { contentType: finalContentType } });
+  // SVG ฝังสคริปต์ได้ และ asset.bs4u-tech.com อยู่ใน *.bs4u-tech.com: บังคับดาวน์โหลดเมื่อเปิดตรง
+  // (แท็ก <img> ยังแสดงผลได้ตามปกติ และไม่รันสคริปต์ใน SVG)
+  const contentDisposition = finalContentType === 'image/svg+xml' ? 'attachment' : undefined;
+  const obj = await env.MEDIA_BUCKET.put(key, bytes, {
+    httpMetadata: { contentType: finalContentType, ...(contentDisposition ? { contentDisposition } : {}) },
+  });
   return json(toMediaItem(obj, env.MEDIA_PUBLIC_BASE_URL), 201);
 };
 

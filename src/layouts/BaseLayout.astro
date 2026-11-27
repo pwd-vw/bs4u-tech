@@ -1,5 +1,7 @@
 ---
 import '../styles/theme.css';
+import { jsonForScript } from '../lib/escapeHtml';
+import { ECO_NAV_CSS, ECO_NAV_JS, ECO_PROFILE_URL, renderEcoNav } from '../lib/ecoNav';
 
 interface Props {
   title: string;
@@ -20,16 +22,23 @@ const pageTitle = `${title} | BS4U Tech — Computer Vision`;
 const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 const GA_ID = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
 const NAV = [
-  { href: '/', label: 'หน้าแรก' },
   { href: '/foundations/', label: 'พื้นฐาน' },
   { href: '/tutorials/', label: 'Tutorials' },
   { href: '/tools/', label: 'เครื่องมือ' },
   { href: '/blog/', label: 'บล็อก' },
-  { href: 'https://catalog.bs4u-tech.com', label: 'Catalog' },
   { href: '/stories/', label: 'Stories' },
 ];
-const isCurrent = (href: string) =>
-  href === '/' ? Astro.url.pathname === '/' : href.startsWith('/') && `${Astro.url.pathname}/`.startsWith(href);
+// สถานะผู้ใช้เติมฝั่ง client (บางหน้าเป็น prerender) — ค่าเริ่มต้นเป็นปุ่มเข้าสู่ระบบ ใช้ได้แม้ไม่มี JS
+const navHtml = renderEcoNav({
+  site: 'www',
+  brand: { href: '/', label: 'BS4U Tech' },
+  links: NAV.map((item) => ({ ...item, current: `${Astro.url.pathname}/`.startsWith(item.href) })),
+  account: {
+    user: null,
+    loginHref: `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent('https://www.bs4u-tech.com')}`,
+    menu: [{ href: ECO_PROFILE_URL, label: 'โปรไฟล์ของฉัน' }],
+  },
+});
 ---
 <!doctype html>
 <html lang="th">
@@ -41,6 +50,7 @@ const isCurrent = (href: string) =>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={canonical} />
     <title>{pageTitle}</title>
+    <style is:inline set:html={ECO_NAV_CSS}></style>
     <meta property="og:type" content={ogType} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -50,7 +60,7 @@ const isCurrent = (href: string) =>
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     {jsonLdItems.map((item) => (
-      <script type="application/ld+json" set:html={JSON.stringify(item)} />
+      <script type="application/ld+json" set:html={jsonForScript(item)} />
     ))}
     <script src="/bs4u-footer.js" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -71,69 +81,39 @@ gtag('config', '${GA_ID}');`}
     <!-- <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXX" crossorigin="anonymous"></script> -->
   </head>
   <body>
-    <header class="site-header">
-      <nav class="container" aria-label="เมนูหลัก">
-        <a href="/" class="logo">BS4U Tech</a>
-        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-menu">☰ เมนู</button>
-        <div class="site-menu" id="site-menu">
-          <ul>
-            {NAV.map((item) => (
-              <li><a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>{item.label}</a></li>
-            ))}
-            <li id="admin-nav-item" hidden><a href="/admin/content/">Admin</a></li>
-          </ul>
-          <div id="user-nav-slot"></div>
-        </div>
-      </nav>
-    </header>
-    <script is:inline>
-      (function () {
-        var header = document.querySelector('.site-header');
-        var toggle = header.querySelector('.nav-toggle');
-        header.classList.add('js');
-        toggle.addEventListener('click', function () {
-          var open = header.classList.toggle('open');
-          toggle.setAttribute('aria-expanded', String(open));
-        });
-      })();
-    </script>
+    <Fragment set:html={navHtml} />
+    <script is:inline set:html={ECO_NAV_JS} />
     <script>
-      (function () {
-        const slot = document.getElementById('user-nav-slot');
-        const adminNavItem = document.getElementById('admin-nav-item');
-        if (!slot) return;
+      import { renderEcoAccount, ECO_PROFILE_URL } from '../lib/ecoNav';
+      const slot = document.querySelector('[data-eco-account]');
+      if (slot) {
         fetch('https://auth.bs4u-tech.com/me', { credentials: 'include' })
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (user) {
+          .then((r) => (r.ok ? r.json() : null))
+          .then((user) => {
+            // ยังไม่ล็อกอิน: ให้ลิงก์เข้าสู่ระบบพากลับมาหน้าที่อ่านอยู่
             if (!user || !user.email) {
-              slot.innerHTML = '<a href="https://auth.bs4u-tech.com/login?redirect=' + encodeURIComponent('https://www.bs4u-tech.com') + '" class="user-nav-login">เข้าสู่ระบบ</a>';
+              const login = slot.querySelector('a.eco-login') as HTMLAnchorElement | null;
+              if (login) {
+                login.href =
+                  'https://auth.bs4u-tech.com/login?redirect=' +
+                  encodeURIComponent('https://www.bs4u-tech.com' + window.location.pathname);
+              }
               return;
             }
-            if (adminNavItem && (user.role === 'super_admin' || (user.admin_scopes && user.admin_scopes.indexOf('www') !== -1))) {
-              adminNavItem.hidden = false;
-            }
-            const profileUrl = 'https://auth.bs4u-tech.com/profile';
-            const initials = (user.name || user.email || 'U').charAt(0).toUpperCase();
-            const avatarHtml = user.avatar_url
-              ? '<img src="' + user.avatar_url + '" alt="' + initials + '" class="user-nav-avatar" />'
-              : '<span class="user-nav-avatar user-nav-initials">' + initials + '</span>';
-            slot.innerHTML =
-              '<a href="' + profileUrl + '" class="user-nav-link" title="' + (user.name || user.email) + '">'
-                + avatarHtml
-                + '<span class="user-nav-name">' + (user.name || user.email) + '</span>'
-              + '</a>'
-              + '<span class="user-nav-role role-' + user.role + '">' + user.role + '</span>'
-              + '<button type="button" class="user-nav-logout" id="user-nav-logout">ออกจากระบบ</button>';
-            const logoutBtn = document.getElementById('user-nav-logout');
-            if (logoutBtn) {
-              logoutBtn.addEventListener('click', function () {
-                fetch('https://auth.bs4u-tech.com/logout', { method: 'POST', credentials: 'include' })
-                  .finally(function () { window.location.href = '/'; });
-              });
-            }
+            const isAdmin =
+              user.role === 'super_admin' || (user.admin_scopes && user.admin_scopes.indexOf('www') !== -1);
+            slot.innerHTML = renderEcoAccount({
+              user: { email: user.email, name: user.name, role: user.role, avatarUrl: user.avatar_url },
+              loginHref: '',
+              menu: [
+                { href: ECO_PROFILE_URL, label: 'โปรไฟล์ของฉัน' },
+                ...(isAdmin ? [{ href: '/admin/content/', label: 'Admin' }] : []),
+              ],
+              logout: { kind: 'fetch', url: 'https://auth.bs4u-tech.com/logout', after: '/' },
+            });
           })
-          .catch(function () {});
-      })();
+          .catch(() => {});
+      }
     </script>
     <main class="container">
       <slot />
@@ -143,52 +123,6 @@ gtag('config', '${GA_ID}');`}
 </html>
 
 <style is:global>
-  .site-header { position: sticky; top: 0; z-index: 20; background: var(--white); border-bottom: 1px solid var(--border); }
-  .site-header nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: 2rem; min-height: var(--header-h); }
-  .site-header .logo { font-weight: 700; font-size: 1.25rem; color: var(--blue); }
-  .site-header .logo:hover { text-decoration: none; }
-  .site-menu { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: 1.5rem; }
-  .site-header ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 1.5rem; flex-wrap: wrap; }
-  .site-header ul li a { display: inline-block; padding: 0.35rem 0; color: #1f2937; font-size: 0.95rem; font-weight: 500; border-bottom: 2px solid transparent; }
-  .site-header ul li a:hover { color: var(--blue); text-decoration: none; }
-  .site-header ul li a[aria-current='page'] { color: var(--blue); border-bottom-color: var(--blue); }
-  .nav-toggle {
-    display: none; background: var(--white); color: var(--heading); border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm); padding: 0.4rem 0.8rem; font-size: 0.9rem; font-weight: 600; cursor: pointer;
-  }
   main { flex: 1; padding-top: 2rem; padding-bottom: 3rem; }
   /* .site-footer replaced by <bs4u-footer> web component */
-  /* User nav: {profile}{role}{login/logout} */
-  #user-nav-slot { display: flex; align-items: center; gap: .6rem; }
-  #user-nav-slot:not(:empty) { padding-left: 1.5rem; border-left: 1px solid var(--border); }
-  .user-nav-link { display: flex; align-items: center; gap: .4rem; text-decoration: none; }
-  .user-nav-link:hover { text-decoration: none; }
-  .user-nav-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
-  .user-nav-avatar.user-nav-initials { background: var(--blue); color: var(--white); font-size: .8rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-  .user-nav-name { font-size: .9rem; color: var(--text); font-weight: 600; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
-  .user-nav-role {
-    font-family: var(--font-data); font-size: .65rem; letter-spacing: .04em; text-transform: uppercase;
-    padding: 1px 6px; border-radius: 3px; border: 1px solid var(--border-strong); color: var(--text-secondary); white-space: nowrap;
-  }
-  .user-nav-role.role-pro { color: var(--blue-hover); border-color: var(--blue-border); }
-  .user-nav-role.role-admin { color: var(--amber); border-color: var(--amber-dim); }
-  .user-nav-role.role-super_admin { color: var(--red); border-color: var(--red-dim); }
-  .user-nav-logout { background: var(--white); border: 1px solid var(--border-strong); color: var(--text-secondary); border-radius: var(--radius-sm); padding: .3rem .75rem; cursor: pointer; font-size: .8125rem; white-space: nowrap; }
-  .user-nav-logout:hover { color: var(--red); border-color: var(--red); }
-  .user-nav-login { display: inline-block; padding: .35rem .9rem; border-radius: var(--radius-sm); background: var(--blue); color: var(--white); font-size: .875rem; font-weight: 600; white-space: nowrap; }
-  .user-nav-login:hover { background: var(--blue-hover); color: var(--white); text-decoration: none; }
-
-  @media (max-width: 1099px) {
-    .site-header .logo { display: flex; align-items: center; min-height: var(--header-h); }
-    .site-header.js .nav-toggle { display: block; }
-    .site-header.js .site-menu { display: none; }
-    .site-header.js.open .site-menu { display: flex; }
-    .site-header .site-menu { flex-basis: 100%; flex-direction: column; align-items: stretch; gap: 0.5rem; padding-bottom: 0.75rem; }
-    .site-header ul { flex-direction: column; gap: 0; }
-    .site-header ul li a { display: block; padding: 0.6rem 0.75rem; border-bottom: 0; border-radius: var(--radius-sm); }
-    .site-header ul li a[aria-current='page'] { background: var(--blue-soft); color: var(--blue-hover); }
-    .site-header.js.open { max-height: 100dvh; overflow-y: auto; }
-    #user-nav-slot { flex-wrap: wrap; }
-    #user-nav-slot:not(:empty) { padding: 0.75rem 0 0; border-left: 0; border-top: 1px solid var(--border); }
-  }
 </style>

@@ -37,9 +37,11 @@ function formatMetrics(json: string | null): [string, string][] {
                 ))}
               </div>
             )}
-            <a href={story.source_url} target="_blank" rel="noopener" class="source-link">
-              อ่าน Build Log เต็มที่ {story.project_name || 'ต้นทาง'} →
-            </a>
+            {story.source_url && (
+              <a href={story.source_url} target="_blank" rel="noopener" class="source-link">
+                อ่าน Build Log เต็มที่ {story.project_name || 'ต้นทาง'} →
+              </a>
+            )}
           </div>
         </li>
       ))}

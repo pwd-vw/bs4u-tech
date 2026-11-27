@@ -1,4 +1,6 @@
 import { Marked } from 'marked';
+import { safeHttpsUrl, isSafeMarkdownUrl } from './safeUrl';
+import { escapeHtml } from './escapeHtml';
 
 export interface Heading {
   id: string;
@@ -16,7 +18,20 @@ export function renderArticle(md: string, pageTitle?: string): { html: string; h
   const headings: Heading[] = [];
   const used = new Set<string>();
   const parser = new Marked({
+    // เนื้อหามาจากฐานข้อมูล (รวม draft จาก AI agent ภายนอก) และถูกใส่หน้าเว็บด้วย set:html:
+    // ไม่รับ raw HTML — คืน undefined ให้ HTML ถูกอ่านเป็นข้อความธรรมดา (แล้วถูก escape ตามปกติ)
+    tokenizer: {
+      html() { return undefined; },
+      tag() { return undefined; },
+    },
     renderer: {
+      // return false = ใช้ตัว render มาตรฐาน · URL ที่ไม่ปลอดภัยเหลือเฉพาะข้อความ
+      link(token) {
+        return isSafeMarkdownUrl(token.href, 'link') ? false : this.parser.parseInline(token.tokens);
+      },
+      image(token) {
+        return isSafeMarkdownUrl(token.href, 'image') ? false : escapeHtml(token.text);
+      },
       heading({ tokens, depth: sourceDepth }) {
         const depth = Math.max(sourceDepth, 2); // any other "#" in the body becomes <h2>
         const inner = this.parser.parseInline(tokens);
@@ -176,6 +191,14 @@ export interface Story {
 
 // ---------- Public reads ----------
 
+/** ค่าที่ไม่ใช่ https:// ถูกตัดทิ้งก่อนส่งให้หน้าสาธารณะ/API (หน้า admin อ่านผ่าน adminList* จึงยังเห็นค่าดิบ) */
+function withSafeLinks<T extends { colab_url?: string | null; github_url?: string | null }>(row: T): T {
+  const safe: T = { ...row };
+  if ('colab_url' in safe) safe.colab_url = safeHttpsUrl(safe.colab_url);
+  if ('github_url' in safe) safe.github_url = safeHttpsUrl(safe.github_url);
+  return safe;
+}
+
 export async function listSubjects(db: D1Database): Promise<Subject[]> {
   const { results } = await db
     .prepare(`SELECT * FROM subjects WHERE status = 'active' ORDER BY sort_order, name_en`)
@@ -197,7 +220,7 @@ export async function listFoundationArticles(db: D1Database, subjectSlug: string
     )
     .bind(subjectSlug)
     .all<FoundationArticle>();
-  return results;
+  return results.map(withSafeLinks);
 }
 
 export async function getFoundationArticle(
@@ -218,7 +241,7 @@ export async function getFoundationArticle(
   const siblings = await listFoundationArticles(db, subjectSlug);
   const idx = siblings.findIndex((a) => a.id === article.id);
   return {
-    article,
+    article: withSafeLinks(article),
     prev: idx > 0 ? siblings[idx - 1] : null,
     next: idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null,
   };
@@ -234,11 +257,11 @@ export async function listTools(db: D1Database, subjectSlug: string): Promise<To
     )
     .bind(subjectSlug)
     .all<Tool>();
-  return results;
+  return results.map(withSafeLinks);
 }
 
 export async function getTool(db: D1Database, subjectSlug: string, slug: string): Promise<Tool | null> {
-  return db
+  const tool = await db
     .prepare(
       `SELECT t.* FROM tools t
        JOIN subjects s ON s.id = t.subject_id
@@ -246,6 +269,7 @@ export async function getTool(db: D1Database, subjectSlug: string, slug: string)
     )
     .bind(subjectSlug, slug)
     .first<Tool>();
+  return tool ? withSafeLinks(tool) : null;
 }
 
 export async function listBlogPosts(db: D1Database): Promise<BlogPost[]> {
@@ -305,7 +329,8 @@ export async function getTutorial(
 
 export async function getRelatedFoundation(db: D1Database, id: number | null): Promise<FoundationArticle | null> {
   if (!id) return null;
-  return db.prepare(`SELECT * FROM foundation_articles WHERE id = ?`).bind(id).first<FoundationArticle>();
+  const row = await db.prepare(`SELECT * FROM foundation_articles WHERE id = ?`).bind(id).first<FoundationArticle>();
+  return row ? withSafeLinks(row) : null;
 }
 
 export async function listPublishedStories(db: D1Database): Promise<Story[]> {
@@ -318,7 +343,8 @@ export async function listPublishedStories(db: D1Database): Promise<Story[]> {
        ORDER BY st.is_featured DESC, st.submitted_at DESC`
     )
     .all<Story>();
-  return results;
+  // แถวเก่าที่บันทึกก่อนมีการตรวจ URL: ไม่ส่งลิงก์ที่ไม่ปลอดภัยออกสู่หน้าสาธารณะ/API
+  return results.map((story) => ({ ...story, source_url: safeHttpsUrl(story.source_url) ?? '' }));
 }
 
 // ---------- Spoke submission ----------
@@ -536,6 +562,11 @@ export async function adminUpsertTutorial(db: D1Database, t: Partial<Tutorial> &
 
 export async function adminDeleteTutorial(db: D1Database, id: number) {
   await db.prepare(`DELETE FROM tutorials WHERE id = ?`).bind(id).run();
+}
+
+export async function adminGetStorySourceUrl(db: D1Database, id: number): Promise<string | null> {
+  const row = await db.prepare(`SELECT source_url FROM stories WHERE id = ?`).bind(id).first<{ source_url: string }>();
+  return row?.source_url ?? null;
 }
 
 export async function adminSetStoryStatus(db: D1Database, id: number, status: 'published' | 'rejected') {

@@ -106,6 +106,9 @@ if (!isCmsAdmin(user)) {
     </div>
 
     <script>
+      // รายการไฟล์มาจาก R2 bucket ที่ใช้ร่วมกับหลายเว็บ — ทุกค่าที่ต่อเข้า innerHTML ต้องผ่าน esc()
+      import { escapeHtml as esc } from '../../lib/escapeHtml';
+
       const AUTH_ORIGIN = "https://auth.bs4u-tech.com";
       const tokenLogout = document.getElementById("token-logout") as HTMLButtonElement;
       const uploadForm = document.getElementById("upload-form") as HTMLFormElement;
@@ -138,22 +141,17 @@ if (!isCmsAdmin(user)) {
       function card(item: any): HTMLElement {
         const el = document.createElement("div");
         el.className = "card";
-        const isSvg = item.contentType === "image/svg+xml";
         el.innerHTML = `
-          <div class="thumb">${
-            isSvg
-              ? `<img src="${item.url}" alt="${item.filename}" loading="lazy" />`
-              : `<img src="${item.url}" alt="${item.filename}" loading="lazy" />`
-          }</div>
+          <div class="thumb"><img src="${esc(item.url)}" alt="${esc(item.filename)}" loading="lazy" /></div>
           <div class="meta">
-            <div class="filename" title="${item.filename}">${item.filename}</div>
-            <div class="tags"><span class="tag">${item.track}</span><span class="tag">${item.slug}</span></div>
-            <div class="sizeinfo">${formatSize(item.size)} · ${item.contentType || "unknown"}</div>
+            <div class="filename" title="${esc(item.filename)}">${esc(item.filename)}</div>
+            <div class="tags"><span class="tag">${esc(item.track)}</span><span class="tag">${esc(item.slug)}</span></div>
+            <div class="sizeinfo">${esc(formatSize(item.size))} · ${esc(item.contentType || "unknown")}</div>
             <label class="copyfield">URL
-              <input type="text" readonly value="${item.url}" data-copy />
+              <input type="text" readonly value="${esc(item.url)}" data-copy />
             </label>
             <label class="copyfield">Markdown
-              <input type="text" readonly value="${item.markdown}" data-copy />
+              <input type="text" readonly value="${esc(item.markdown)}" data-copy />
             </label>
             <div class="actions">
               <button type="button" data-action="copy-url" class="btn-secondary btn-sm">คัดลอก URL</button>

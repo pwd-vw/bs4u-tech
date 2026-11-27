@@ -32,7 +32,7 @@
   --shell-max: 1680px;
   --shell-pad: clamp(1rem, 2.5vw, 3rem);
   --measure: 80ch;
-  --header-h: 4rem;
+  --header-h: 3.75rem;
 
   /* ชื่อตัวแปรเดิมที่หน้าต่าง ๆ ยังอ้างถึง */
   --font-display: var(--font-ui);

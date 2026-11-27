@@ -62,6 +62,8 @@ if (!isCmsAdmin(user)) {
     </div>
 
     <script>
+      import { safeHttpsUrl } from '../../lib/safeUrl';
+
       const AUTH_ORIGIN = 'https://auth.bs4u-tech.com';
       const tokenLogout = document.getElementById('token-logout') as HTMLButtonElement;
 
@@ -91,27 +93,45 @@ if (!isCmsAdmin(user)) {
         const list = document.getElementById('pending-list')!;
         const empty = document.getElementById('pending-empty')!;
         empty.hidden = stories.length > 0;
-        list.innerHTML = stories
-          .map(
-            (s: any) => `
-          <div class="story-card" data-id="${s.id}">
-            <span class="project-tag">${s.project_name ?? s.project_slug ?? ''}</span>
-            <strong>${s.title}</strong>
-            <p>${s.summary}</p>
-            ${formatMetrics(s.metrics_json) ? `<p class="metrics">${formatMetrics(s.metrics_json)}</p>` : ''}
-            <a href="${s.source_url}" target="_blank" rel="noopener">${s.source_url}</a>
-            <div class="actions">
-              <button data-action="approve" class="btn-approve">อนุมัติ</button>
-              <button data-action="reject" class="btn-reject">ปฏิเสธ</button>
-            </div>
-          </div>`
-          )
-          .join('');
-        list.querySelectorAll('.story-card').forEach((card) => {
-          const id = Number((card as HTMLElement).dataset.id);
-          card.querySelector('[data-action=approve]')!.addEventListener('click', () => act(id, 'approve'));
-          card.querySelector('[data-action=reject]')!.addEventListener('click', () => act(id, 'reject'));
-        });
+        list.replaceChildren(...stories.map(storyCard));
+      }
+
+      // ข้อมูล story มาจาก Spoke (ภายนอก) — สร้าง DOM ด้วย textContent เท่านั้น ห้ามประกอบเป็น HTML string
+      function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = ''): HTMLElementTagNameMap[K] {
+        const node = document.createElement(tag);
+        if (text) node.textContent = text;
+        if (className) node.className = className;
+        return node;
+      }
+
+      function storyCard(s: any): HTMLElement {
+        const card = el('div', '', 'story-card');
+        card.append(el('span', s.project_name ?? s.project_slug ?? '', 'project-tag'), el('strong', s.title), el('p', s.summary));
+        const metrics = formatMetrics(s.metrics_json);
+        if (metrics) card.append(el('p', metrics, 'metrics'));
+
+        const url = safeHttpsUrl(s.source_url);
+        if (url) {
+          const link = el('a', url);
+          link.href = url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          card.append(link);
+        } else {
+          card.append(el('p', `⚠ ลิงก์ไม่ปลอดภัย อนุมัติไม่ได้: ${s.source_url}`, 'unsafe-url'));
+        }
+
+        const approve = el('button', 'อนุมัติ', 'btn-approve');
+        approve.dataset.action = 'approve';
+        approve.disabled = !url;
+        approve.addEventListener('click', () => act(Number(s.id), 'approve'));
+        const reject = el('button', 'ปฏิเสธ', 'btn-reject');
+        reject.dataset.action = 'reject';
+        reject.addEventListener('click', () => act(Number(s.id), 'reject'));
+        const actions = el('div', '', 'actions');
+        actions.append(approve, reject);
+        card.append(actions);
+        return card;
       }
 
       async function act(id: number, action: 'approve' | 'reject') {
@@ -120,7 +140,10 @@ if (!isCmsAdmin(user)) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id, action }),
         });
-        if (!res.ok) return alert('ทำรายการไม่สำเร็จ');
+        if (!res.ok) {
+          const detail = await res.json().catch(() => null);
+          return alert(detail?.error || 'ทำรายการไม่สำเร็จ');
+        }
         loadAll();
       }
 
@@ -129,9 +152,13 @@ if (!isCmsAdmin(user)) {
         if (res.status === 401) return handleUnauthorized();
         const { stories } = await res.json();
         const tbody = document.querySelector('#table-all tbody')!;
-        tbody.innerHTML = stories
-          .map((s: any) => `<tr><td>${s.id}</td><td>${s.project_name ?? s.project_slug ?? ''}</td><td>${s.title}</td><td>${s.status}</td></tr>`)
-          .join('');
+        tbody.replaceChildren(
+          ...stories.map((s: any) => {
+            const row = el('tr');
+            row.append(...[s.id, s.project_name ?? s.project_slug ?? '', s.title, s.status].map((v) => el('td', String(v ?? ''))));
+            return row;
+          })
+        );
       }
 
       async function loadAll() {
@@ -171,6 +198,9 @@ if (!isCmsAdmin(user)) {
       .story-card p { margin: 0 0 0.5rem; color: var(--text-secondary); font-size: 0.9rem; }
       .story-card .metrics { font-family: var(--font-data); font-size: 0.8125rem; color: var(--text-muted); }
       .story-card a { font-size: 0.82rem; }
+      .story-card a, .story-card p, .story-card strong { overflow-wrap: anywhere; }
+      .story-card .unsafe-url { color: var(--red); }
+      .btn-approve:disabled { opacity: 0.45; cursor: not-allowed; }
       .actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
       .btn-approve { background: var(--green-dim); border: 1px solid var(--green); color: var(--green); border-radius: var(--radius-sm); padding: 0.4rem 0.9rem; font-size: 0.82rem; cursor: pointer; }
       .btn-reject { background: var(--white); border: 1px solid var(--red-dim); color: var(--red); border-radius: var(--radius-sm); padding: 0.4rem 0.9rem; font-size: 0.82rem; cursor: pointer; }

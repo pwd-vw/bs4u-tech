@@ -73,7 +73,7 @@
           <li><a href="https://grow.bs4u-tech.com">GROW</a></li>
           <li><a href="https://ftia.bs4u-tech.com">FTIA</a></li>
           <li><a href="https://synthlab.bs4u-tech.com">SynthLab</a></li>
-          <li><a href="https://catalog.bs4u-tech.com">Shop</a></li>
+          <li><a href="https://pwdvisionworks.com">Shop</a></li>
         </ul>
       </div>
 

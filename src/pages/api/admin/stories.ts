@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
-import { adminListStories, adminSetStoryStatus } from '../../../lib/content';
+import { adminListStories, adminSetStoryStatus, adminGetStorySourceUrl } from '../../../lib/content';
+import { safeHttpsUrl } from '../../../lib/safeUrl';
 import { requireCmsAdmin, unauthorized, json, jsonError, d1ErrorResponse } from '../../../lib/adminAuth';
 
 export const prerender = false;
@@ -20,6 +21,9 @@ export const POST: APIRoute = async ({ request }) => {
     return jsonError('id and action ("approve" | "reject") are required');
   }
   try {
+    if (body.action === 'approve' && !safeHttpsUrl(await adminGetStorySourceUrl(env.DB, Number(body.id)))) {
+      return jsonError('อนุมัติไม่ได้: source_url ต้องเป็นลิงก์ https://');
+    }
     await adminSetStoryStatus(env.DB, Number(body.id), body.action === 'approve' ? 'published' : 'rejected');
     return json({ ok: true });
   } catch (err) {
