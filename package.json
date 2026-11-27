@@ -12,7 +12,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "cf:deploy": "wrangler deploy --config dist/server/wrangler.json",
-    "deploy": "npm run build && npm run cf:deploy"
+    "deploy": "npm run build && npm run cf:deploy",
+    "test:security": "node tests/security/run.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.2.1",
@@ -21,7 +22,9 @@
     "marked": "^14.1.4"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "gray-matter": "^4.0.3",
+    "playwright-core": "^1.65.1",
     "typescript": "^5.0.0",
     "wrangler": "^4.123.0"
   }

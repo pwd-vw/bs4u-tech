@@ -78,3 +78,14 @@ npx wrangler d1 execute bs4u-tech-cms --remote --file=migrations/000X_xxx.sql
 ## Pipeline เนื้อหาอัตโนมัติ
 
 ดูคำอธิบายและตัวอย่างในโฟลเดอร์ `pipeline/` สำหรับการตั้งค่า Google Cloud Workflows + Cloud Function (Gemini + Blogger API + อัปเดต www ผ่าน Git push หรือ Pages API) — pipeline นี้ยังอ้างอิงโครงสร้างเดิมก่อน migration เป็น D1 อาจต้องปรับ endpoint ให้เขียนเข้า `/api/admin/*` แทนการ commit ไฟล์ .md
+
+## Security tests
+
+```bash
+npm run test:security
+```
+
+ตรวจ XSS และลิงก์อันตรายในหน้า admin, หน้าสาธารณะ, Markdown, การรับ story/เนื้อหาจากภายนอก และการอัปโหลดสื่อ
+รันในเครื่องด้วย D1/R2 ชั่วคราว (ไม่แตะ `.wrangler/state` และไม่ต่อ production) ต้องมี Google Chrome และ `sqlite3`
+รันก่อน deploy ทุกครั้งที่แก้ `src/lib/`, หน้า admin หรือ API ที่รับข้อมูลจากภายนอก · ใช้พอร์ต 8797 (เปลี่ยนด้วย `PORT=`)
+
