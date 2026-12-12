@@ -1,17 +1,19 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { env } from 'cloudflare:workers';
-import { getSessionUser, isCmsAdmin } from '../../../lib/adminAuth';
+import { getSessionUser } from '../../../lib/adminAuth';
 import {
-  canView, getCourse, getCourseTree, getPassedMissionIds, hasPaidAccess, parseJsonArray, productHref, type ProductRef,
+  courseAccess, effectiveCoins, getCourse, getCourseTree, getPassedMissionIds, hasPaidAccess, parseJsonArray, productHref, rewardMode, type ProductRef,
 } from '../../../lib/courses';
 import { renderMarkdown } from '../../../lib/content';
 export const prerender = false;
 
 const user = await getSessionUser(Astro.request, env);
 const course = await getCourse(env.DB, Astro.params.course!);
-if (!course || !canView(course, user)) return new Response(null, { status: 404, statusText: 'Not found' });
-const admin = !!user && isCmsAdmin(user);
+const access = course ? await courseAccess(env.DB, user, course) : null;
+if (!course || !access?.view) return new Response(null, { status: 404, statusText: 'Not found' });
+const admin = access.admin;
+const { rate } = rewardMode(course);
 const { levels, missions } = await getCourseTree(env.DB, course.id, admin);
 const passed = user ? await getPassedMissionIds(env.DB, user.id, course.id) : new Set<number>();
 const paid = await hasPaidAccess(env.DB, user, course);
@@ -27,7 +29,10 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
   <p class="eyebrow"><a href="/courses/">หลักสูตร</a> · {course.board}</p>
   <h1>{course.title}</h1>
   {course.summary && <p class="page-intro">{course.summary}</p>}
-  {course.status !== 'published' && <p class="notice">ตัวอย่างสำหรับแอดมิน — หลักสูตรนี้ยังไม่เผยแพร่ ({course.status})</p>}
+  {course.status === 'experiment' && (
+    <p class="notice">🧪 โหมดทดลอง — เฉพาะผู้ทดสอบที่ได้รับเชิญ เหรียญที่ได้ {Math.round(rate * 100)}% ของปกติ · เมื่อหลักสูตรเผยแพร่ ความคืบหน้าช่วงทดลองจะถูกล้างและเริ่มเรียนจริงใหม่ได้</p>
+  )}
+  {course.status !== 'published' && course.status !== 'experiment' && <p class="notice">ตัวอย่างสำหรับแอดมิน — หลักสูตรนี้ยังไม่เผยแพร่ ({course.status}) ไม่ได้รับเหรียญ</p>}
   {course.description_md && <div class="prose" set:html={renderMarkdown(course.description_md)} />}
 
   {!user && <p class="login-hint">ด่าน 1 เรียนฟรีสำหรับสมาชิก — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อส่งคำตอบ เก็บความคืบหน้าและเหรียญ</p>}
@@ -57,7 +62,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
                   <span class="state" aria-hidden="true">{passed.has(m.id) ? '✓' : open ? '○' : '🔒'}</span>
                   {open ? <a href={`/courses/${course.slug}/${m.slug}/`}>{m.title}</a> : <span>{m.title}</span>}
                   {m.status !== 'published' && <span class="tag">draft</span>}
-                  <span class="reward">+{m.xp} XP · +{m.coins} เหรียญ</span>
+                  <span class="reward">+{m.xp} XP · +{effectiveCoins(m.coins, course)} เหรียญ</span>
                 </li>
               ))}
             </ol>
@@ -77,8 +82,24 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
       );
     })}
   </ol>
-  <p class="muted small">จบทุกด่านรับโบนัส +{course.completion_coins} เหรียญ · <a href="/courses/rules/">กติกาเหรียญ</a></p>
+  <p class="muted small">จบทุกด่านรับโบนัส +{effectiveCoins(course.completion_coins, course)} เหรียญ · <a href="/courses/rules/">กติกาเหรียญ</a> · เรียนซ้ำได้ตลอด แต่ได้เหรียญเฉพาะครั้งแรกที่ผ่าน</p>
+  {user && passed.size > 0 && (
+    <form id="restart" data-course={course.id} class="restart">
+      <button type="submit" class="link-btn">↺ เริ่มหลักสูตรใหม่ (ทบทวนตั้งแต่ภารกิจแรก — ไม่ได้เหรียญเพิ่ม)</button>
+    </form>
+  )}
 </BaseLayout>
+
+<script>
+  const f = document.getElementById('restart') as HTMLFormElement | null;
+  f?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!confirm('ล้างเครื่องหมาย "ผ่านแล้ว" ทุกภารกิจของหลักสูตรนี้ เพื่อทบทวนใหม่ตั้งแต่ต้น? เหรียญที่ได้รับแล้วยังอยู่ครบ แต่ผ่านซ้ำจะไม่ได้เหรียญเพิ่ม')) return;
+    const res = await fetch('/api/courses/restart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ course_id: Number(f.dataset.course) }) });
+    if (res.ok) location.reload();
+    else alert('ทำรายการไม่สำเร็จ');
+  });
+</script>
 
 <style>
   .eyebrow { font-size: .85rem; font-weight: 600; color: var(--blue); margin-bottom: .25rem; }
@@ -102,4 +123,6 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
   .unlock ul { margin: .4rem 0; }
   .muted { color: var(--text-secondary); }
   .small { font-size: .85rem; }
+  .restart { margin-top: .5rem; }
+  .link-btn { background: none; border: 0; padding: 0; color: var(--blue); font: inherit; font-size: .85rem; cursor: pointer; text-decoration: underline; }
 </style>

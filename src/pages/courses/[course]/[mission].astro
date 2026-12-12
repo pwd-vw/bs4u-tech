@@ -1,17 +1,18 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { env } from 'cloudflare:workers';
-import { getSessionUser, isCmsAdmin } from '../../../lib/adminAuth';
+import { getSessionUser } from '../../../lib/adminAuth';
 import {
-  canView, getCourse, getCourseTree, getPassedMissionIds, hasPaidAccess, parseCheck, parseJsonArray, productHref, publicCheck, type ProductRef,
+  courseAccess, effectiveCoins, getCourse, getCourseTree, getPassedMissionIds, hasPaidAccess, parseCheck, parseJsonArray, productHref, publicCheck, type ProductRef,
 } from '../../../lib/courses';
 import { renderArticle } from '../../../lib/content';
 export const prerender = false;
 
 const user = await getSessionUser(Astro.request, env);
 const course = await getCourse(env.DB, Astro.params.course!);
-if (!course || !canView(course, user)) return new Response(null, { status: 404, statusText: 'Not found' });
-const admin = !!user && isCmsAdmin(user);
+const access = course ? await courseAccess(env.DB, user, course) : null;
+if (!course || !access?.view) return new Response(null, { status: 404, statusText: 'Not found' });
+const admin = access.admin;
 const { levels, missions } = await getCourseTree(env.DB, course.id, admin);
 const idx = missions.findIndex((m) => m.slug === Astro.params.mission);
 if (idx < 0) return new Response(null, { status: 404, statusText: 'Not found' });
@@ -37,7 +38,7 @@ if (!open) Astro.response.status = 403;
     <p class="eyebrow"><a href="/courses/">หลักสูตร</a> · <a href={courseHref}>{course.title}</a> · {level.title}</p>
     <h1>{mission.title}</h1>
     <p class="meta">
-      ภารกิจ {idx + 1}/{missions.length} · +{mission.xp} XP · +{mission.coins} เหรียญ{mission.minutes ? ` · ประมาณ ${mission.minutes} นาที` : ''}
+      ภารกิจ {idx + 1}/{missions.length} · +{mission.xp} XP · +{effectiveCoins(mission.coins, course)} เหรียญ{course.status === 'experiment' ? ' (โหมดทดลอง)' : ''}{mission.minutes ? ` · ประมาณ ${mission.minutes} นาที` : ''}
       {isPassed && <span class="done">✓ ผ่านแล้ว</span>}
     </p>
 
@@ -78,7 +79,11 @@ if (!open) Astro.response.status = 403;
               {!user ? (
                 <p><a class="btn" href={loginHref}>เข้าสู่ระบบเพื่อส่งคำตอบ</a></p>
               ) : isPassed ? (
-                <p class="ok">คุณผ่านภารกิจนี้แล้ว {next && <a href={`${courseHref}${next.slug}/`}>ไปภารกิจถัดไป →</a>}</p>
+                <>
+                  <p class="ok">คุณผ่านภารกิจนี้แล้ว {next && <a href={`${courseHref}${next.slug}/`}>ไปภารกิจถัดไป →</a>}</p>
+                  <p class="muted small">โหมดทบทวน — ตอบซ้ำเพื่อฝึกได้ ไม่ได้รับเหรียญเพิ่ม</p>
+                  <button type="submit" class="btn btn-ghost">ตรวจคำตอบ (ทบทวน)</button>
+                </>
               ) : !prevDone ? (
                 <p class="warn">ต้องผ่านภารกิจ <a href={`${courseHref}${prev!.slug}/`}>{prev!.title}</a> ก่อน จึงจะส่งคำตอบได้</p>
               ) : (
@@ -125,8 +130,13 @@ if (!open) Astro.response.status = 403;
         out.textContent = data.error || 'ส่งคำตอบไม่สำเร็จ';
       } else if (data.passed) {
         out.className = 'ok';
-        const parts = [data.already ? 'ผ่านแล้ว' : `ถูกต้อง! +${data.xp} XP · +${data.coins} เหรียญ`];
-        if (data.courseCompleted) parts.push(`จบหลักสูตร! โบนัส +${data.bonusCoins} เหรียญ`);
+        if (data.review) {
+          out.textContent = 'ถูกต้อง! (ทบทวน — ไม่ได้รับเหรียญเพิ่ม)';
+          if (btn) btn.disabled = false;
+          return;
+        }
+        const parts = [data.already ? 'ผ่านแล้ว' : data.coins || data.xp ? `ถูกต้อง! +${data.xp} XP · +${data.coins} เหรียญ` : 'ถูกต้อง! (เคยได้รับเหรียญภารกิจนี้แล้ว)'];
+        if (data.courseCompleted) parts.push(data.bonusCoins ? `จบหลักสูตร! โบนัส +${data.bonusCoins} เหรียญ` : 'จบหลักสูตรอีกครั้ง!');
         out.textContent = parts.join(' · ') + ' ';
         const a = document.createElement('a');
         a.href = data.nextHref || form.dataset.next || '/courses/';
@@ -168,5 +178,7 @@ if (!open) Astro.response.status = 403;
   .ok { color: var(--green); font-weight: 600; }
   .warn { color: var(--red); }
   .muted { color: var(--text-secondary); }
+  .small { font-size: .85rem; margin: .25rem 0; }
+  .btn-ghost { background: var(--white); color: var(--blue); border: 1px solid var(--blue-border); }
   .pn { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: .9rem; }
 </style>

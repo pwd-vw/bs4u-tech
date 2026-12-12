@@ -7,7 +7,7 @@ import { getWalletBalance, syncRewards, type PiwdEnv } from '../../lib/piwd';
 export const prerender = false;
 
 const user = await getSessionUser(Astro.request, env);
-const courses = await listCourses(env.DB);
+const courses = await listCourses(env.DB, user);
 const totals = await publishedMissionCounts(env.DB);
 const stats = user ? await getLearnerStats(env.DB, user.id) : null;
 const passed = user ? await passedCountByCourse(env.DB, user.id) : new Map<number, number>();
@@ -47,7 +47,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
     {courses.map((c) => {
       const total = totals.get(c.id) ?? 0;
       const done = passed.get(c.id) ?? 0;
-      const soon = c.status !== 'published';
+      const soon = c.status === 'coming_soon';
       return (
         <li>
           {soon ? (
@@ -58,7 +58,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
             </div>
           ) : (
             <a href={`/courses/${c.slug}/`} class="link-card">
-              <span class="badge">{c.board}</span>
+              <span class="badge">{c.status === 'experiment' ? `🧪 ทดลอง · ${c.board}` : c.board}</span>
               <strong class="card-title">{c.title}</strong>
               {c.summary && <span class="card-desc">{c.summary}</span>}
               {user && total > 0 && (

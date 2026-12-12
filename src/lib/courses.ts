@@ -11,8 +11,9 @@ export const STOREFRONT_ORIGIN = 'https://pwdvisionworks.com';
 export interface Course {
   id: number; slug: string; title: string; board: string; summary: string | null; description_md: string | null;
   cover_url: string | null; products_json: string; completion_coins: number; completion_xp: number;
-  sort_order: number; status: 'draft' | 'coming_soon' | 'published';
+  sort_order: number; status: CourseStatus; experiment_coin_rate: number;
 }
+export type CourseStatus = 'draft' | 'experiment' | 'coming_soon' | 'published';
 export interface Level { id: number; course_id: number; order_index: number; title: string; summary: string | null; is_free: number }
 export interface Mission {
   id: number; course_id: number; level_id: number; order_index: number; slug: string; title: string; summary: string | null;
@@ -90,15 +91,91 @@ export function gradeAnswer(c: Check, answer: unknown): boolean {
 /** ผู้เรียนเลเวลเท่าไรจาก XP รวม — 100 XP ต่อเลเวล */
 export const learnerLevel = (xp: number) => 1 + Math.floor(xp / 100);
 
-// ---------- สิทธิ์ ----------
+// ---------- โหมดเหรียญ ----------
+
+/** งบเหรียญสูงสุดต่อหลักสูตร (รวมโบนัสจบ) — กติกาเจ้าของ 12 ธ.ค. 2569 */
+export const COURSE_COIN_BUDGET = 300;
+/** สัดส่วนโบนัสจบหลักสูตรในสูตรอัตโนมัติ */
+export const COMPLETION_SHARE = 0.15;
 
 /**
- * สิทธิ์เรียนด่านที่ไม่ฟรี: แอดมิน · แอดมินให้สิทธิ์รายอีเมล (lms_grants) ·
+ * เหรียญจริงเฉพาะหลักสูตรที่เผยแพร่ (source_ref mission:/course:)
+ * experiment = ผู้ทดสอบได้เหรียญตามอัตรา experiment_coin_rate (exp-mission:/exp-course:)
+ * draft / coming_soon = แอดมินดูตัวอย่าง ไม่ได้เหรียญ
+ */
+export function rewardMode(course: Course): { mode: 'live' | 'experiment'; rate: number; prefix: '' | 'exp-' } {
+  if (course.status === 'published') return { mode: 'live', rate: 1, prefix: '' };
+  const rate = course.status === 'experiment' ? Math.min(1, Math.max(0, Number(course.experiment_coin_rate) || 0)) : 0;
+  return { mode: 'experiment', rate, prefix: 'exp-' };
+}
+export const effectiveCoins = (coins: number, course: Course) => Math.round(coins * rewardMode(course).rate);
+
+/** แบ่ง total เป็นจำนวนเต็มตามน้ำหนัก (largest remainder) — เศษเท่ากันให้รายการหลังก่อน · ถ้ามีรายการได้ 0 ยืมจากรายการที่ได้มากสุด */
+export function allocate(total: number, weights: number[]): number[] {
+  const n = weights.length;
+  if (!n) return [];
+  const sum = weights.reduce((a, b) => a + b, 0) || 1;
+  const raw = weights.map((w) => (total * w) / sum);
+  const out = raw.map((r) => Math.floor(r));
+  let left = total - out.reduce((a, b) => a + b, 0);
+  const order = raw.map((r, i) => ({ i, f: r - Math.floor(r) })).sort((a, b) => b.f - a.f || b.i - a.i);
+  for (let k = 0; left > 0; k = (k + 1) % n, left--) out[order[k].i]++;
+  if (total >= n) {
+    for (let i = 0; i < n; i++) {
+      if (out[i] > 0) continue;
+      const j = out.indexOf(Math.max(...out));
+      out[j]--;
+      out[i]++;
+    }
+  }
+  return out;
+}
+
+/**
+ * สูตรเหรียญอัตโนมัติ: โบนัสจบ 15% ของงบ · ที่เหลือแบ่งตามด่านน้ำหนัก 1:2:4:8… (×2 ทุกด่าน)
+ * ในด่าน ภารกิจสุดท้าย (บอส) ได้ 2 เท่าของภารกิจอื่น — ด่านที่ไม่มีภารกิจไม่นับ
+ */
+export function planCoins(
+  levels: Pick<Level, 'id' | 'order_index'>[],
+  missions: Pick<Mission, 'id' | 'level_id' | 'order_index'>[],
+  budget = COURSE_COIN_BUDGET
+): { completion: number; missions: Map<number, number> } {
+  const lv = [...levels].sort((a, b) => a.order_index - b.order_index).filter((l) => missions.some((m) => m.level_id === l.id));
+  const result = new Map<number, number>();
+  if (!lv.length) return { completion: 0, missions: result };
+  const completion = Math.round(budget * COMPLETION_SHARE);
+  const perLevel = allocate(budget - completion, lv.map((_, i) => 2 ** i));
+  lv.forEach((l, i) => {
+    const ms = missions.filter((m) => m.level_id === l.id).sort((a, b) => a.order_index - b.order_index);
+    const coins = allocate(perLevel[i], ms.map((_, j) => (j === ms.length - 1 ? 2 : 1)));
+    ms.forEach((m, j) => result.set(m.id, coins[j]));
+  });
+  return { completion, missions: result };
+}
+
+// ---------- สิทธิ์ ----------
+
+export async function isTester(db: D1Database, user: SessionUser | null, course: Course): Promise<boolean> {
+  const email = (user?.email ?? '').trim().toLowerCase();
+  if (!email || course.status !== 'experiment') return false;
+  return !!(await db.prepare(`SELECT 1 ok FROM lms_testers WHERE course_id = ? AND email = ?`).bind(course.id, email).first());
+}
+
+/** เห็นหลักสูตร: เผยแพร่แล้ว · แอดมิน (ทุกสถานะ) · ผู้ทดสอบ (เฉพาะ experiment) */
+export async function courseAccess(db: D1Database, user: SessionUser | null, course: Course) {
+  const admin = !!user && isCmsAdmin(user);
+  const tester = await isTester(db, user, course);
+  return { view: course.status === 'published' || admin || tester, admin, tester };
+}
+
+/**
+ * สิทธิ์เรียนด่านที่ไม่ฟรี: แอดมิน · ผู้ทดสอบของหลักสูตร experiment · แอดมินให้สิทธิ์รายอีเมล (lms_grants) ·
  * หรืออีเมลที่ล็อกอินเคยซื้อ SKU ใน products_json (ถาม piwd-os — ออเดอร์เว็บที่ชำระแล้ว/ออเดอร์ช่องทางอื่น/ใบเสร็จ)
  */
 export async function hasPaidAccess(db: D1Database, user: SessionUser | null, course: Course): Promise<boolean> {
   if (!user) return false;
   if (isCmsAdmin(user)) return true;
+  if (course.status === 'experiment') return isTester(db, user, course);
   const email = (user.email ?? '').trim().toLowerCase();
   if (!email) return false;
   const grant = await db.prepare(`SELECT 1 ok FROM lms_grants WHERE course_id = ? AND email = ?`).bind(course.id, email).first();
@@ -108,14 +185,19 @@ export async function hasPaidAccess(db: D1Database, user: SessionUser | null, co
   return !!owned && owned.length > 0;
 }
 
-/** หน้าหลักสูตรเปิดให้ทุกคนเมื่อเผยแพร่แล้ว — draft / coming_soon แอดมินดูตัวอย่างได้ */
-export const canView = (course: Course, user: SessionUser | null) => course.status === 'published' || (!!user && isCmsAdmin(user));
-
 // ---------- อ่านข้อมูล ----------
 
-export async function listCourses(db: D1Database): Promise<Course[]> {
+/** รายการหลักสูตรในหน้า /courses — ผู้ทดสอบเห็นหลักสูตร experiment ของตัวเองเพิ่ม แอดมินเห็น experiment ทั้งหมด */
+export async function listCourses(db: D1Database, user: SessionUser | null = null): Promise<Course[]> {
+  const admin = !!user && isCmsAdmin(user);
+  const email = (user?.email ?? '').trim().toLowerCase();
   const { results } = await db
-    .prepare(`SELECT * FROM lms_courses WHERE status IN ('published','coming_soon') ORDER BY sort_order, id`)
+    .prepare(
+      `SELECT * FROM lms_courses WHERE status IN ('published','coming_soon')
+         OR (status = 'experiment' AND (?1 = 1 OR id IN (SELECT course_id FROM lms_testers WHERE email = ?2)))
+       ORDER BY sort_order, id`
+    )
+    .bind(admin ? 1 : 0, email)
     .all<Course>();
   return results;
 }
@@ -179,7 +261,7 @@ export async function publishedMissionCounts(db: D1Database): Promise<Map<number
 // ---------- ส่งคำตอบ ----------
 
 export type SubmitResult =
-  | { ok: true; passed: boolean; already?: boolean; xp: number; coins: number; courseCompleted: boolean; bonusCoins: number; nextHref: string | null }
+  | { ok: true; passed: boolean; already?: boolean; review?: boolean; xp: number; coins: number; courseCompleted: boolean; bonusCoins: number; nextHref: string | null }
   | { ok: false; status: number; error: string };
 
 export async function submitAnswer(
@@ -190,11 +272,11 @@ export async function submitAnswer(
 ): Promise<SubmitResult> {
   const mission = await db.prepare(`SELECT * FROM lms_missions WHERE id = ?`).bind(missionId).first<Mission>();
   const course = mission ? await db.prepare(`SELECT * FROM lms_courses WHERE id = ?`).bind(mission.course_id).first<Course>() : null;
-  const admin = isCmsAdmin(user);
-  if (!mission || !course || ((mission.status !== 'published' || course.status !== 'published') && !admin)) {
+  const access = course ? await courseAccess(db, user, course) : null;
+  if (!mission || !course || !access?.view || (mission.status !== 'published' && !access.admin)) {
     return { ok: false, status: 404, error: 'ไม่พบภารกิจนี้' };
   }
-  const { levels, missions } = await getCourseTree(db, course.id, admin);
+  const { levels, missions } = await getCourseTree(db, course.id, access.admin);
   const level = levels.find((l) => l.id === mission.level_id);
   if (!level) return { ok: false, status: 404, error: 'ไม่พบด่านของภารกิจนี้' };
   if (!level.is_free && !(await hasPaidAccess(db, user, course))) {
@@ -205,49 +287,76 @@ export async function submitAnswer(
   const idx = missions.findIndex((m) => m.id === mission.id);
   const next = idx >= 0 ? missions[idx + 1] ?? null : null;
   const nextHref = next ? `/courses/${course.slug}/${next.slug}/` : null;
-  if (passed.has(mission.id)) return { ok: true, passed: true, already: true, xp: 0, coins: 0, courseCompleted: false, bonusCoins: 0, nextHref };
-  const prev = idx > 0 ? missions[idx - 1] : null;
-  if (prev && !passed.has(prev.id)) return { ok: false, status: 409, error: `ต้องผ่านภารกิจ "${prev.title}" ก่อน` };
-
   const check = parseCheck(mission.check_json);
   if (!check) return { ok: false, status: 500, error: 'จุดตรวจของภารกิจนี้ตั้งค่าไม่ถูกต้อง แจ้งผู้ดูแล' };
   const ok = gradeAnswer(check, answer);
 
+  // โหมดทบทวน: ภารกิจที่ผ่านแล้วตอบซ้ำได้ ตรวจถูก/ผิดตามปกติ แต่ไม่ได้เหรียญ/XP เพิ่ม
+  if (passed.has(mission.id)) return { ok: true, passed: ok, already: true, review: true, xp: 0, coins: 0, courseCompleted: false, bonusCoins: 0, nextHref };
+  const prev = idx > 0 ? missions[idx - 1] : null;
+  if (prev && !passed.has(prev.id)) return { ok: false, status: 409, error: `ต้องผ่านภารกิจ "${prev.title}" ก่อน` };
+
+  const { mode, prefix } = rewardMode(course);
   const upsert = db
     .prepare(
-      `INSERT INTO lms_progress (user_sub, mission_id, status, attempts, passed_at) VALUES (?1, ?2, ?3, 1, ?4)
+      `INSERT INTO lms_progress (user_sub, mission_id, status, attempts, passed_at, mode) VALUES (?1, ?2, ?3, 1, ?4, ?5)
        ON CONFLICT(user_sub, mission_id) DO UPDATE SET attempts = attempts + 1,
          status = CASE WHEN status = 'passed' THEN 'passed' ELSE excluded.status END,
          passed_at = COALESCE(passed_at, excluded.passed_at)`
     )
-    .bind(user.id, mission.id, ok ? 'passed' : 'started', ok ? new Date().toISOString() : null);
+    .bind(user.id, mission.id, ok ? 'passed' : 'started', ok ? new Date().toISOString() : null, mode);
   if (!ok) {
     await upsert.run();
     return { ok: true, passed: false, xp: 0, coins: 0, courseCompleted: false, bonusCoins: 0, nextHref: null };
   }
 
-  const reward = (ref: string, xp: number, coins: number) =>
+  // เคยได้รางวัลแล้ว (เช่น เริ่มหลักสูตรใหม่แล้วผ่านซ้ำ) → ไม่ได้เพิ่ม และไม่แสดงว่าได้
+  const missionRef = `${prefix}mission:${mission.id}`;
+  const courseRef = `${prefix}course:${course.id}`;
+  const { results: had } = await db
+    .prepare(`SELECT source_ref FROM lms_rewards WHERE user_sub = ? AND source_ref IN (?, ?)`)
+    .bind(user.id, missionRef, courseRef)
+    .all<{ source_ref: string }>();
+  const hadRef = new Set(had.map((r) => r.source_ref));
+  const coins = hadRef.has(missionRef) ? 0 : effectiveCoins(mission.coins, course);
+  const xpGain = hadRef.has(missionRef) ? 0 : mission.xp;
+  const reward = (ref: string, xp: number, c: number) =>
     db
       .prepare(`INSERT OR IGNORE INTO lms_rewards (user_sub, email, source_ref, xp, coins) VALUES (?, ?, ?, ?, ?)`)
-      .bind(user.id, user.email, ref, xp, coins);
-  const stmts = [upsert, reward(`mission:${mission.id}`, mission.xp, mission.coins)];
+      .bind(user.id, user.email, `${prefix}${ref}`, xp, c);
+  const stmts = [upsert, reward(`mission:${mission.id}`, mission.xp, coins)];
   // จบหลักสูตร = ทุกด่านมีภารกิจที่เผยแพร่แล้ว และผ่านครบทุกภารกิจ (นับรวมภารกิจนี้)
   // ด่านที่ยังไม่มีเนื้อหา → ยังไม่นับว่าจบ (กันได้โบนัสจบหลักสูตรจากด่านฟรีด่านเดียว)
   const published = missions.filter((m) => m.status === 'published');
   const courseCompleted =
-    course.status === 'published' &&
     levels.length > 0 &&
     levels.every((l) => published.some((m) => m.level_id === l.id)) &&
     published.every((m) => m.id === mission.id || passed.has(m.id));
-  if (courseCompleted) stmts.push(reward(`course:${course.id}`, course.completion_xp, course.completion_coins));
+  const bonus = courseCompleted && !hadRef.has(courseRef) ? effectiveCoins(course.completion_coins, course) : 0;
+  if (courseCompleted) stmts.push(reward(`course:${course.id}`, course.completion_xp, bonus));
   await db.batch(stmts);
-  return {
-    ok: true,
-    passed: true,
-    xp: mission.xp,
-    coins: mission.coins,
-    courseCompleted,
-    bonusCoins: courseCompleted ? course.completion_coins : 0,
-    nextHref,
-  };
+  return { ok: true, passed: true, xp: xpGain, coins, courseCompleted, bonusCoins: bonus, nextHref };
+}
+
+/** เริ่มหลักสูตรใหม่: ล้างเครื่องหมายผ่านของผู้เรียนคนนี้ แต่ไม่ล้างประวัติรางวัล (ผ่านซ้ำไม่ได้เหรียญเพิ่ม) */
+export async function restartCourse(db: D1Database, userSub: string, courseId: number): Promise<number> {
+  const r = await db
+    .prepare(`DELETE FROM lms_progress WHERE user_sub = ? AND mission_id IN (SELECT id FROM lms_missions WHERE course_id = ?)`)
+    .bind(userSub, courseId)
+    .run();
+  return r.meta.changes ?? 0;
+}
+
+/** ปิดช่วงทดลอง: ย้ายความคืบหน้าโหมด experiment ของหลักสูตรไปเก็บเป็นประวัติ ผู้ทดสอบเริ่มเรียนจริงใหม่ */
+export function archiveExperimentProgress(db: D1Database, courseId: number): D1PreparedStatement[] {
+  const where = `mode = 'experiment' AND mission_id IN (SELECT id FROM lms_missions WHERE course_id = ?)`;
+  return [
+    db
+      .prepare(
+        `INSERT INTO lms_progress_archive (user_sub, mission_id, mode, status, attempts, first_attempt_at, passed_at)
+         SELECT user_sub, mission_id, mode, status, attempts, first_attempt_at, passed_at FROM lms_progress WHERE ${where}`
+      )
+      .bind(courseId),
+    db.prepare(`DELETE FROM lms_progress WHERE ${where}`).bind(courseId),
+  ];
 }

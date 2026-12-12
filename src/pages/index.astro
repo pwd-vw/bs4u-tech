@@ -57,6 +57,15 @@ const projects = [
     <p class="lead">ศูนย์รวมโปรเจกต์ด้าน IoT, Automation และ AI ที่พัฒนาภายใต้ PWD Vision Works พร้อมพื้นที่ทดลองและเรียนรู้ Computer Vision</p>
   </article>
 
+  <aside class="courses-callout" aria-label="หลักสูตร">
+    <div>
+      <strong>ใหม่: หลักสูตรเรียนบอร์ดแบบเล่นเกม</strong>
+      <span>Raspberry Pi Pico 2 ด่าน 1 เรียนฟรี ผ่านภารกิจรับเหรียญ ใช้เป็นส่วนลดซื้ออุปกรณ์ที่ pwdvisionworks.com</span>
+      <span class="coin-box" data-coin-box hidden>เหรียญของคุณ: <b data-coin-balance>0</b> เหรียญ (1 เหรียญ = 1 บาท)</span>
+    </div>
+    <a class="callout-btn" href="/courses/">ไปที่หลักสูตร →</a>
+  </aside>
+
   <section class="projects">
     <div class="eyebrow">ALL PROJECTS</div>
     <h2 class="section-title">โปรเจกต์ของเรา</h2>
@@ -114,6 +123,12 @@ const projects = [
 </BaseLayout> 
 
 <style>
+  .courses-callout { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; justify-content: space-between; margin: 0 0 2rem; padding: 1rem 1.25rem; border: 1px solid var(--blue-border); background: var(--blue-soft); border-radius: var(--radius-md); }
+  .courses-callout div { display: flex; flex-direction: column; gap: .2rem; }
+  .courses-callout span { font-size: .9rem; color: var(--text-secondary); }
+  .courses-callout .coin-box { color: #7a5200; font-weight: 600; }
+  .callout-btn { background: var(--blue); color: #fff; padding: .55rem 1rem; border-radius: var(--radius-md); text-decoration: none; font-weight: 600; white-space: nowrap; }
+  .callout-btn:hover { background: var(--blue-hover); }
   .hero { text-align: center; padding: clamp(2rem, 5vw, 3.5rem) 1rem; background: linear-gradient(180deg, var(--blue-soft) 0%, var(--white) 100%); border-radius: var(--radius-lg); }
   .status-row { display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 0.75rem; }
   .pulse-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--blue); animation: pulseDot 2s infinite; }

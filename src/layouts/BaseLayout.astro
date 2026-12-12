@@ -112,6 +112,22 @@ gtag('config', '${GA_ID}');`}
               ],
               logout: { kind: 'fetch', url: 'https://auth.bs4u-tech.com/logout', after: '/' },
             });
+            // ป้ายเหรียญจากหลักสูตร — ให้ผู้ใช้เห็นยอดเหรียญทุกหน้า
+            return fetch('/api/courses/me', { credentials: 'same-origin' })
+              .then((r) => (r.ok ? r.json() : null))
+              .then((me) => {
+                if (!me || typeof me.coins !== 'number') return;
+                const chip = document.createElement('a');
+                chip.className = 'coin-chip';
+                chip.href = '/courses/';
+                chip.title = 'เหรียญจากหลักสูตร ใช้เป็นส่วนลดที่ pwdvisionworks.com (1 เหรียญ = 1 บาท)';
+                chip.textContent = `🪙 ${me.coins.toLocaleString('th-TH')}`;
+                slot.parentElement?.insertBefore(chip, slot);
+                document.querySelectorAll<HTMLElement>('[data-coin-balance]').forEach((el) => {
+                  el.textContent = me.coins.toLocaleString('th-TH');
+                  el.closest<HTMLElement>('[data-coin-box]')?.removeAttribute('hidden');
+                });
+              });
           })
           .catch(() => {});
       }
@@ -125,5 +141,7 @@ gtag('config', '${GA_ID}');`}
 
 <style is:global>
   main { flex: 1; padding-top: 2rem; padding-bottom: 3rem; }
+  .coin-chip { display: inline-flex; align-items: center; gap: .25rem; padding: .2rem .6rem; margin-right: .5rem; border-radius: 999px; background: #fff4d6; border: 1px solid #f0c75e; color: #7a5200; font-size: .85rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .coin-chip:hover { background: #ffe9a8; }
   /* .site-footer replaced by <bs4u-footer> web component */
 </style>

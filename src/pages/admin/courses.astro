@@ -35,6 +35,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         <div class="eyebrow">LMS</div>
         <h1>หลักสูตร</h1>
         <p class="hint">หลักสูตร → ด่าน → ภารกิจ · ด่านที่ติ๊ก "ฟรี" สมาชิกทุกคนเรียนได้ ด่านอื่นต้องซื้อสินค้าใน products_json · ภารกิจที่มีผู้เรียนแล้วลบไม่ได้ ให้เปลี่ยนเป็น draft · <a href="/courses/rules/" target="_blank">กติกาเหรียญ</a></p>
+        <p class="hint">สถานะ: <b>draft</b> แอดมินดูตัวอย่าง (ไม่ได้เหรียญ) → <b>experiment</b> เฉพาะอีเมลผู้ทดสอบ (ได้เหรียญตามอัตราทดลอง) → <b>published</b> ทุกคน (เปลี่ยนเป็น published แล้วความคืบหน้าช่วงทดลองถูกย้ายไปเก็บเป็นประวัติ) · <b>coming_soon</b> แสดงในรายการแต่ยังเข้าไม่ได้</p>
         <div class="row">
           <label>เลือกหลักสูตร <select id="course-select"></select></label>
           <button type="button" id="new-course">+ หลักสูตรใหม่</button>
@@ -49,9 +50,10 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           <label>slug <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
           <label>ชื่อหลักสูตร <input name="title" required /></label>
           <label>บอร์ด <input name="board" required /></label>
-          <label>สถานะ <select name="status"><option>draft</option><option>coming_soon</option><option>published</option></select></label>
+          <label>สถานะ <select name="status"><option>draft</option><option>experiment</option><option>coming_soon</option><option>published</option></select></label>
+          <label>อัตราเหรียญช่วงทดลอง (0–1) <input name="experiment_coin_rate" type="number" min="0" max="1" step="0.05" /></label>
           <label>ลำดับ <input name="sort_order" type="number" min="0" /></label>
-          <label>เหรียญจบหลักสูตร <input name="completion_coins" type="number" min="0" max="1000" /></label>
+          <label>เหรียญจบหลักสูตร <input name="completion_coins" type="number" min="0" max="300" /></label>
           <label>XP จบหลักสูตร <input name="completion_xp" type="number" min="0" /></label>
           <label class="wide">สรุปสั้น <input name="summary" /></label>
           <label class="wide">คำอธิบาย (Markdown) <textarea name="description_md" rows="3"></textarea></label>
@@ -75,7 +77,13 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
 
       <section class="panel" id="mission-panel">
         <h2>ภารกิจ <button type="button" id="new-mission">+ ภารกิจใหม่</button></h2>
-        <div class="table-wrap"><table id="missions"><thead><tr><th>ด่าน</th><th>#</th><th>ชื่อ</th><th>XP</th><th>เหรียญ</th><th>สถานะ</th><th>ผู้เรียน/ผ่าน</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="row budget-row">
+          <span id="budget"></span>
+          <button type="button" id="coin-plan">คำนวณเหรียญอัตโนมัติ (ดูตัวอย่าง)</button>
+          <button type="button" id="coin-apply" hidden>บันทึกตามสูตร</button>
+        </div>
+        <p class="hint">สูตร: โบนัสจบ 15% ของงบ 300 · ที่เหลือแบ่งตามด่าน 1 : 2 : 4 : 8 (×2 ทุกด่าน) · ภารกิจสุดท้ายของด่าน (บอส) ได้ 2 เท่า · ผู้เรียน = ทั้งหมด / ผู้ทดสอบ · ตอบเฉลี่ย = จำนวนครั้งที่ตอบต่อคน (สูง = ยากหรือคำถามกำกวม)</p>
+        <div class="table-wrap"><table id="missions"><thead><tr><th>ด่าน</th><th>#</th><th>ชื่อ</th><th>XP</th><th>เหรียญ</th><th>สูตร</th><th>สถานะ</th><th>ผู้เรียน/ทดสอบ</th><th>ผ่าน</th><th>ตอบเฉลี่ย</th><th>ประวัติทดลอง</th><th></th></tr></thead><tbody></tbody></table></div>
         <form id="mission-form" class="grid" hidden>
           <input type="hidden" name="id" />
           <label>ด่าน <select name="level_id" required></select></label>
@@ -83,7 +91,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           <label>slug <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
           <label>ชื่อภารกิจ <input name="title" required /></label>
           <label>XP <input name="xp" type="number" min="0" max="1000" /></label>
-          <label>เหรียญ (0–100) <input name="coins" type="number" min="0" max="100" /></label>
+          <label>เหรียญ (รวมทั้งหลักสูตร ≤ 300) <input name="coins" type="number" min="0" max="300" /></label>
           <label>นาที <input name="minutes" type="number" min="1" /></label>
           <label>สถานะ <select name="status"><option>draft</option><option>published</option></select></label>
           <label class="wide">สรุป <input name="summary" /></label>
@@ -96,6 +104,17 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
             <code>{'{"type":"range","question":"…","unit":"°C","min":5,"max":70}'}</code>
           </p>
           <div class="wide actions"><button type="submit">บันทึกภารกิจ</button><button type="button" class="danger" id="del-mission">ลบภารกิจ</button></div>
+        </form>
+      </section>
+
+      <section class="panel" id="testers-panel">
+        <h2>ผู้ทดสอบ (สถานะ experiment)</h2>
+        <p class="hint">เฉพาะอีเมลในรายการนี้เห็นหลักสูตรที่อยู่ในสถานะ experiment และเรียนได้ทุกด่านโดยไม่ต้องซื้อ — เหรียญที่ได้ = เหรียญปกติ × อัตราเหรียญช่วงทดลอง</p>
+        <div class="table-wrap"><table id="testers"><thead><tr><th>อีเมล</th><th>หมายเหตุ</th><th>โดย</th><th>เมื่อ</th><th></th></tr></thead><tbody></tbody></table></div>
+        <form id="tester-form" class="grid">
+          <label>อีเมลผู้ทดสอบ <input name="email" type="email" required /></label>
+          <label class="wide">หมายเหตุ <input name="note" maxlength="200" /></label>
+          <div class="wide actions"><button type="submit">เพิ่มผู้ทดสอบหลักสูตรนี้</button></div>
         </form>
       </section>
 
@@ -113,7 +132,8 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
 
     <script>
       type Row = Record<string, any>;
-      let data: { courses: Row[]; levels: Row[]; missions: Row[]; stats: Row[]; grants: Row[] } = { courses: [], levels: [], missions: [], stats: [], grants: [] };
+      let data: { courses: Row[]; levels: Row[]; missions: Row[]; stats: Row[]; grants: Row[]; testers: Row[]; archive: Row[]; budget: number } = { courses: [], levels: [], missions: [], stats: [], grants: [], testers: [], archive: [], budget: 300 };
+      let plan = new Map<number, number>();
       let courseId: number | null = null;
       const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
       const courseForm = $<HTMLFormElement>('#course-form');
@@ -158,7 +178,20 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         const course = data.courses.find((c) => c.id === courseId);
         $<HTMLAnchorElement>('#preview').href = course ? `/courses/${course.slug}/` : '/courses/';
         if (course) fill(courseForm, course); else courseForm.reset();
-        $('#levels-panel').hidden = $('#mission-panel').hidden = $('#grants-panel').hidden = !course;
+        $('#levels-panel').hidden = $('#mission-panel').hidden = $('#grants-panel').hidden = $('#testers-panel').hidden = !course;
+        const courseMissions = data.missions.filter((m) => m.course_id === courseId);
+        const total = courseMissions.reduce((t, m) => t + Number(m.coins), 0) + Number(course?.completion_coins ?? 0);
+        const budgetEl = $('#budget');
+        budgetEl.textContent = `เหรียญรวม ${total} / ${data.budget} (ภารกิจ ${total - Number(course?.completion_coins ?? 0)} + โบนัสจบ ${course?.completion_coins ?? 0})`;
+        budgetEl.className = total > data.budget ? 'over' : '';
+        $('#testers tbody').replaceChildren(...data.testers.filter((g) => g.course_id === courseId).map((g) => {
+          const tr = el('tr');
+          for (const v of [g.email, g.note ?? '', g.created_by ?? '', g.created_at]) tr.append(el('td', String(v)));
+          const td = el('td'); const b = el('button', 'ลบ') as HTMLButtonElement; b.type = 'button'; b.className = 'danger';
+          b.onclick = async () => { if (!confirm(`ลบผู้ทดสอบ ${g.email}?`)) return; await api('DELETE', undefined, `?entity=tester&id=${g.course_id}&email=${encodeURIComponent(g.email)}`); load(); };
+          td.append(b); tr.append(td);
+          return tr;
+        }));
         $('#grants tbody').replaceChildren(...data.grants.filter((g) => g.course_id === courseId).map((g) => {
           const tr = el('tr');
           for (const v of [g.email, g.note ?? '', g.created_by ?? '', g.created_at]) tr.append(el('td', String(v)));
@@ -177,12 +210,15 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         const lsel = missionForm.querySelector('select[name=level_id]') as HTMLSelectElement;
         lsel.replaceChildren(...levels.map((l) => { const o = el('option', `${l.order_index}. ${l.title}`) as HTMLOptionElement; o.value = String(l.id); return o; }));
         const stats = new Map(data.stats.map((s) => [s.mission_id, s]));
+        const archive = new Map(data.archive.map((s) => [s.mission_id, s]));
         const tbody = $('#missions tbody');
         tbody.replaceChildren(...data.missions.filter((m) => m.course_id === courseId).map((m) => {
           const tr = el('tr');
           const lv = levels.find((l) => l.id === m.level_id);
           const st = stats.get(m.id);
-          for (const v of [lv ? lv.order_index : '?', m.order_index, m.title, m.xp, m.coins, m.status, st ? `${st.learners}/${st.passed}` : '0/0']) tr.append(el('td', String(v)));
+          const ar = archive.get(m.id);
+          const avg = st && st.learners ? (st.attempts / st.learners).toFixed(1) : '—';
+          for (const v of [lv ? lv.order_index : '?', m.order_index, m.title, m.xp, m.coins, plan.has(m.id) ? plan.get(m.id) : '', m.status, st ? `${st.learners}/${st.testers ?? 0}` : '0/0', st ? st.passed : 0, avg, ar ? `${ar.learners} คน · ผ่าน ${ar.passed} · ตอบ ${ar.attempts}` : '']) tr.append(el('td', String(v)));
           const td = el('td'); const b = el('button', 'แก้ไข') as HTMLButtonElement; b.type = 'button';
           b.onclick = () => { fill(missionForm, m); missionForm.hidden = false; missionForm.scrollIntoView({ behavior: 'smooth' }); };
           td.append(b); tr.append(td);
@@ -190,7 +226,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         }));
       }
 
-      $('#course-select').addEventListener('change', (e) => { courseId = Number((e.target as HTMLSelectElement).value); missionForm.hidden = true; render(); });
+      $('#course-select').addEventListener('change', (e) => { courseId = Number((e.target as HTMLSelectElement).value); missionForm.hidden = true; plan = new Map(); $('#coin-apply').hidden = true; render(); });
       $('#new-course').addEventListener('click', () => { courseForm.reset(); (courseForm.elements.namedItem('id') as HTMLInputElement).value = ''; courseForm.scrollIntoView(); });
       courseForm.addEventListener('submit', async (e) => { e.preventDefault(); const r = await api('POST', { entity: 'course', ...read(courseForm) }); courseId = r.id; await load(); alert('บันทึกแล้ว'); });
       $('#del-course').addEventListener('click', async () => { if (!courseId || !confirm('ลบหลักสูตรนี้ พร้อมด่านและภารกิจทั้งหมด?')) return; await api('DELETE', undefined, `?entity=course&id=${courseId}`); courseId = null; load(); });
@@ -206,6 +242,20 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         const id = (missionForm.elements.namedItem('id') as HTMLInputElement).value;
         if (!id || !confirm('ลบภารกิจนี้?')) return;
         await api('DELETE', undefined, `?entity=mission&id=${id}`); missionForm.hidden = true; load();
+      });
+      const testerForm = $<HTMLFormElement>('#tester-form');
+      testerForm.addEventListener('submit', async (e) => { e.preventDefault(); await api('POST', { entity: 'tester', course_id: courseId, ...read(testerForm) }); testerForm.reset(); load(); });
+      $('#coin-plan').addEventListener('click', async () => {
+        const r = await api('POST', { entity: 'coin_plan', course_id: courseId });
+        plan = new Map(r.missions.map((m: Row) => [m.id, m.coins]));
+        $('#coin-apply').hidden = false;
+        $('#coin-apply').textContent = `บันทึกตามสูตร (รวม ${r.total} · โบนัสจบ ${r.completion})`;
+        render();
+      });
+      $('#coin-apply').addEventListener('click', async () => {
+        if (!confirm('บันทึกเหรียญทุกภารกิจและโบนัสจบตามสูตร? ผู้ที่ได้เหรียญไปแล้วไม่ถูกเปลี่ยนย้อนหลัง')) return;
+        await api('POST', { entity: 'coin_plan', course_id: courseId, apply: true });
+        plan = new Map(); $('#coin-apply').hidden = true; load();
       });
       const grantForm = $<HTMLFormElement>('#grant-form');
       grantForm.addEventListener('submit', async (e) => { e.preventDefault(); await api('POST', { entity: 'grant', course_id: courseId, ...read(grantForm) }); grantForm.reset(); load(); });
@@ -240,6 +290,9 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       button.danger { border-color: var(--red-dim); color: var(--red); background: var(--white); }
       .actions { display: flex; gap: .5rem; }
       .chip { margin: 0 .4rem .4rem 0; }
+      .budget-row { margin-bottom: .5rem; }
+      #budget { font-weight: 600; }
+      #budget.over { color: var(--red); }
       .table-wrap { overflow-x: auto; }
       table { width: 100%; border-collapse: collapse; font-size: .85rem; }
       th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border); }

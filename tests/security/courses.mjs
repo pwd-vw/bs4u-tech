@@ -58,7 +58,7 @@ const answer = async (jwt, mission_id, ans) => {
 const C = '/courses/raspberry-pi-pico-2/';
 
 // ภารกิจที่ล็อก (ด่าน 2 ไม่ฟรี) สำหรับทดสอบ
-sql(`INSERT INTO lms_missions (id, course_id, level_id, order_index, slug, title, body_md, check_json, status) VALUES (900, 1, 2, 99, 'locked-one', 'Locked', 'SECRET-BODY', '{"type":"choice","question":"q","options":["a","b"],"answer":0}', 'published')`);
+sql(`INSERT INTO lms_missions (id, course_id, level_id, order_index, slug, title, body_md, check_json, status, coins) VALUES (900, 1, 2, 99, 'locked-one', 'Locked', 'SECRET-BODY', '{"type":"choice","question":"q","options":["a","b"],"answer":0}', 'published', 0)`);
 
 // 1) หน้าสาธารณะ
 let r = await get('/courses/');
@@ -94,9 +94,10 @@ let a = await answer(learner, 1, 0);
 check('ตอบผิด: ไม่ผ่าน ไม่ได้รางวัล', a.status === 200 && a.body.passed === false && rows(`SELECT COUNT(*) n FROM lms_rewards WHERE user_sub='learner-1'`)[0].n === 0);
 check('answer เป็น string ของ choice ไม่ผ่าน', (await answer(learner, 1, '1')).body.passed === false);
 a = await answer(learner, 1, 1);
-check('ตอบถูก: ผ่าน +10 XP +5 เหรียญ', a.body.passed === true && a.body.xp === 10 && a.body.coins === 5 && a.body.nextHref === `${C}install-micropython/`);
+check('ตอบถูก: ผ่าน +10 XP +3 เหรียญ (งบใหม่ 300)', a.body.passed === true && a.body.xp === 10 && a.body.coins === 3 && a.body.nextHref === `${C}install-micropython/`);
 a = await answer(learner, 1, 1);
-check('ตอบซ้ำ: already และไม่ได้รางวัลซ้ำ', a.body.already === true && rows(`SELECT COUNT(*) n FROM lms_rewards WHERE user_sub='learner-1'`)[0].n === 1);
+check('ตอบซ้ำ (โหมดทบทวน): already+review และไม่ได้รางวัลซ้ำ', a.body.already === true && a.body.review === true && a.body.coins === 0 && rows(`SELECT COUNT(*) n FROM lms_rewards WHERE user_sub='learner-1'`)[0].n === 1);
+check('โหมดทบทวน: ตอบผิดได้ผล "ไม่ผ่าน" (ไม่ล้างสถานะผ่าน)', (await answer(learner, 1, 0)).body.passed === false && rows(`SELECT status FROM lms_progress WHERE user_sub='learner-1' AND mission_id=1`)[0].status === 'passed');
 check('value: "150,000,000" ผ่าน', (await answer(learner, 2, '150,000,000')).body.passed === true);
 check('ผู้เรียนอีกคนไม่ได้ความคืบหน้าของคนแรก', (await answer(learner2, 2, '150000000')).status === 409);
 check('choice ภารกิจ 3', (await answer(learner, 3, 1)).body.passed === true);
@@ -106,22 +107,22 @@ check('range: "31.5 °C" ผ่าน', (await answer(learner, 4, '31.5 °C')).b
 a = await answer(learner, 5, 1);
 check('จบด่านฟรี: ไม่ได้โบนัสจบหลักสูตร (ด่านอื่นยังไม่ครบ)', a.body.passed === true && a.body.courseCompleted === false && rows(`SELECT COUNT(*) n FROM lms_rewards WHERE source_ref LIKE 'course:%'`)[0].n === 0);
 const tot = rows(`SELECT SUM(xp) xp, SUM(coins) coins FROM lms_rewards WHERE user_sub='learner-1'`)[0];
-check('รางวัลรวม 100 XP / 50 เหรียญ', tot.xp === 100 && tot.coins === 50, JSON.stringify(tot));
+check('รางวัลรวม 100 XP / 17 เหรียญ (ด่าน 1 ตามสูตร)', tot.xp === 100 && tot.coins === 17, JSON.stringify(tot));
 t = await (await get('/courses/', learner)).text();
-check('/courses แสดงยอดจากกระเป๋า piwd-os (50 เหรียญ, 5/6, วันหมดอายุ)', t.includes('เหรียญในกระเป๋า') && t.includes('>50<') && t.includes('5/20') && t.includes('จะหมดอายุ'));
+check('/courses แสดงยอดจากกระเป๋า piwd-os (17 เหรียญ, 5/20, วันหมดอายุ)', t.includes('เหรียญในกระเป๋า') && t.includes('>17<') && t.includes('5/20') && t.includes('จะหมดอายุ'));
 
 // 4b) ระยะ 2 — ส่งเหรียญเข้ากระเป๋า piwd-os
-check('piwd-os ได้รับเหรียญครบ 50 (mission:1-5) ไม่ซ้ำ', ledgerTotal('learner-1') === 50 && mock.ledger.get('learner-1').size === 5, JSON.stringify([...(mock.ledger.get('learner-1') ?? [])]));
+check('piwd-os ได้รับเหรียญครบ 17 (mission:1-5) ไม่ซ้ำ', ledgerTotal('learner-1') === 17 && mock.ledger.get('learner-1').size === 5, JSON.stringify([...(mock.ledger.get('learner-1') ?? [])]));
 check('lms_rewards ถูกทำเครื่องหมาย synced ทั้งหมด', rows(`SELECT COUNT(*) n FROM lms_rewards WHERE user_sub='learner-1' AND synced_at IS NULL`)[0].n === 0);
 check('ทุกคำขอไป piwd-os ใช้ X-Internal-Api-Key ถูกต้อง', mock.badKey === 0 && mock.calls.length > 0);
 mock.down = true;
 a = await answer(learner2, 1, 1);
 check('piwd-os ล่ม: ยังตอบผ่านและได้รางวัลในเครื่อง (รอส่ง)', a.body.passed === true && rows(`SELECT COUNT(*) n FROM lms_rewards WHERE user_sub='learner-2' AND synced_at IS NULL`)[0].n === 1);
 t = await (await get('/courses/', learner2)).text();
-check('piwd-os ล่ม: /courses แสดงยอดสะสมในเครื่องแทน', t.includes('เหรียญสะสม') && t.includes('>5<'));
+check('piwd-os ล่ม: /courses แสดงยอดสะสมในเครื่องแทน', t.includes('เหรียญสะสม') && t.includes('>3<'));
 mock.down = false;
 t = await (await get('/courses/', learner2)).text();
-check('piwd-os กลับมา: เปิด /courses แล้วส่งเหรียญที่ค้าง', ledgerTotal('learner-2') === 5 && rows(`SELECT COUNT(*) n FROM lms_rewards WHERE user_sub='learner-2' AND synced_at IS NULL`)[0].n === 0 && t.includes('เหรียญในกระเป๋า'));
+check('piwd-os กลับมา: เปิด /courses แล้วส่งเหรียญที่ค้าง', ledgerTotal('learner-2') === 3 && rows(`SELECT COUNT(*) n FROM lms_rewards WHERE user_sub='learner-2' AND synced_at IS NULL`)[0].n === 0 && t.includes('เหรียญในกระเป๋า'));
 
 // 4c) ระยะ 2 — สิทธิ์จากการซื้อ
 const buyer = jwtFor({ sub: 'buyer-1', email: 'Buyer@Example.invalid', name: 'B', role: 'free' });
@@ -145,9 +146,16 @@ for (const m of all) {
 check(`มีภารกิจเผยแพร่ครบ 19 ภารกิจ (ได้ ${all.length})`, all.length === 19);
 check('ผู้ซื้อเปิดหน้าภารกิจได้ทุกหน้า (200)', pagesOk);
 check('ผู้ซื้อตอบถูกผ่านครบทุกภารกิจตามลำดับ', walk);
-check('ภารกิจสุดท้าย: จบหลักสูตร + โบนัส 150', last?.body.courseCompleted === true && last?.body.bonusCoins === 150 && last?.body.nextHref === null);
+check('ภารกิจสุดท้าย: จบหลักสูตร + โบนัส 45', last?.body.courseCompleted === true && last?.body.bonusCoins === 45 && last?.body.nextHref === null);
 const missionCoins = all.reduce((s, m) => s + m.coins, 0);
-check(`กระเป๋า piwd-os ของผู้ซื้อ = เหรียญภารกิจ ${missionCoins} + โบนัส 150`, ledgerTotal('buyer-1') === missionCoins + 150, String(ledgerTotal('buyer-1')));
+check(`จบหลักสูตรครบได้ 300 เหรียญพอดี (ภารกิจ ${missionCoins} + โบนัส 45)`, ledgerTotal('buyer-1') === 300 && missionCoins === 255, String(ledgerTotal('buyer-1')));
+const lvCoins = rows(`SELECT l.order_index lv, SUM(m.coins) c FROM lms_missions m JOIN lms_levels l ON l.id = m.level_id WHERE m.course_id = 1 AND m.status = 'published' GROUP BY l.order_index ORDER BY l.order_index`).map((r) => r.c);
+check('เหรียญเพิ่มแบบ exponential ตามด่าน 17 / 34 / 68 / 136', JSON.stringify(lvCoins) === '[17,34,68,136]', JSON.stringify(lvCoins));
+r = await fetch(B + '/api/courses/restart', { method: 'POST', headers: H(buyer), body: JSON.stringify({ course_id: 1 }) });
+check('เริ่มหลักสูตรใหม่: ล้างสถานะผ่าน 19 ภารกิจ', r.status === 200 && (await r.json()).cleared === 19);
+a = await answer(buyer, all[0].id, correct(JSON.parse(all[0].check_json)));
+check('ผ่านซ้ำหลังเริ่มใหม่: ไม่ได้เหรียญ/XP เพิ่ม และกระเป๋ายังเป็น 300', a.body.passed === true && !a.body.already && a.body.coins === 0 && a.body.xp === 0 && ledgerTotal('buyer-1') === 300 && rows(`SELECT COUNT(*) n FROM lms_rewards WHERE user_sub='buyer-1'`)[0].n === 20);
+check('เริ่มใหม่ไม่ล็อกอิน: 401', (await fetch(B + '/api/courses/restart', { method: 'POST', headers: H(null), body: JSON.stringify({ course_id: 1 }) })).status === 401);
 const leak2 = [];
 for (const m of all.slice(5)) {
   const html = await (await get(`${C}${m.slug}/`, buyer)).text();
@@ -162,7 +170,7 @@ sql(`UPDATE lms_missions SET status = 'published' WHERE id = 900`);
 check('admin API: ผู้เรียนทั่วไป 401', (await fetch(B + '/api/admin/courses', { headers: H(learner) })).status === 401);
 check('admin API: แอดมิน GET 200', (await fetch(B + '/api/admin/courses', { headers: H(admin) })).status === 200);
 const post = (body) => fetch(B + '/api/admin/courses', { method: 'POST', headers: H(admin), body: JSON.stringify(body) });
-const base = { entity: 'mission', level_id: 1, order_index: 6, slug: 'xss-test', title: '<img src=x onerror=alert(1)>', body_md: '<script>alert(1)</script> hi', status: 'published' };
+const base = { entity: 'mission', level_id: 1, order_index: 6, slug: 'xss-test', title: '<img src=x onerror=alert(1)>', body_md: '<script>alert(1)</script> hi', status: 'published', coins: 0 };
 check('admin: check_json ผิดรูปแบบ → 400', (await post({ ...base, check_json: '{"type":"choice","question":"q","options":["a"],"answer":3}' })).status === 400);
 check('admin: kit_json ผิดรูปแบบ → 400', (await post({ ...base, kit_json: '[{"name":"x","slug":"javascript:alert(1)"}]', check_json: '{"type":"value","question":"q","accept":["1"]}' })).status === 400);
 r = await post({ ...base, check_json: '{"type":"value","question":"q","accept":["1"]}' });
@@ -182,6 +190,47 @@ check('admin grant: ให้สิทธิ์ L2@Example.invalid → 201', (aw
 check('admin grant: ผู้ได้รับสิทธิ์เปิดภารกิจด่านล็อกได้', (await get(`${C}locked-one/`, learner2)).status === 200);
 check('admin grant: GET แสดงรายการสิทธิ์', (await (await fetch(B + '/api/admin/courses', { headers: H(admin) })).json()).grants.some((g) => g.email === 'l2@example.invalid' && g.created_by === 'a@example.invalid'));
 check('admin grant: ยกเลิกสิทธิ์ (204) แล้วล็อกอีกครั้ง', (await fetch(B + '/api/admin/courses?entity=grant&id=1&email=l2%40example.invalid', { method: 'DELETE', headers: H(admin) })).status === 204 && (await get(`${C}locked-one/`, learner2)).status === 403);
+// งบเหรียญ 300 + สูตรอัตโนมัติ
+sql(`DELETE FROM lms_missions WHERE id = 900`);
+check('admin: เหรียญภารกิจทำให้เกินงบ 300 → 400', (await post({ entity: 'mission', id: 1, level_id: 1, order_index: 1, slug: 'meet-pico-2', title: 'x', body_md: 'x', check_json: '{"type":"value","question":"q","accept":["1"]}', status: 'published', coins: 10 })).status === 400);
+check('admin: โบนัสจบทำให้เกินงบ 300 → 400', (await post({ entity: 'course', id: 1, slug: 'raspberry-pi-pico-2', title: 'Pico', board: 'Pico', status: 'published', completion_coins: 46 })).status === 400);
+r = await post({ entity: 'coin_plan', course_id: 1 });
+const planBody = await r.json();
+const dbCoins = Object.fromEntries(rows(`SELECT id, coins FROM lms_missions WHERE course_id = 1`).map((x) => [x.id, x.coins]));
+check('coin_plan: สูตรให้ค่าเท่ากับ migration 0010 (รวม 300)', r.status === 200 && planBody.total === 300 && planBody.completion === 45 && planBody.missions.every((m) => dbCoins[m.id] === m.coins), JSON.stringify(planBody.missions?.filter((m) => dbCoins[m.id] !== m.coins)));
+check('coin_plan: ผู้เรียนทั่วไปเรียกไม่ได้ (401)', (await fetch(B + '/api/admin/courses', { method: 'POST', headers: H(learner), body: JSON.stringify({ entity: 'coin_plan', course_id: 1, apply: true }) })).status === 401);
+
+// ขั้นทดลอง (experiment) + ผู้ทดสอบ + เหรียญอัตราทดลอง → เผยแพร่แล้วเริ่มเรียนจริงใหม่
+r = await post({ entity: 'course', slug: 'exp-course', title: 'หลักสูตรทดลอง', board: 'Test', status: 'experiment', experiment_coin_rate: 0.5, completion_coins: 10 });
+const expId = (await r.json()).id;
+const lvA = (await (await post({ entity: 'level', course_id: expId, order_index: 1, title: 'ด่าน A', is_free: true })).json()).id;
+const lvB = (await (await post({ entity: 'level', course_id: expId, order_index: 2, title: 'ด่าน B', is_free: false })).json()).id;
+const mA = (await (await post({ entity: 'mission', level_id: lvA, order_index: 1, slug: 'exp-a', title: 'A', body_md: 'A', check_json: '{"type":"choice","question":"q","options":["x","y"],"answer":1}', status: 'published', coins: 10 })).json()).id;
+const mB = (await (await post({ entity: 'mission', level_id: lvB, order_index: 1, slug: 'exp-b', title: 'B', body_md: 'B-BODY', check_json: '{"type":"choice","question":"q","options":["x","y"],"answer":0}', status: 'published', coins: 20 })).json()).id;
+check('admin: อัตราทดลองเกิน 1 → 400', (await post({ entity: 'course', id: expId, slug: 'exp-course', title: 'x', board: 'x', status: 'experiment', experiment_coin_rate: 1.5 })).status === 400);
+const tester = jwtFor({ sub: 'tester-1', email: 'tester@example.invalid', name: 'T', role: 'free' });
+check('experiment: ก่อนเพิ่มผู้ทดสอบ เข้าไม่ได้ (404) และไม่อยู่ในรายการ', (await get('/courses/exp-course/', tester)).status === 404 && !(await (await get('/courses/', tester)).text()).includes('หลักสูตรทดลอง'));
+check('admin tester: อีเมลผิด → 400', (await post({ entity: 'tester', course_id: expId, email: 'bad' })).status === 400);
+check('admin tester: เพิ่ม Tester@Example.invalid → 201', (await post({ entity: 'tester', course_id: expId, email: 'Tester@Example.invalid' })).status === 201);
+t = await (await get('/courses/', tester)).text();
+check('experiment: ผู้ทดสอบเห็นในรายการพร้อมป้ายทดลอง', t.includes('หลักสูตรทดลอง') && t.includes('🧪 ทดลอง'));
+check('experiment: คนอื่นยังเข้าไม่ได้ (404)', (await get('/courses/exp-course/', learner)).status === 404 && (await answer(learner, mA, 1)).status === 404);
+r = await get('/courses/exp-course/exp-b/', tester);
+check('experiment: ผู้ทดสอบเปิดด่านไม่ฟรีได้โดยไม่ต้องซื้อ', r.status === 200 && (await r.text()).includes('B-BODY'));
+a = await answer(tester, mA, 1);
+check('experiment: เหรียญ 50% (10 → 5) บันทึกเป็น exp-mission', a.body.coins === 5 && rows(`SELECT source_ref, coins FROM lms_rewards WHERE user_sub='tester-1'`).some((x) => x.source_ref === `exp-mission:${mA}` && x.coins === 5));
+a = await answer(tester, mB, 0);
+check('experiment: จบหลักสูตรได้โบนัสอัตราทดลอง (10 → 5) exp-course', a.body.courseCompleted === true && a.body.bonusCoins === 5 && mock.ledger.get('tester-1')?.get(`exp-course:${expId}`) === 5);
+check('experiment: progress บันทึกโหมด experiment', rows(`SELECT COUNT(*) n FROM lms_progress WHERE user_sub='tester-1' AND mode='experiment'`)[0].n === 2);
+r = await post({ entity: 'course', id: expId, slug: 'exp-course', title: 'หลักสูตรทดลอง', board: 'Test', status: 'published', experiment_coin_rate: 0.5, completion_coins: 10 });
+check('เผยแพร่: ย้ายความคืบหน้าช่วงทดลองไปเก็บเป็นประวัติ', r.status === 200 && rows(`SELECT COUNT(*) n FROM lms_progress WHERE user_sub='tester-1'`)[0].n === 0 && rows(`SELECT COUNT(*) n FROM lms_progress_archive WHERE user_sub='tester-1'`)[0].n === 2);
+a = await answer(tester, mA, 1);
+check('เผยแพร่แล้ว: ผู้ทดสอบเรียนจริงได้เหรียญเต็ม (mission:) อีก 1 ครั้ง', a.body.coins === 10 && mock.ledger.get('tester-1')?.get(`mission:${mA}`) === 10);
+check('เผยแพร่แล้ว: ผู้ทดสอบไม่มีสิทธิ์ด่านไม่ฟรีอีกต่อไป (403)', (await get('/courses/exp-course/exp-b/', tester)).status === 403);
+check('admin GET: มี testers และ archive', await fetch(B + '/api/admin/courses', { headers: H(admin) }).then((x) => x.json()).then((d) => d.testers.some((x) => x.email === 'tester@example.invalid') && d.archive.some((x) => x.mission_id === mA)));
+r = await fetch(B + '/api/courses/me', { headers: H(tester) });
+check('/api/courses/me: คืนยอดเหรียญจากกระเป๋า', r.status === 200 && (await r.json()).coins === ledgerTotal('tester-1'));
+check('/api/courses/me: ไม่ล็อกอิน 401', (await fetch(B + '/api/courses/me')).status === 401);
 check('/admin/courses: ผู้เรียนทั่วไปถูก redirect', [301, 302, 303, 307, 308].includes((await get('/admin/courses/', learner)).status));
 
 mockServer.close();
