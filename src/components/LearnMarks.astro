@@ -1,0 +1,97 @@
+---
+// ความคืบหน้าการอ่าน (แบบเดียวกับหลักสูตร) — เติมฝั่ง client เพราะหน้าบทความแคชร่วมกันได้
+// ใส่ data-learn-kind + data-learn-id ที่ลิงก์/รายการ → ได้ class "learn-read" เมื่ออ่านแล้ว
+// [data-learn-progress] = ข้อความ "อ่านแล้ว n/m" · [data-learn-next] = ลิงก์อ่านต่อ (บทแรกที่ยังไม่อ่าน)
+// [data-learn-mark][data-kind][data-id] = ปุ่ม "อ่านจบแล้ว" ท้ายบทความ
+---
+<script>
+  type Kind = string;
+  const items = Array.from(document.querySelectorAll<HTMLElement>('[data-learn-kind][data-learn-id]'));
+  const mark = document.querySelector<HTMLElement>('[data-learn-mark]');
+  const byKind = new Map<Kind, Set<number>>();
+  for (const el of items) {
+    const k = el.dataset.learnKind!;
+    if (!byKind.has(k)) byKind.set(k, new Set());
+    byKind.get(k)!.add(Number(el.dataset.learnId));
+  }
+  if (mark) {
+    const k = mark.dataset.kind!;
+    if (!byKind.has(k)) byKind.set(k, new Set());
+    byKind.get(k)!.add(Number(mark.dataset.id));
+  }
+  const read = new Map<Kind, Set<number>>();
+
+  function paint() {
+    for (const el of items) el.classList.toggle('learn-read', !!read.get(el.dataset.learnKind!)?.has(Number(el.dataset.learnId)));
+    document.querySelectorAll<HTMLElement>('[data-learn-progress]').forEach((p) => {
+      const scope = (p.closest('[data-learn-scope]') ?? document) as ParentNode;
+      const list = Array.from(scope.querySelectorAll<HTMLElement>('[data-learn-kind][data-learn-id]'));
+      const ids = [...new Set(list.map((e) => `${e.dataset.learnKind}:${e.dataset.learnId}`))];
+      const done = ids.filter((x) => { const [k, id] = x.split(':'); return read.get(k)?.has(Number(id)); }).length;
+      if (!ids.length) return;
+      p.hidden = false;
+      p.querySelector('.n')!.textContent = `${done}/${ids.length}`;
+      (p.querySelector('.bar > span') as HTMLElement).style.width = `${Math.round((done / ids.length) * 100)}%`;
+      const next = scope.querySelector<HTMLAnchorElement>('[data-learn-next]');
+      const first = list.find((e) => !e.classList.contains('learn-read'));
+      if (next && first) {
+        next.href = (first as HTMLAnchorElement).href || first.querySelector('a')?.href || '#';
+        next.textContent = `${done ? 'อ่านต่อ' : 'เริ่มอ่าน'}: ${(first.dataset.learnTitle || first.textContent || '').trim().slice(0, 80)} →`;
+        next.hidden = false;
+      }
+    });
+    if (mark) {
+      const k = mark.dataset.kind!;
+      const done = !!read.get(k)?.has(Number(mark.dataset.id));
+      const btn = mark.querySelector('button')!;
+      btn.disabled = done;
+      btn.textContent = done ? '✓ อ่านจบแล้ว' : `ทำเครื่องหมายว่าอ่านจบ (+${mark.dataset.xp} XP)`;
+    }
+  }
+
+  async function load() {
+    const results = await Promise.all([...byKind].map(async ([k, ids]) => {
+      const r = await fetch(`/api/learn/progress?kind=${encodeURIComponent(k)}&ids=${[...ids].join(',')}`, { credentials: 'same-origin' });
+      if (r.status === 401) return 'anon';
+      if (r.ok) read.set(k, new Set(((await r.json()).read as number[]) ?? []));
+      return 'ok';
+    }));
+    if (results.includes('anon')) {
+      if (mark) {
+        const btn = mark.querySelector('button')!;
+        btn.textContent = 'เข้าสู่ระบบเพื่อเก็บความคืบหน้าและ XP';
+        btn.onclick = () => { location.href = 'https://auth.bs4u-tech.com/login?redirect=' + encodeURIComponent(location.href); };
+        mark.hidden = false;
+      }
+      return;
+    }
+    if (mark) {
+      mark.hidden = false;
+      mark.querySelector('button')!.onclick = async () => {
+        const res = await fetch('/api/learn/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: mark.dataset.kind, id: Number(mark.dataset.id) }) });
+        if (!res.ok) return alert('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง');
+        const d = await res.json();
+        read.get(mark.dataset.kind!)!.add(Number(mark.dataset.id));
+        paint();
+        const note = mark.querySelector('.learn-note') as HTMLElement;
+        note.textContent = d.xp ? `+${d.xp} XP · ไปบทถัดไปได้เลย` : 'บันทึกแล้ว';
+      };
+    }
+    paint();
+  }
+  if (byKind.size) load();
+</script>
+
+<style is:global>
+  .learn-read { position: relative; }
+  .side-panel li a.learn-read::after { content: '✓'; margin-left: .35rem; color: var(--green); font-weight: 700; }
+  .link-card.learn-read::after { content: '✓ อ่านแล้ว'; position: absolute; top: .6rem; right: .75rem; font-size: .75rem; font-weight: 700; color: var(--green); }
+  .learn-progress { font-size: .85rem; color: var(--text-secondary); margin: .25rem 0 .75rem; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+  .learn-progress .bar { flex: 1; min-width: 6rem; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .learn-progress .bar > span { display: block; height: 100%; background: var(--green); width: 0; }
+  .learn-next { display: inline-block; margin: 0 0 1rem; font-weight: 600; }
+  .learn-mark { clear: both; margin: 2rem 0 1rem; padding: 1rem 1.25rem; border: 2px solid var(--blue-border); border-radius: var(--radius-lg); background: var(--blue-soft); display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  .learn-mark button { background: var(--blue); color: #fff; border: 0; border-radius: var(--radius-md); padding: .55rem 1.1rem; font: inherit; font-weight: 600; cursor: pointer; }
+  .learn-mark button:disabled { background: var(--green); cursor: default; }
+  .learn-note { font-size: .9rem; color: var(--text-secondary); }
+</style>

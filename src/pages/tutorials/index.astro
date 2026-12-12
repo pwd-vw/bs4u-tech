@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getDb } from '../../lib/db';
 import { listTutorials } from '../../lib/content';
+import LearnMarks from '../../components/LearnMarks.astro';
 
 const db = getDb(Astro.locals);
 const tutorials = await listTutorials(db);
@@ -22,12 +23,13 @@ const groups = [
   </p>
 
   {groups.filter((g) => g.items.length > 0).map((g) => (
-    <section class="group">
+    <section class="group" data-learn-scope>
       <h2>{g.title}</h2>
+      <div class="learn-head"><p class="learn-progress" data-learn-progress hidden>อ่านแล้ว <span class="n"></span> <span class="bar"><span></span></span></p><a class="learn-next" data-learn-next hidden></a></div>
       <ol class="card-grid">
         {g.items.map((item) => (
           <li>
-            <a href={`/tutorials/${item.slug}/`} class="link-card">
+            <a href={`/tutorials/${item.slug}/`} class="link-card" data-learn-kind="tutorial" data-learn-id={item.id} data-learn-title={item.title}>
               <span class="badge">{item.level}</span>
               <strong class="card-title">{item.title}</strong>
               {item.description && <span class="card-desc">{item.description}</span>}
@@ -37,6 +39,7 @@ const groups = [
       </ol>
     </section>
   ))}
+  <LearnMarks />
 </BaseLayout>
 
 <style>

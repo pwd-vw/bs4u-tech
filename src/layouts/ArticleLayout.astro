@@ -1,11 +1,15 @@
 ---
 import BaseLayout from './BaseLayout.astro';
 import type { Heading } from '../lib/content';
+import LearnMarks from '../components/LearnMarks.astro';
+import { READ_XP, type LearnKind } from '../lib/learn';
 
 export interface SeriesItem {
   href: string;
   label: string;
   current?: boolean;
+  /** id ของบทความ (ใช้แสดง ✓ อ่านแล้ว) — ใช้คู่กับ learn.kind */
+  learnId?: number;
 }
 export interface SeriesGroup {
   title?: string;
@@ -20,8 +24,10 @@ interface Props {
   seriesHref: string;
   series: SeriesGroup[];
   headings: Heading[];
+  /** ติดตามความคืบหน้าแบบ LMS (ปุ่มอ่านจบ + ✓ ในสารบัญ) */
+  learn?: { kind: LearnKind; id: number };
 }
-const { seriesTitle, seriesHref, series, headings, ...seo } = Astro.props;
+const { seriesTitle, seriesHref, series, headings, learn, ...seo } = Astro.props;
 const hasToc = headings.length > 1;
 ---
 <BaseLayout {...seo} ogType="article">
@@ -29,13 +35,14 @@ const hasToc = headings.length > 1;
     <aside class="series">
       <details class="side-panel" data-open-from="900" open>
         <summary>{seriesTitle}</summary>
-        <nav aria-label={seriesTitle}>
+        <nav aria-label={seriesTitle} data-learn-scope>
+          {learn && <p class="learn-progress" data-learn-progress hidden>อ่านแล้ว <span class="n"></span> <span class="bar"><span></span></span></p>}
           {series.map((group) => (
             <>
               {group.title && <p class="group-title">{group.title}</p>}
               <ol>
                 {group.items.map((item) => (
-                  <li><a href={item.href} aria-current={item.current ? 'page' : undefined}>{item.label}</a></li>
+                  <li><a href={item.href} aria-current={item.current ? 'page' : undefined} data-learn-kind={learn && item.learnId ? learn.kind : undefined} data-learn-id={learn && item.learnId ? item.learnId : undefined}>{item.label}</a></li>
                 ))}
               </ol>
             </>
@@ -62,9 +69,16 @@ const hasToc = headings.length > 1;
 
     <article class="article-main">
       <slot />
+      {learn && (
+        <section class="learn-mark" data-learn-mark data-kind={learn.kind} data-id={learn.id} data-xp={READ_XP} hidden>
+          <button type="button">ทำเครื่องหมายว่าอ่านจบ (+{READ_XP} XP)</button>
+          <span class="learn-note">เก็บความคืบหน้าและ XP ร่วมกับ <a href="/courses/">หลักสูตร</a></span>
+        </section>
+      )}
     </article>
   </div>
 
+  {learn && <LearnMarks />}
   <script is:inline>
     // จอแคบ: พับแถบข้างไว้ก่อน เพื่อให้เนื้อหาขึ้นมาอยู่บนสุด (ไม่มี JS ก็ยังกางให้อ่านได้)
     document.querySelectorAll('details[data-open-from]').forEach(function (el) {

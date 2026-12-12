@@ -18,7 +18,7 @@ const series = [...new Set(allTutorials.map((t) => DEVICE_LABELS[t.device] ?? 'S
   title: group,
   items: allTutorials
     .filter((t) => (DEVICE_LABELS[t.device] ?? 'Software & General') === group)
-    .map((t) => ({ href: `/tutorials/${t.slug}/`, label: t.title, current: t.id === tutorial.id })),
+    .map((t) => ({ href: `/tutorials/${t.slug}/`, label: t.title, current: t.id === tutorial.id, learnId: t.id })),
 }));
 
 const prevNav = prev ? { href: `/tutorials/${prev.slug}/`, label: prev.title } : null;
@@ -35,6 +35,7 @@ const deviceLabel =
   seriesTitle="Tutorials ทั้งหมด"
   seriesHref="/tutorials/"
   series={series}
+  learn={{ kind: 'tutorial', id: tutorial.id }}
   headings={headings}
   jsonLd={faqJsonLd}
 >

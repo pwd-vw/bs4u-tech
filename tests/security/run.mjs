@@ -63,7 +63,7 @@ try {
   await build({ entryPoints: [path.join(repo, 'src/lib/content.ts')], bundle: true, format: 'esm', platform: 'node', outfile: renderer, logLevel: 'error' });
 
   const env = { ...process.env, SEC_BASE_URL: base, SEC_STATE_DIR: state, SEC_PIWD_PORT: String(Number(port) + 2) };
-  for (const [name, args] of [['content & media', ['content.mjs', pathToFileURL(renderer).href]], ['stories', ['stories.mjs']], ['courses (LMS)', ['courses.mjs']]]) {
+  for (const [name, args] of [['content & media', ['content.mjs', pathToFileURL(renderer).href]], ['stories', ['stories.mjs']], ['courses (LMS)', ['courses.mjs']], ['learn (อ่านบทความ)', ['learn.mjs']]]) {
     console.log(`\n===== ${name}`);
     const code = await new Promise((resolve) => {
       spawn(process.execPath, [path.join(dir, args[0]), ...args.slice(1)], { cwd: repo, env, stdio: 'inherit' }).on('exit', resolve);

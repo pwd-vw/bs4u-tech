@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getDb } from '../../lib/db';
 import { listBlogPosts, getRelatedFoundation } from '../../lib/content';
+import LearnMarks from '../../components/LearnMarks.astro';
 
 const db = getDb(Astro.locals);
 const posts = await listBlogPosts(db);
@@ -15,10 +16,12 @@ const chapters = await Promise.all(
   <p class="page-intro">
     สมุดบันทึกของทีม PWD Vision Works ที่เก็บทุกปัญหา ทุกทางตัน และทุกวิธีแก้ที่เจอจริงระหว่างสร้างโซลูชัน Computer Vision และ Edge AI — เรียนรู้ไปด้วยกันครับผม
   </p>
+  <div data-learn-scope>
+  <div class="learn-head"><p class="learn-progress" data-learn-progress hidden>อ่านแล้ว <span class="n"></span> <span class="bar"><span></span></span></p><a class="learn-next" data-learn-next hidden></a></div>
   <ol class="card-grid">
     {chapters.map(({ post, foundation }) => (
       <li>
-        <a href={`/blog/${post.slug}/`} class="link-card">
+        <a href={`/blog/${post.slug}/`} class="link-card" data-learn-kind="blog" data-learn-id={post.id} data-learn-title={post.title}>
           {foundation && <span class="badge">ประกอบบทเรียนที่ {foundation.order_index}</span>}
           <strong class="card-title">{post.title}</strong>
           {post.hook && <span class="card-desc">{post.hook}</span>}
@@ -26,6 +29,8 @@ const chapters = await Promise.all(
       </li>
     ))}
   </ol>
+  </div>
+  <LearnMarks />
 </BaseLayout>
 
 <style>

@@ -14,7 +14,7 @@ const { article, prev, next } = result;
 const { html, headings } = renderArticle(article.body_md, article.title);
 const series = [{
   items: (await listFoundationArticles(db, subjectSlug!)).map((a) => ({
-    href: `/foundations/${subjectSlug}/${a.slug}/`, label: a.title, current: a.id === article.id,
+    href: `/foundations/${subjectSlug}/${a.slug}/`, label: a.title, current: a.id === article.id, learnId: a.id,
   })),
 }];
 
@@ -30,6 +30,7 @@ const faqItems = parseFaqItems(article.faq_json);
   seriesTitle="บทเรียนในวิชานี้"
   seriesHref={`/foundations/${subjectSlug}/`}
   series={series}
+  learn={{ kind: 'foundation', id: article.id }}
   headings={headings}
   jsonLd={faqJsonLd}
 >

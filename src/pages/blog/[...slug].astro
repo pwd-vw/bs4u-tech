@@ -14,7 +14,7 @@ const { post, prev, next } = result;
 const foundation = await getRelatedFoundation(db, post.related_foundation_id);
 const { html, headings } = renderArticle(post.body_md, post.title);
 const series = [{
-  items: (await listBlogPosts(db)).map((p) => ({ href: `/blog/${p.slug}/`, label: p.title, current: p.id === post.id })),
+  items: (await listBlogPosts(db)).map((p) => ({ href: `/blog/${p.slug}/`, label: p.title, current: p.id === post.id, learnId: p.id })),
 }];
 
 const prevNav = prev ? { href: `/blog/${prev.slug}/`, label: prev.title } : null;
@@ -29,6 +29,7 @@ const faqItems = parseFaqItems(post.faq_json);
   seriesTitle="บทความในบล็อก"
   seriesHref="/blog/"
   series={series}
+  learn={{ kind: 'blog', id: post.id }}
   headings={headings}
   jsonLd={faqJsonLd}
 >
