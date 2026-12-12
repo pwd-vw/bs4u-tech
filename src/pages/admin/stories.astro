@@ -3,6 +3,8 @@ import '../../styles/theme.css';
 import { getSessionUser, isCmsAdmin } from '../../lib/adminAuth';
 import { env } from 'cloudflare:workers';
 export const prerender = false;
+// Stories ย้ายเป็นโพสต์ "จากทีมงาน" แล้ว (LMS ระยะ C) — จัดการที่ /admin/posts/
+return Astro.redirect('/admin/posts/?filter=team', 302);
 
 const user = await getSessionUser(Astro.request, env);
 if (!user) {

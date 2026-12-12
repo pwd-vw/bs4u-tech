@@ -42,7 +42,7 @@ const good=renderMarkdown('## หัวข้อ\n\n[ลิงก์](https://x.
 check('Markdown: ลิงก์ รูป โค้ด ตาราง หัวข้อ ปกติยังใช้ได้',['href="https://x.example/a?b=1','href="/blog/"','href="#a"','href="mailto:a@x.example"','href="images/a.png"','src="https://asset.bs4u-tech.com/a.webp"','class="language-python"','&lt;ok&gt;','<table>','id="หัวข้อ"'].every(s=>good.includes(s))&&!good.includes('<b>'));
 
 // ---- 2) เนื้อหาจาก AI agent → หน้า admin และหน้าสาธารณะ ----
-const clean=()=>{for(const t of ['blog_posts','tools','foundation_articles','tutorials'])sql(`DELETE FROM ${t} WHERE slug LIKE 'zzsec%'`)}; clean();
+const clean=()=>{for(const t of ['blog_posts','tools','foundation_articles','tutorials','lms_posts'])sql(`DELETE FROM ${t} WHERE slug LIKE 'zzsec%'`)}; clean();
 try{
  const agent=(k,o)=>fetch(`${B}/api/agent/${k}/submit`,{method:'POST',headers:{Authorization:`Bearer ${TOKENS.agent}`,'Content-Type':'application/json'},body:JSON.stringify(o)});
  const faq=JSON.stringify([{q:`q</script><script>${X('jsonld')}</script>`,a:'a'}]), js=`javascript:${X('href')}`;
@@ -56,19 +56,25 @@ try{
  await p.goto(B+'/admin/content/',{waitUntil:'networkidle'}); await p.waitForTimeout(800);
  let f=await fired(); check('admin content: ตารางจาก draft ของ agent รันโค้ดไม่ได้',f.length===0,f.join(','));
  const txt=await p.evaluate(()=>[...document.querySelectorAll('table td')].map(e=>e.textContent).join('\n'));
- check('admin content: แสดง title/device เป็นข้อความ',['blog.title','tool.title','found.title','tut.title','tut.device'].every(k=>txt.includes(`push('${k}')`)));
+ check('admin content: แสดง title/device เป็นข้อความ',['tool.title','found.title','tut.title','tut.device'].every(k=>txt.includes(`push('${k}')`)));
+ // บล็อกจาก agent → ร่างโพสต์ทีมงานใน /admin/posts (LMS ระยะ C)
+ check('agent blog: slug ที่มี HTML ถูกปฏิเสธ (400)',sent[4].status===400);
+ await p.goto(B+'/admin/posts/?filter=draft',{waitUntil:'networkidle'}); await p.waitForTimeout(800);
+ f=await fired(); check('admin posts: ร่างจาก agent รันโค้ดไม่ได้',f.length===0,f.join(','));
+ check('admin posts: แสดงหัวข้อร่างจาก agent เป็นข้อความ',(await p.evaluate(()=>document.querySelector('#list').textContent)).includes(`push('blog.title')`));
  // ปุ่มแก้ไขยังเติมฟอร์มถูกแถว
- await p.click('button[data-tab=blog]'); const editable=await p.locator('#table-blog tr',{hasText:'blog.title'}).locator('[data-edit]').click({timeout:3000}).then(()=>true,()=>false);
- check('admin content: ปุ่มแก้ไขยังเติมฟอร์มถูกแถว',editable&&await p.inputValue('#form-blog [name=slug]')==='zzsec-blog');
+ await p.goto(B+'/admin/content/',{waitUntil:'networkidle'}); await p.click('button[data-tab=tutorials]'); const editable=await p.locator('#table-tutorials tr',{hasText:'tut.title'}).locator('[data-edit]').click({timeout:3000}).then(()=>true,()=>false);
+ check('admin content: ปุ่มแก้ไขยังเติมฟอร์มถูกแถว',editable&&await p.inputValue('#form-tutorials [name=slug]')==='zzsec-tut');
  // วิชาที่ชื่อมี HTML ใน dropdown
  sql(`INSERT INTO subjects (slug,name_th,name_en,sort_order,status) VALUES ('zzsec-subj','</option></select><img src=x onerror="window.__xss=[String.fromCharCode(115)]">','x',99,'draft')`);
  await p.goto(B+'/admin/content/',{waitUntil:'networkidle'}); f=await fired(); check('admin content: ชื่อวิชาใน dropdown/ตารางรันโค้ดไม่ได้',f.length===0,f.join(','));
  sql(`DELETE FROM subjects WHERE slug='zzsec-subj'`);
  // เผยแพร่ (จำลอง admin กดโดยไม่ได้อ่านละเอียด)
- for(const t of ['blog_posts','tools','foundation_articles','tutorials'])sql(`UPDATE ${t} SET status='published' WHERE slug IN ('zzsec-blog','zzsec-tool','zzsec-found','zzsec-tut')`);
- sql(`UPDATE blog_posts SET related_foundation_id=(SELECT id FROM foundation_articles WHERE slug='zzsec-found') WHERE slug='zzsec-blog'`);
+ for(const t of ['tools','foundation_articles','tutorials'])sql(`UPDATE ${t} SET status='published' WHERE slug IN ('zzsec-tool','zzsec-found','zzsec-tut')`);
+ sql(`UPDATE lms_posts SET status='published' WHERE slug='zzsec-blog'`);
+ const teamId=JSON.parse(sql(`SELECT id FROM lms_posts WHERE slug='zzsec-blog'`))[0].results[0].id;
  const pub=[]; const hrefs=[];
- for(const u of ['/blog/zzsec-blog/','/tools/computer-vision/zzsec-tool/','/foundations/computer-vision/zzsec-found/','/tutorials/zzsec-tut/','/blog/','/tools/computer-vision/','/foundations/computer-vision/','/tutorials/']){
+ for(const u of [`/showcase/${teamId}/`,'/tools/computer-vision/zzsec-tool/','/foundations/computer-vision/zzsec-found/','/tutorials/zzsec-tut/','/showcase/?from=team','/tools/computer-vision/','/foundations/computer-vision/','/tutorials/']){
   const res=await p.goto(B+u,{waitUntil:'load'}); if(res.status()!==200)pub.push(u+' HTTP '+res.status()); (await fired()).forEach(x=>pub.push(`${u}:${x}`));
   hrefs.push(...(await p.$$eval('a[href]',a=>a.map(x=>x.protocol))).filter(s=>!['http:','https:','mailto:'].includes(s)).map(s=>u+' '+s));
   const ld=await p.$$eval('script[type="application/ld+json"]',s=>s.map(x=>{try{JSON.parse(x.textContent);return true}catch{return false}})); if(ld.includes(false))pub.push(u+' JSON-LD เสีย'); }

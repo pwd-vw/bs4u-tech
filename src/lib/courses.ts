@@ -170,7 +170,9 @@ export const isOpenLevel = (course: Course, level: Pick<Level, 'is_free'>) => co
 
 /** URL เดิม (บทความพื้นฐาน / Tutorial ที่ย้ายเข้า LMS) → ปลายทางใหม่ — ใช้ redirect 301 */
 export async function legacyTarget(db: D1Database, pathname: string): Promise<string | null> {
-  const path = pathname.endsWith('/') ? pathname : `${pathname}/`;
+  let decoded = pathname;
+  try { decoded = decodeURIComponent(pathname); } catch { /* path เสีย — ใช้ตามเดิม */ }
+  const path = decoded.endsWith('/') ? decoded : `${decoded}/`;
   const row = await db.prepare(`SELECT target FROM lms_legacy WHERE path = ?`).bind(path).first<{ target: string }>();
   return row?.target ?? null;
 }

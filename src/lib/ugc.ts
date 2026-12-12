@@ -5,7 +5,10 @@ import { PhotonImage } from '@cf-wasm/photon/workerd';
 import { renderArticle } from './content';
 import type { SessionUser } from './adminAuth';
 
-export const POST_KINDS = { showcase: 'ผลงาน', question: 'คำถาม', tip: 'เคล็ดลับ' } as const;
+export const POST_KINDS = { showcase: 'ผลงาน', question: 'คำถาม', tip: 'เคล็ดลับ', story: 'เรื่องจากหน้างาน' } as const;
+/** ประเภทที่ผู้เรียนเลือกได้ (story = โพสต์ทีมงาน) */
+export const LEARNER_KINDS = ['showcase', 'question', 'tip'] as const;
+export const TEAM_AUTHOR = 'ทีม PWD Vision Works';
 export type PostKind = keyof typeof POST_KINDS;
 export const MAX_POSTS_PER_DAY = 5;
 export const MAX_IMAGES = 4;
@@ -18,7 +21,9 @@ const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 export interface Post {
   id: number; user_sub: string; author_name: string; course_id: number; mission_id: number | null; kind: PostKind;
   title: string; body_md: string; images_json: string; status: string; like_count: number; report_count: number; created_at: string;
-  course_slug?: string; course_title?: string; mission_slug?: string | null; mission_title?: string | null;
+  course_slug?: string | null; course_title?: string | null; mission_slug?: string | null; mission_title?: string | null;
+  is_team?: number; slug?: string | null; hook?: string | null; seo_title?: string | null; seo_description?: string | null; faq_json?: string | null; tags?: string | null;
+  published_at?: string | null; hidden_reason?: string | null;
 }
 
 /** โฟลเดอร์รูปของผู้ใช้ — ใช้ hash ของ sub (ไม่เปิดเผย id บัญชีใน URL) */
@@ -57,7 +62,9 @@ export async function validImages(raw: unknown, baseUrl: string, sub: string): P
 }
 
 /** Markdown ของผู้ใช้: ไม่มี HTML (ตัวแสดงผลตัดทิ้งอยู่แล้ว) · ไม่มีรูปฝังจากภายนอก · ลิงก์เป็น nofollow ugc */
-export function renderPostBody(md: string): string {
+export function renderPostBody(md: string, team = false): string {
+  // โพสต์ทีมงาน (ย้ายจากบล็อก) ใช้ Markdown เต็มเหมือนบทความ — รูปในเนื้อหาได้ (ตัวแสดงผลยังตัด HTML/ลิงก์อันตราย)
+  if (team) return renderArticle(md).html;
   const noImages = md.replace(/!\[/g, '[');
   return renderArticle(noImages).html.replace(/<a href=/g, '<a rel="nofollow ugc noopener" target="_blank" href=');
 }
@@ -72,11 +79,12 @@ export const parseImages = (s: string): string[] => {
 };
 
 const POST_SELECT = `SELECT p.*, c.slug course_slug, c.title course_title, m.slug mission_slug, m.title mission_title
-  FROM lms_posts p JOIN lms_courses c ON c.id = p.course_id LEFT JOIN lms_missions m ON m.id = p.mission_id`;
+  FROM lms_posts p LEFT JOIN lms_courses c ON c.id = p.course_id LEFT JOIN lms_missions m ON m.id = p.mission_id`;
 
 /** โพสต์ที่เผยแพร่ (ล่าสุดก่อน) กรองตามหลักสูตร/ภารกิจ — before = id สำหรับหน้าถัดไป */
-export async function listPosts(db: D1Database, opts: { courseId?: number; missionId?: number; before?: number; limit?: number } = {}): Promise<Post[]> {
-  const where = [`p.status = 'published'`, `c.status = 'published'`];
+export async function listPosts(db: D1Database, opts: { courseId?: number; missionId?: number; before?: number; limit?: number; team?: boolean } = {}): Promise<Post[]> {
+  const where = [`p.status = 'published'`, `(p.course_id IS NULL OR c.status = 'published')`];
+  if (opts.team !== undefined) where.push(opts.team ? 'p.is_team = 1' : 'p.is_team = 0');
   const binds: unknown[] = [];
   if (opts.courseId) { where.push('p.course_id = ?'); binds.push(opts.courseId); }
   if (opts.missionId) { where.push('p.mission_id = ?'); binds.push(opts.missionId); }
@@ -94,7 +102,7 @@ export type CreatePostInput = { course_id?: unknown; mission_id?: unknown; kind?
 export async function createPost(
   db: D1Database, user: SessionUser, b: CreatePostInput, imageBase: string,
 ): Promise<{ ok: true; id: number; xp: number } | { ok: false; status: number; error: string }> {
-  const kind = typeof b.kind === 'string' && b.kind in POST_KINDS ? (b.kind as PostKind) : 'showcase';
+  const kind = typeof b.kind === 'string' && (LEARNER_KINDS as readonly string[]).includes(b.kind) ? (b.kind as PostKind) : 'showcase';
   const title = typeof b.title === 'string' ? b.title.trim().slice(0, 120) : '';
   const body = typeof b.body_md === 'string' ? b.body_md.trim().slice(0, 5000) : '';
   if (!Number.isInteger(b.course_id)) return { ok: false, status: 400, error: 'ไม่พบหลักสูตร' };
@@ -155,4 +163,66 @@ export async function reportPost(db: D1Database, userSub: string, postId: number
     db.prepare(`UPDATE lms_posts SET status = 'hidden', hidden_by = 'auto-report', hidden_reason = 'ถูกรายงานครบ ${AUTO_HIDE_REPORTS} คน — รอแอดมินตรวจ', updated_at = datetime('now') WHERE id = ? AND status = 'published' AND report_count >= ${AUTO_HIDE_REPORTS}`).bind(postId),
   ]);
   return 'ok';
+}
+
+// ---------- โพสต์ทีมงาน (ย้ายจากบล็อก + ร่างจาก AI agent) ----------
+
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export type TeamPostInput = {
+  slug?: unknown; title?: unknown; body_md?: unknown; hook?: unknown; seo_title?: unknown; seo_description?: unknown;
+  faq_json?: unknown; tags?: unknown; course_id?: unknown; mission_id?: unknown;
+};
+
+const optText = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+
+/** ตรวจ/ทำความสะอาดฟิลด์ของโพสต์ทีมงาน (ใช้ทั้ง AI agent และแอดมินแก้ไข) */
+export async function teamPostFields(db: D1Database, b: TeamPostInput, requireSlug: boolean) {
+  const slug = typeof b.slug === 'string' ? b.slug.trim().toLowerCase() : '';
+  const title = typeof b.title === 'string' ? b.title.trim().slice(0, 200) : '';
+  const body = typeof b.body_md === 'string' ? b.body_md.slice(0, 100_000) : '';
+  if ((requireSlug || slug) && (!SLUG.test(slug) || slug.length > 120)) return { error: 'slug ต้องเป็น a-z 0-9 และ - เท่านั้น' } as const;
+  if (!title || !body.trim()) return { error: 'ต้องมี title และ body_md' } as const;
+  let faq: string | null = null;
+  if (b.faq_json !== undefined && b.faq_json !== null && b.faq_json !== '') {
+    try {
+      const v = typeof b.faq_json === 'string' ? JSON.parse(b.faq_json) : b.faq_json;
+      if (!Array.isArray(v) || !v.every((f) => f && typeof f.q === 'string' && typeof f.a === 'string')) throw new Error();
+      faq = JSON.stringify(v.slice(0, 20));
+    } catch {
+      return { error: 'faq_json ต้องเป็น [{"q":"…","a":"…"}]' } as const;
+    }
+  }
+  let courseId: number | null = null;
+  let missionId: number | null = null;
+  if (Number.isInteger(b.course_id) && (b.course_id as number) > 0) {
+    const c = await db.prepare(`SELECT id FROM lms_courses WHERE id = ?`).bind(b.course_id).first<{ id: number }>();
+    if (!c) return { error: 'ไม่พบหลักสูตร' } as const;
+    courseId = c.id;
+    if (Number.isInteger(b.mission_id) && (b.mission_id as number) > 0) {
+      const m = await db.prepare(`SELECT id FROM lms_missions WHERE id = ? AND course_id = ?`).bind(b.mission_id, c.id).first<{ id: number }>();
+      if (!m) return { error: 'ไม่พบภารกิจในหลักสูตรนี้' } as const;
+      missionId = m.id;
+    }
+  }
+  return {
+    ok: true as const, slug: slug || null, title, body, faq, courseId, missionId,
+    hook: optText(b.hook, 500), seoTitle: optText(b.seo_title, 160), seoDescription: optText(b.seo_description, 320), tags: optText(b.tags, 300),
+  };
+}
+
+/** AI agent / แอดมินสร้างร่างโพสต์ทีมงาน — status = draft เสมอ แอดมินกดเผยแพร่ที่ /admin/posts/ */
+export async function createTeamDraft(db: D1Database, b: TeamPostInput): Promise<{ ok: true; id: number; slug: string } | { ok: false; status: number; error: string }> {
+  const f = await teamPostFields(db, b, true);
+  if (!('ok' in f)) return { ok: false, status: 400, error: f.error };
+  const dup = await db.prepare(`SELECT id FROM lms_posts WHERE slug = ?`).bind(f.slug).first();
+  if (dup) return { ok: false, status: 409, error: 'slug นี้มีอยู่แล้ว' };
+  const r = await db
+    .prepare(
+      `INSERT INTO lms_posts (user_sub, author_name, course_id, mission_id, kind, title, body_md, status, is_team, slug, hook, seo_title, seo_description, faq_json, tags)
+       VALUES ('team', ?, ?, ?, 'story', ?, ?, 'draft', 1, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(TEAM_AUTHOR, f.courseId, f.missionId, f.title, f.body, f.slug, f.hook, f.seoTitle, f.seoDescription, f.faq, f.tags)
+    .run();
+  return { ok: true, id: Number(r.meta.last_row_id), slug: f.slug! };
 }

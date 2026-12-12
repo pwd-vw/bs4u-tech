@@ -32,8 +32,10 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
     <main class="container">
       <section class="panel">
         <h1>โพสต์ผู้เรียน</h1>
-        <p class="hint">โพสต์เผยแพร่ทันที — ระงับโพสต์ที่ผิดกฎ (ละเมิดลิขสิทธิ์ ข้อมูลส่วนบุคคลของผู้อื่น สแปม ไม่เหมาะสม) · ถูกรายงานครบ 3 คนระบบซ่อนอัตโนมัติ รอตรวจที่แท็บ "ถูกระงับ" · คืนโพสต์แล้วล้างรายงาน</p>
+        <p class="hint">โพสต์ทีมงาน (ย้ายจากบล็อก/Stories และร่างที่ AI ส่งผ่าน /api/agent/blog/submit) ต้องกด "เผยแพร่" ก่อนจึงแสดง · โพสต์ผู้เรียนเผยแพร่ทันที — ระงับโพสต์ที่ผิดกฎ (ละเมิดลิขสิทธิ์ ข้อมูลส่วนบุคคลของผู้อื่น สแปม ไม่เหมาะสม) · ถูกรายงานครบ 3 คนระบบซ่อนอัตโนมัติ รอตรวจที่แท็บ "ถูกระงับ" · คืนโพสต์แล้วล้างรายงาน</p>
         <div class="row">
+          <button type="button" data-filter="draft">ร่างจากทีมงาน/AI</button>
+          <button type="button" data-filter="team">โพสต์ทีมงาน</button>
           <button type="button" data-filter="reported">ถูกรายงาน</button>
           <button type="button" data-filter="hidden">ถูกระงับ</button>
           <button type="button" data-filter="all">ทั้งหมด</button>
@@ -45,7 +47,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       type Row = Record<string, any>;
       const list = document.getElementById('list')!;
       const el = (tag: string, text = '', cls = '') => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
-      let filter = 'reported';
+      let filter = new URLSearchParams(location.search).get('filter') || 'draft';
       async function load() {
         document.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((b) => b.classList.toggle('on', b.dataset.filter === filter));
         const res = await fetch(`/api/admin/posts?filter=${filter}`);
@@ -64,6 +66,43 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           for (const src of JSON.parse(p.images_json || '[]')) { const i = document.createElement('img'); i.src = src; i.alt = ''; imgs.append(i); }
           card.append(imgs);
           const act = el('div', '', 'act');
+          const call = async (body: Row) => {
+            const r = await fetch('/api/admin/posts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            if (!r.ok) { alert((await r.json().catch(() => ({}))).error || 'ไม่สำเร็จ'); return false; }
+            return true;
+          };
+          if (p.is_team) {
+            card.classList.add('team');
+            if (p.status === 'draft' || p.status === 'published') {
+              const pub = el('button', p.status === 'draft' ? 'เผยแพร่' : 'ถอนเป็นร่าง') as HTMLButtonElement;
+              pub.type = 'button';
+              pub.onclick = async () => { if (await call({ id: p.id, action: p.status === 'draft' ? 'publish' : 'unpublish' })) load(); };
+              act.append(pub);
+            }
+            const ed = el('button', 'แก้ไข') as HTMLButtonElement;
+            ed.type = 'button';
+            ed.onclick = () => {
+              const f = document.createElement('form'); f.className = 'edit';
+              const field = (name: string, label: string, rows = 0) => {
+                const l = el('label', label); const i = rows ? document.createElement('textarea') : document.createElement('input');
+                i.name = name; (i as HTMLInputElement).value = p[name] ?? ''; if (rows) (i as HTMLTextAreaElement).rows = rows;
+                l.append(i); f.append(l);
+              };
+              field('title', 'หัวข้อ'); field('hook', 'คำโปรย'); field('seo_title', 'SEO title'); field('seo_description', 'SEO description'); field('tags', 'แท็ก');
+              field('course_id', 'course_id (ว่าง = ไม่ผูกหลักสูตร)'); field('mission_id', 'mission_id'); field('body_md', 'เนื้อหา (Markdown)', 14); field('faq_json', 'FAQ (JSON)', 3);
+              const save = el('button', 'บันทึก') as HTMLButtonElement; save.type = 'submit'; f.append(save);
+              f.onsubmit = async (e) => {
+                e.preventDefault();
+                const fd = new FormData(f); const body: Row = { id: p.id, action: 'update' };
+                for (const [k, v] of fd.entries()) body[k] = k.endsWith('_id') ? (v ? Number(v) : null) : v;
+                if (await call(body)) load();
+              };
+              card.append(f); ed.disabled = true;
+            };
+            act.append(ed);
+            card.append(act);
+            return card;
+          }
           const btn = el('button', p.status === 'hidden' ? 'คืนโพสต์ (เผยแพร่)' : 'ระงับโพสต์') as HTMLButtonElement;
           btn.type = 'button';
           btn.onclick = async () => {
@@ -105,7 +144,12 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       .body { white-space: pre-wrap; font-size: .9rem; margin: .4rem 0; }
       .imgs { display: flex; gap: .4rem; flex-wrap: wrap; }
       .imgs img { width: 120px; height: 90px; object-fit: cover; border-radius: var(--radius-sm); }
-      .act { margin-top: .5rem; }
+      .act { margin-top: .5rem; display: flex; gap: .5rem; }
+      .post.team { border-left: 4px solid var(--blue); }
+      .post.draft { background: #fffdf2; }
+      .edit { display: grid; gap: .4rem; margin-top: .75rem; }
+      .edit label { display: grid; gap: .15rem; font-size: .8rem; color: var(--text-secondary); }
+      .edit input, .edit textarea { font: inherit; padding: .35rem .5rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
     </style>
   </body>
 </html>

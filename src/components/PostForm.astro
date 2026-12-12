@@ -1,6 +1,6 @@
 ---
 // ฟอร์มโพสต์ผลงาน — เผยแพร่ทันที (แอดมินระงับภายหลังเมื่อผิดกฎ) · XP อย่างเดียว
-import { MAX_IMAGES, POST_KINDS, POST_XP } from '../lib/ugc';
+import { LEARNER_KINDS, MAX_IMAGES, POST_KINDS, POST_XP } from '../lib/ugc';
 interface Props { courseId: number; missionId?: number | null; loggedIn: boolean; needTerms: boolean; loginHref: string; heading?: string }
 const { courseId, missionId = null, loggedIn, needTerms, loginHref, heading = 'แชร์ผลการทดลอง' } = Astro.props;
 ---
@@ -11,7 +11,7 @@ const { courseId, missionId = null, loggedIn, needTerms, loginHref, heading = '�
   ) : (
     <form id="post-form" data-course={courseId} data-mission={missionId ?? ''}>
       <div class="pf-row">
-        <label>ประเภท <select name="kind">{Object.entries(POST_KINDS).map(([k, v]) => <option value={k}>{v}</option>)}</select></label>
+        <label>ประเภท <select name="kind">{LEARNER_KINDS.map((k) => <option value={k}>{POST_KINDS[k]}</option>)}</select></label>
         <label class="pf-grow">หัวข้อ <input name="title" required minlength="3" maxlength="120" placeholder="เช่น ไฟจราจรมีปุ่มคนข้ามของผม" /></label>
       </div>
       <label>รายละเอียด (Markdown — ใส่โค้ดด้วย ``` ได้) <textarea name="body_md" rows="5" maxlength="5000" placeholder="ทำอย่างไร เจอปัญหาอะไร แก้อย่างไร"></textarea></label>

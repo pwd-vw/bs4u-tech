@@ -1,7 +1,12 @@
 ---
+import { legacyTarget } from '../../lib/courses';
+import { env as legacyEnv } from 'cloudflare:workers';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getDb } from '../../lib/db';
 import { listPublishedStories } from '../../lib/content';
+// ย้ายเป็นโพสต์ "จากทีมงาน" ใน /showcase แล้ว (migrations/0016) → redirect 301
+const legacy = await legacyTarget(legacyEnv.DB, Astro.url.pathname);
+if (legacy) return Astro.redirect(legacy, 301);
 
 const stories = await listPublishedStories(getDb(Astro.locals));
 

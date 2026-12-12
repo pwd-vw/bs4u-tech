@@ -10,12 +10,13 @@ const fmt = (ts: string) => new Date(ts.replace(' ', 'T') + 'Z').toLocaleDateStr
 ) : (
   <ul class="post-grid">
     {posts.map((p) => {
-      const img = parseImages(p.images_json)[0];
+      // โพสต์ทีมงาน (ย้ายจากบล็อก) ไม่มีรูปแนบ — ใช้รูปแรกในเนื้อหาเป็นภาพปก (เฉพาะ https)
+      const img = parseImages(p.images_json)[0] ?? (p.is_team ? p.body_md.match(/!\[[^\]]*\]\((https:\/\/[^)\s"]+)/)?.[1] : undefined);
       return (
         <li>
           <a href={`/showcase/${p.id}/`} class="post-card">
-            {img ? <img src={img} alt="" loading="lazy" /> : <span class="post-noimg" aria-hidden="true">{p.kind === 'question' ? '?' : '✎'}</span>}
-            <span class="post-meta"><span class="post-kind">{POST_KINDS[p.kind] ?? 'ผลงาน'}</span>{showCourse && p.course_title && <span> · {p.course_title}</span>}</span>
+            {img ? <img src={img} alt="" loading="lazy" /> : <span class="post-noimg" aria-hidden="true">{p.is_team ? '📓' : p.kind === 'question' ? '?' : '✎'}</span>}
+            <span class="post-meta"><span class="post-kind">{p.is_team ? '★ จากทีมงาน' : POST_KINDS[p.kind] ?? 'ผลงาน'}</span>{showCourse && p.course_title && <span> · {p.course_title}</span>}</span>
             <strong class="post-title">{p.title}</strong>
             <span class="post-by">{p.author_name} · {fmt(p.created_at)} · ♥ {p.like_count}</span>
           </a>

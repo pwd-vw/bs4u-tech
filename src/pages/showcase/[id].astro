@@ -3,6 +3,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { env } from 'cloudflare:workers';
 import { getSessionUser, isCmsAdmin } from '../../lib/adminAuth';
 import { POST_KINDS, getPost, parseImages, renderPostBody } from '../../lib/ugc';
+import { buildFaqJsonLd, parseFaqItems } from '../../lib/content';
+import FaqSection from '../../components/FaqSection.astro';
 export const prerender = false;
 
 const id = Number(Astro.params.id);
@@ -11,37 +13,43 @@ const user = await getSessionUser(Astro.request, env);
 const own = !!user && post?.user_sub === user.id;
 const admin = !!user && isCmsAdmin(user);
 // โพสต์ที่ถูกระงับ: เจ้าของและแอดมินยังเห็น (พร้อมเหตุผล) คนอื่นได้ 404 · ลบแล้ว = 404 ทุกคน
-if (!post || post.status === 'deleted' || (post.status !== 'published' && !own && !admin)) return new Response(null, { status: 404, statusText: 'Not found' });
+if (!post || post.status === 'deleted' || (post.status !== 'published' && !own && !admin) || (post.status === 'draft' && !admin)) return new Response(null, { status: 404, statusText: 'Not found' });
 const liked = user ? !!(await env.DB.prepare(`SELECT 1 ok FROM lms_post_likes WHERE post_id = ? AND user_sub = ?`).bind(id, user.id).first()) : false;
 const images = parseImages(post.images_json);
-const html = renderPostBody(post.body_md);
+const team = !!post.is_team;
+const html = renderPostBody(post.body_md, team);
+const faqItems = team ? parseFaqItems(post.faq_json ?? null) : [];
+const faqJsonLd = team ? buildFaqJsonLd(post.faq_json ?? null) : null;
 // คำอธิบายหน้า = ข้อความล้วนจากเนื้อหาที่ render แล้ว (ไม่ใช้ Markdown ดิบ)
 const plain = html.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
 if (user || post.status !== 'published') Astro.response.headers.set('Cache-Control', 'private, no-store');
 const when = new Date(post.created_at.replace(' ', 'T') + 'Z').toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
 const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent(`https://www.bs4u-tech.com/showcase/${id}/`)}`;
 ---
-<BaseLayout title={`${post.title} — ผลงานผู้เรียน`} description={plain.slice(0, 150) || post.title} ogType="article">
+<BaseLayout title={post.seo_title || `${post.title} — ${team ? 'จากทีมงาน' : 'ผลงานผู้เรียน'}`} description={post.seo_description || post.hook || plain.slice(0, 150) || post.title} keywords={post.tags} jsonLd={faqJsonLd} ogType="article">
   <article class="post">
-    <p class="eyebrow"><a href="/showcase/">ผลงานผู้เรียน</a> · <a href={`/courses/${post.course_slug}/`}>{post.course_title}</a>{post.mission_slug && <> · <a href={`/courses/${post.course_slug}/${post.mission_slug}/`}>{post.mission_title}</a></>}</p>
-    {post.status !== 'published' && <p class="notice">โพสต์นี้ถูกระงับ — {post.hidden_reason ?? 'อยู่ระหว่างตรวจสอบ'} (เห็นเฉพาะเจ้าของโพสต์และแอดมิน)</p>}
+    <p class="eyebrow"><a href={team ? '/showcase/?from=team' : '/showcase/'}>{team ? 'จากทีมงาน' : 'ผลงานผู้เรียน'}</a>{post.course_slug && <> · <a href={`/courses/${post.course_slug}/`}>{post.course_title}</a></>}{post.mission_slug && <> · <a href={`/courses/${post.course_slug}/${post.mission_slug}/`}>{post.mission_title}</a></>}</p>
+    {post.status === 'draft' && <p class="notice">ร่าง — ยังไม่เผยแพร่ (เห็นเฉพาะแอดมิน) · เผยแพร่ที่ <a href="/admin/posts/">/admin/posts/</a></p>}
+    {post.status === 'hidden' && <p class="notice">โพสต์นี้ถูกระงับ — {post.hidden_reason ?? 'อยู่ระหว่างตรวจสอบ'} (เห็นเฉพาะเจ้าของโพสต์และแอดมิน)</p>}
     <h1>{post.title}</h1>
     <p class="by"><span class="kind">{POST_KINDS[post.kind] ?? 'ผลงาน'}</span> · {post.author_name} · {when}</p>
     {images.length > 0 && <div class="gallery">{images.map((src) => <a href={src} target="_blank" rel="noopener"><img src={src} alt={post.title} loading="lazy" /></a>)}</div>}
+    {team && post.hook && <p class="hook">{post.hook}</p>}
     <div class="prose" set:html={html} />
+    <FaqSection items={faqItems} />
     <div class="actions" data-post={post.id}>
       {user ? (
         <>
           <button type="button" class="like" data-liked={liked ? '1' : '0'} aria-pressed={liked ? 'true' : 'false'}><span class="ic">{liked ? '♥' : '♡'}</span> ถูกใจ <span class="n">{post.like_count}</span></button>
-          {own ? <button type="button" class="del">ลบโพสต์</button> : <button type="button" class="report">รายงานโพสต์</button>}
+          {own ? <button type="button" class="del">ลบโพสต์</button> : !team && <button type="button" class="report">รายงานโพสต์</button>}
         </>
       ) : (
         <span>♥ {post.like_count} · <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อถูกใจหรือรายงาน</span>
       )}
       <span class="msg" role="status"></span>
     </div>
-    <p class="rules">โพสต์ของผู้เรียนเผยแพร่ทันที เนื้อหาที่ผิดกฎ (ละเมิดลิขสิทธิ์ ข้อมูลส่วนบุคคลของผู้อื่น สแปม หรือไม่เหมาะสม) จะถูกระงับ — กด "รายงานโพสต์" ได้</p>
-    <p><a href={`/courses/${post.course_slug}/`}>เรียนหลักสูตร {post.course_title} →</a></p>
+    {!team && <p class="rules">โพสต์ของผู้เรียนเผยแพร่ทันที เนื้อหาที่ผิดกฎ (ละเมิดลิขสิทธิ์ ข้อมูลส่วนบุคคลของผู้อื่น สแปม หรือไม่เหมาะสม) จะถูกระงับ — กด "รายงานโพสต์" ได้</p>}
+    {post.course_slug ? <p><a href={`/courses/${post.course_slug}/`}>เรียนหลักสูตร {post.course_title} →</a></p> : <p><a href="/courses/">ดูหลักสูตรทั้งหมด →</a></p>}
   </article>
 </BaseLayout>
 
@@ -83,6 +91,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
   .post h1 { margin: .25rem 0; }
   .by { color: var(--text-secondary); font-size: .9rem; }
   .kind { color: var(--blue); font-weight: 700; }
+  .hook { font-size: 1.1rem; color: var(--text-secondary); border-left: 3px solid var(--blue-border); padding-left: .75rem; }
   .notice { background: #fff7e0; border: 1px solid var(--amber-dim); padding: .5rem .75rem; border-radius: var(--radius-sm); }
   .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .5rem; margin: 1rem 0; }
   .gallery img { width: 100%; border-radius: var(--radius-md); border: 1px solid var(--border); }
