@@ -1,0 +1,75 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { getSessionUser } from '../../lib/adminAuth';
+import { ensureProfile, profileStats } from '../../lib/profile';
+import { POST_KINDS } from '../../lib/ugc';
+export const prerender = false;
+
+// โปรไฟล์ผู้เรียนของฉัน — ตั้งชื่อที่แสดง แนะนำตัว เปิด/ซ่อนโปรไฟล์ และดูโพสต์ทั้งหมด (รวมที่ถูกระงับพร้อมเหตุผล)
+const user = await getSessionUser(Astro.request, env);
+if (!user) return Astro.redirect('https://auth.bs4u-tech.com/login?redirect=' + encodeURIComponent('https://www.bs4u-tech.com/me/'));
+const profile = await ensureProfile(env.DB, user);
+const stats = await profileStats(env.DB, user.id);
+const { results: posts } = await env.DB
+  .prepare(`SELECT id, title, kind, status, hidden_reason, is_featured, like_count, created_at FROM lms_posts WHERE user_sub = ? AND status != 'deleted' ORDER BY id DESC LIMIT 100`)
+  .bind(user.id)
+  .all<{ id: number; title: string; kind: keyof typeof POST_KINDS; status: string; hidden_reason: string | null; is_featured: number; like_count: number; created_at: string }>();
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+---
+<BaseLayout title="โปรไฟล์ผู้เรียนของฉัน" description="ตั้งค่าโปรไฟล์ผู้เรียน">
+  <h1>โปรไฟล์ผู้เรียนของฉัน</h1>
+  <p class="page-intro">
+    เลเวล {stats.level} · {stats.xp.toLocaleString('th-TH')} XP · จบ {stats.completed.length} หลักสูตร · {stats.posts} ผลงาน ·
+    <a href={`/learners/${profile.handle}/`}>ดูหน้าโปรไฟล์สาธารณะ</a> · ยอดเหรียญและข้อมูลบัญชีอยู่ที่ <a href="https://auth.bs4u-tech.com/profile">auth.bs4u-tech.com</a>
+  </p>
+  <form id="prof-form" class="pf">
+    <label>ชื่อที่แสดง (แสดงในโพสต์และอันดับ — ไม่แสดงอีเมล) <input name="display_name" required minlength="2" maxlength="60" value={profile.display_name} /></label>
+    <label>แนะนำตัว <textarea name="bio" rows="2" maxlength="300">{profile.bio ?? ''}</textarea></label>
+    <label class="chk"><input type="checkbox" name="is_public" checked={!!profile.is_public} /> แสดงโปรไฟล์สาธารณะและขึ้นอันดับผู้เรียน</label>
+    <button type="submit">บันทึก</button>
+    <p class="msg" role="status"></p>
+  </form>
+  <h2>โพสต์ของฉัน</h2>
+  {posts.length === 0 ? <p class="muted">ยังไม่มีโพสต์ — แชร์ผลการทดลองได้จากหน้าภารกิจ</p> : (
+    <table class="mine">
+      <thead><tr><th>โพสต์</th><th>สถานะ</th><th>♥</th></tr></thead>
+      <tbody>
+        {posts.map((p) => (
+          <tr>
+            <td><a href={`/showcase/${p.id}/`}>{p.title}</a> <span class="muted">· {POST_KINDS[p.kind] ?? 'ผลงาน'}{p.is_featured ? ' · ★ ผลงานเด่น' : ''}</span></td>
+            <td>{p.status === 'published' ? 'เผยแพร่' : <span class="warn">ถูกระงับ — {p.hidden_reason ?? 'อยู่ระหว่างตรวจสอบ'}</span>}</td>
+            <td>{p.like_count}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )}
+</BaseLayout>
+
+<script>
+  const f = document.getElementById('prof-form') as HTMLFormElement;
+  const msg = f.querySelector('.msg') as HTMLElement;
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(f);
+    const res = await fetch('/api/me/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display_name: fd.get('display_name'), bio: fd.get('bio'), is_public: fd.get('is_public') === 'on' }) });
+    const d = await res.json().catch(() => ({}));
+    msg.textContent = res.ok ? 'บันทึกแล้ว' : d.error || 'บันทึกไม่สำเร็จ';
+    msg.className = res.ok ? 'msg ok' : 'msg';
+  });
+</script>
+
+<style>
+  .pf { display: grid; gap: .6rem; max-width: 36rem; margin: 1rem 0 2rem; }
+  .pf label { display: grid; gap: .25rem; font-size: .9rem; color: var(--text-secondary); }
+  .pf input:not([type=checkbox]), .pf textarea { font: inherit; padding: .45rem .6rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .pf .chk { display: flex; gap: .5rem; align-items: center; }
+  .pf button { justify-self: start; background: var(--blue); color: #fff; border: 0; border-radius: var(--radius-md); padding: .5rem 1.1rem; font: inherit; font-weight: 600; cursor: pointer; }
+  .msg { margin: 0; color: var(--red); }
+  .msg.ok { color: var(--green); }
+  .mine { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  .mine th, .mine td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border); }
+  .muted { color: var(--text-secondary); }
+  .warn { color: var(--red); }
+</style>

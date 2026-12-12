@@ -71,6 +71,12 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
             if (!r.ok) { alert((await r.json().catch(() => ({}))).error || 'ไม่สำเร็จ'); return false; }
             return true;
           };
+          if (p.status === 'published') {
+            const ft = el('button', p.is_featured ? '★ ยกเลิกผลงานเด่น' : '☆ ตั้งเป็นผลงานเด่น') as HTMLButtonElement;
+            ft.type = 'button';
+            ft.onclick = async () => { if (await call({ id: p.id, action: p.is_featured ? 'unfeature' : 'feature' })) load(); };
+            act.append(ft);
+          }
           if (p.is_team) {
             card.classList.add('team');
             if (p.status === 'draft' || p.status === 'published') {

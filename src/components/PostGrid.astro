@@ -16,7 +16,7 @@ const fmt = (ts: string) => new Date(ts.replace(' ', 'T') + 'Z').toLocaleDateStr
         <li>
           <a href={`/showcase/${p.id}/`} class="post-card">
             {img ? <img src={img} alt="" loading="lazy" /> : <span class="post-noimg" aria-hidden="true">{p.is_team ? '📓' : p.kind === 'question' ? '?' : '✎'}</span>}
-            <span class="post-meta"><span class="post-kind">{p.is_team ? '★ จากทีมงาน' : POST_KINDS[p.kind] ?? 'ผลงาน'}</span>{showCourse && p.course_title && <span> · {p.course_title}</span>}</span>
+            <span class="post-meta">{p.is_featured ? <span class="post-featured">★ ผลงานเด่น</span> : null}<span class="post-kind">{p.is_team ? 'จากทีมงาน' : POST_KINDS[p.kind] ?? 'ผลงาน'}</span>{showCourse && p.course_title && <span> · {p.course_title}</span>}</span>
             <strong class="post-title">{p.title}</strong>
             <span class="post-by">{p.author_name} · {fmt(p.created_at)} · ♥ {p.like_count}</span>
           </a>
@@ -35,6 +35,7 @@ const fmt = (ts: string) => new Date(ts.replace(' ', 'T') + 'Z').toLocaleDateStr
   .post-meta, .post-title, .post-by { padding: 0 .75rem; }
   .post-meta { font-size: .75rem; color: var(--text-secondary); }
   .post-kind { color: var(--blue); font-weight: 700; }
+  .post-featured { color: #b26a00; font-weight: 700; margin-right: .35rem; }
   .post-title { font-size: .95rem; line-height: 1.4; }
   .post-by { font-size: .78rem; color: var(--text-secondary); margin-top: auto; }
   .post-empty { color: var(--text-secondary); }

@@ -1,0 +1,41 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { leaderboard } from '../../lib/profile';
+export const prerender = false;
+
+// อันดับ XP — เฉพาะผู้เรียนที่เปิดโปรไฟล์สาธารณะ (ตั้งค่าได้ที่ /me/)
+const rows = await leaderboard(env.DB, 30);
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+---
+<BaseLayout title="อันดับผู้เรียน" description="ผู้เรียนที่สะสม XP สูงสุดจากหลักสูตรและผลงานที่แชร์">
+  <h1>อันดับผู้เรียน</h1>
+  <p class="page-intro">XP ได้จากภารกิจ การอ่านจบ การโพสต์ผลงาน และผลงานเด่น · ซ่อนตัวจากอันดับได้ที่ <a href="/me/">โปรไฟล์ของฉัน</a></p>
+  {rows.length === 0 ? (
+    <p class="muted">ยังไม่มีผู้เรียนในอันดับ — <a href="/courses/">เริ่มเรียน</a> เพื่อเป็นคนแรก</p>
+  ) : (
+    <ol class="board">
+      {rows.map((r, i) => (
+        <li>
+          <span class="rank">{i + 1}</span>
+          <a href={`/learners/${r.handle}/`} class="name">{r.display_name}</a>
+          <span class="lv">เลเวล {r.level}</span>
+          <span class="xp">{r.xp.toLocaleString('th-TH')} XP</span>
+          <span class="posts">{r.posts} ผลงาน</span>
+        </li>
+      ))}
+    </ol>
+  )}
+</BaseLayout>
+
+<style>
+  .board { list-style: none; padding: 0; max-width: 44rem; }
+  .board li { display: grid; grid-template-columns: 2.5rem 1fr auto auto auto; gap: .75rem; align-items: center; padding: .6rem .5rem; border-bottom: 1px solid var(--border); }
+  .rank { font-weight: 700; color: var(--blue); text-align: center; }
+  .board li:nth-child(-n+3) .rank { color: #b26a00; font-size: 1.15rem; }
+  .name { font-weight: 600; }
+  .lv, .posts { font-size: .85rem; color: var(--text-secondary); }
+  .xp { font-weight: 600; }
+  .muted { color: var(--text-secondary); }
+  @media (max-width: 560px) { .board li { grid-template-columns: 2rem 1fr auto; } .lv, .posts { display: none; } }
+</style>

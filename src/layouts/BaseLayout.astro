@@ -105,6 +105,7 @@ gtag('config', '${GA_ID}');`}
               loginHref: '',
               menu: [
                 { href: ECO_PROFILE_URL, label: 'โปรไฟล์ของฉัน' },
+                { href: '/me/', label: 'โปรไฟล์ผู้เรียน / โพสต์ของฉัน' },
                 ...(isAdmin ? [{ href: '/admin/content/', label: 'Admin' }] : []),
               ],
               logout: { kind: 'fetch', url: 'https://auth.bs4u-tech.com/logout', after: '/' },

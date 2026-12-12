@@ -14,15 +14,17 @@ const before = Number(Astro.url.searchParams.get('before')) || undefined;
 // from=team (จากทีมงาน — ย้ายจากบล็อก/Stories) · from=learners (ผู้เรียน) · ไม่ระบุ = ทั้งหมด
 const from = Astro.url.searchParams.get('from');
 const team = from === 'team' ? true : from === 'learners' ? false : undefined;
-const posts = await listPosts(env.DB, { courseId: course?.id, before, limit: 24, team });
+const featured = from === 'featured';
+const posts = await listPosts(env.DB, { courseId: course?.id, before, limit: 24, team, featured });
 const qs = (o: Record<string, string | undefined>) => { const p = new URLSearchParams(); for (const [k, v] of Object.entries(o)) if (v) p.set(k, v); const s = p.toString(); return s ? `?${s}` : ''; };
 const more = posts.length === 24 ? `/showcase/${qs({ from: from ?? undefined, course: course?.slug, before: String(posts[posts.length - 1].id) })}` : null;
 ---
 <BaseLayout title={course ? `ผลงานผู้เรียน — ${course.title}` : 'ผลงานผู้เรียน'} description="ผลงาน คำถาม และเคล็ดลับจากผู้เรียนหลักสูตรบอร์ด Raspberry Pi, Pico, ESP32 และ Edge AI">
   <h1>ผลงานผู้เรียน</h1>
-  <p class="page-intro">ผลการทดลอง คำถาม และเคล็ดลับจากผู้เรียน — แชร์ของคุณได้จากหน้าภารกิจหรือหน้าหลักสูตร (+10 XP)</p>
+  <p class="page-intro">ผลการทดลอง คำถาม และเคล็ดลับจากผู้เรียน — แชร์ของคุณได้จากหน้าภารกิจหรือหน้าหลักสูตร (+10 XP · ได้รับเลือกเป็นผลงานเด่น +20 XP) · <a href="/learners/">อันดับผู้เรียน</a></p>
   <nav class="chips tabs" aria-label="แหล่งที่มา">
-    <a href={`/showcase/${qs({ course: course?.slug })}`} aria-current={team === undefined ? 'page' : undefined}>ทั้งหมด</a>
+    <a href={`/showcase/${qs({ course: course?.slug })}`} aria-current={team === undefined && !featured ? 'page' : undefined}>ทั้งหมด</a>
+    <a href={`/showcase/${qs({ from: 'featured', course: course?.slug })}`} aria-current={featured ? 'page' : undefined}>★ ผลงานเด่น</a>
     <a href={`/showcase/${qs({ from: 'learners', course: course?.slug })}`} aria-current={team === false ? 'page' : undefined}>จากผู้เรียน</a>
     <a href={`/showcase/${qs({ from: 'team', course: course?.slug })}`} aria-current={team === true ? 'page' : undefined}>จากทีมงาน (เรื่องจริงหน้างาน)</a>
   </nav>

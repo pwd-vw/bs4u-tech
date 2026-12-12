@@ -32,7 +32,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
     {post.status === 'draft' && <p class="notice">ร่าง — ยังไม่เผยแพร่ (เห็นเฉพาะแอดมิน) · เผยแพร่ที่ <a href="/admin/posts/">/admin/posts/</a></p>}
     {post.status === 'hidden' && <p class="notice">โพสต์นี้ถูกระงับ — {post.hidden_reason ?? 'อยู่ระหว่างตรวจสอบ'} (เห็นเฉพาะเจ้าของโพสต์และแอดมิน)</p>}
     <h1>{post.title}</h1>
-    <p class="by"><span class="kind">{POST_KINDS[post.kind] ?? 'ผลงาน'}</span> · {post.author_name} · {when}</p>
+    <p class="by">{post.is_featured ? <span class="featured">★ ผลงานเด่น</span> : null}<span class="kind">{POST_KINDS[post.kind] ?? 'ผลงาน'}</span> · {!team && post.author_handle && post.author_public ? <a href={`/learners/${post.author_handle}/`}>{post.author_name}</a> : post.author_name} · {when}</p>
     {images.length > 0 && <div class="gallery">{images.map((src) => <a href={src} target="_blank" rel="noopener"><img src={src} alt={post.title} loading="lazy" /></a>)}</div>}
     {team && post.hook && <p class="hook">{post.hook}</p>}
     <div class="prose" set:html={html} />
@@ -91,6 +91,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
   .post h1 { margin: .25rem 0; }
   .by { color: var(--text-secondary); font-size: .9rem; }
   .kind { color: var(--blue); font-weight: 700; }
+  .featured { color: #b26a00; font-weight: 700; margin-right: .4rem; }
   .hook { font-size: 1.1rem; color: var(--text-secondary); border-left: 3px solid var(--blue-border); padding-left: .75rem; }
   .notice { background: #fff7e0; border: 1px solid var(--amber-dim); padding: .5rem .75rem; border-radius: var(--radius-sm); }
   .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .5rem; margin: 1rem 0; }

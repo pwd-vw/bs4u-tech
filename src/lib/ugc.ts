@@ -4,6 +4,7 @@
 import { PhotonImage } from '@cf-wasm/photon/workerd';
 import { renderArticle } from './content';
 import type { SessionUser } from './adminAuth';
+import { ensureProfile } from './profile';
 
 export const POST_KINDS = { showcase: 'ผลงาน', question: 'คำถาม', tip: 'เคล็ดลับ', story: 'เรื่องจากหน้างาน' } as const;
 /** ประเภทที่ผู้เรียนเลือกได้ (story = โพสต์ทีมงาน) */
@@ -24,6 +25,7 @@ export interface Post {
   course_slug?: string | null; course_title?: string | null; mission_slug?: string | null; mission_title?: string | null;
   is_team?: number; slug?: string | null; hook?: string | null; seo_title?: string | null; seo_description?: string | null; faq_json?: string | null; tags?: string | null;
   published_at?: string | null; hidden_reason?: string | null;
+  is_featured?: number; author_handle?: string | null; author_public?: number | null;
 }
 
 /** โฟลเดอร์รูปของผู้ใช้ — ใช้ hash ของ sub (ไม่เปิดเผย id บัญชีใน URL) */
@@ -78,17 +80,19 @@ export const parseImages = (s: string): string[] => {
   }
 };
 
-const POST_SELECT = `SELECT p.*, c.slug course_slug, c.title course_title, m.slug mission_slug, m.title mission_title
-  FROM lms_posts p LEFT JOIN lms_courses c ON c.id = p.course_id LEFT JOIN lms_missions m ON m.id = p.mission_id`;
+const POST_SELECT = `SELECT p.*, c.slug course_slug, c.title course_title, m.slug mission_slug, m.title mission_title, pr.handle author_handle, pr.is_public author_public
+  FROM lms_posts p LEFT JOIN lms_courses c ON c.id = p.course_id LEFT JOIN lms_missions m ON m.id = p.mission_id LEFT JOIN lms_profiles pr ON pr.user_sub = p.user_sub`;
 
 /** โพสต์ที่เผยแพร่ (ล่าสุดก่อน) กรองตามหลักสูตร/ภารกิจ — before = id สำหรับหน้าถัดไป */
-export async function listPosts(db: D1Database, opts: { courseId?: number; missionId?: number; before?: number; limit?: number; team?: boolean } = {}): Promise<Post[]> {
+export async function listPosts(db: D1Database, opts: { courseId?: number; missionId?: number; before?: number; limit?: number; team?: boolean; featured?: boolean; userSub?: string } = {}): Promise<Post[]> {
   const where = [`p.status = 'published'`, `(p.course_id IS NULL OR c.status = 'published')`];
   if (opts.team !== undefined) where.push(opts.team ? 'p.is_team = 1' : 'p.is_team = 0');
+  if (opts.featured) where.push('p.is_featured = 1');
   const binds: unknown[] = [];
   if (opts.courseId) { where.push('p.course_id = ?'); binds.push(opts.courseId); }
   if (opts.missionId) { where.push('p.mission_id = ?'); binds.push(opts.missionId); }
   if (opts.before) { where.push('p.id < ?'); binds.push(opts.before); }
+  if (opts.userSub) { where.push('p.user_sub = ?'); binds.push(opts.userSub); }
   const { results } = await db.prepare(`${POST_SELECT} WHERE ${where.join(' AND ')} ORDER BY p.id DESC LIMIT ?`).bind(...binds, Math.min(opts.limit ?? 12, 50)).all<Post>();
   return results;
 }
@@ -122,7 +126,7 @@ export async function createPost(
   if (!terms && b.accept_terms !== true) return { ok: false, status: 400, error: 'กรุณายอมรับข้อตกลงการโพสต์ก่อน' };
   const today = await db.prepare(`SELECT COUNT(*) n FROM lms_posts WHERE user_sub = ? AND created_at >= datetime('now', '-1 day')`).bind(user.id).first<{ n: number }>();
   if ((today?.n ?? 0) >= MAX_POSTS_PER_DAY) return { ok: false, status: 429, error: `โพสต์ได้ไม่เกิน ${MAX_POSTS_PER_DAY} โพสต์ต่อวัน` };
-  const author = (user.name || user.email.split('@')[0] || 'ผู้เรียน').slice(0, 60);
+  const author = (await ensureProfile(db, user)).display_name;
   const r = await db
     .prepare(`INSERT INTO lms_posts (user_sub, author_name, course_id, mission_id, kind, title, body_md, images_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(user.id, author, course.id, missionId, kind, title, body, JSON.stringify(images))

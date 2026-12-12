@@ -1,0 +1,60 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostGrid from '../../components/PostGrid.astro';
+import { env } from 'cloudflare:workers';
+import { getSessionUser } from '../../lib/adminAuth';
+import { getProfileByHandle, profileStats } from '../../lib/profile';
+import { listPosts } from '../../lib/ugc';
+export const prerender = false;
+
+// โปรไฟล์ผู้เรียนสาธารณะ — ซ่อนโปรไฟล์แล้วคนอื่นได้ 404 (เจ้าของยังเห็น)
+const profile = await getProfileByHandle(env.DB, Astro.params.handle ?? '');
+const user = await getSessionUser(Astro.request, env);
+const own = !!user && profile?.user_sub === user.id;
+if (!profile || (!profile.is_public && !own)) return new Response(null, { status: 404, statusText: 'Not found' });
+const [stats, posts] = await Promise.all([profileStats(env.DB, profile.user_sub), listPosts(env.DB, { userSub: profile.user_sub, team: false, limit: 24 })]);
+Astro.response.headers.set('Cache-Control', own ? 'private, no-store' : 'public, max-age=60, s-maxage=300');
+---
+<BaseLayout title={`${profile.display_name} — ผู้เรียน`} description={profile.bio || `ผลงานและความคืบหน้าของ ${profile.display_name} ในหลักสูตรบอร์ด SBC และไมโครคอนโทรลเลอร์`}>
+  <header class="prof">
+    <div class="avatar" aria-hidden="true">{profile.display_name.slice(0, 1).toUpperCase()}</div>
+    <div>
+      <h1>{profile.display_name}</h1>
+      {profile.bio && <p class="bio">{profile.bio}</p>}
+      {own && <p class="own">{profile.is_public ? 'โปรไฟล์นี้เป็นสาธารณะ' : 'โปรไฟล์นี้ซ่อนอยู่ (เห็นเฉพาะคุณ)'} · <a href="/me/">แก้ไขโปรไฟล์</a></p>}
+    </div>
+  </header>
+  <ul class="stats">
+    <li><b>{stats.level}</b><span>เลเวล</span></li>
+    <li><b>{stats.xp.toLocaleString('th-TH')}</b><span>XP</span></li>
+    <li><b>{stats.completed.length}</b><span>หลักสูตรที่จบ</span></li>
+    <li><b>{stats.posts}</b><span>ผลงาน</span></li>
+    <li><b>{stats.featured}</b><span>ผลงานเด่น</span></li>
+  </ul>
+  {stats.completed.length > 0 && (
+    <section>
+      <h2>ตราจบหลักสูตร</h2>
+      <ul class="badges">{stats.completed.map((c) => <li><a href={`/courses/${c.slug}/`}>🏅 {c.title}</a></li>)}</ul>
+    </section>
+  )}
+  <section>
+    <h2>ผลงาน</h2>
+    <PostGrid posts={posts} showCourse empty="ยังไม่มีผลงานที่เผยแพร่" />
+  </section>
+  <p><a href="/learners/">← อันดับผู้เรียน</a></p>
+</BaseLayout>
+
+<style>
+  .prof { display: flex; gap: 1rem; align-items: center; }
+  .avatar { width: 4rem; height: 4rem; border-radius: 50%; background: var(--blue); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.75rem; font-weight: 700; flex: none; }
+  .prof h1 { margin: 0; }
+  .bio { margin: .25rem 0 0; color: var(--text-secondary); }
+  .own { margin: .25rem 0 0; font-size: .85rem; color: var(--text-secondary); }
+  .stats { list-style: none; padding: 0; display: flex; gap: .75rem; flex-wrap: wrap; margin: 1.5rem 0; }
+  .stats li { border: 1px solid var(--border); border-radius: var(--radius-md); padding: .6rem 1rem; min-width: 6.5rem; background: var(--blue-soft); }
+  .stats b { display: block; font-size: 1.35rem; color: var(--heading); }
+  .stats span { font-size: .8rem; color: var(--text-secondary); }
+  section h2 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }
+  .badges { list-style: none; padding: 0; display: flex; gap: .5rem; flex-wrap: wrap; }
+  .badges a { display: inline-block; padding: .3rem .8rem; border-radius: 999px; background: #fff4d6; border: 1px solid #f0c75e; color: #7a5200; font-weight: 600; font-size: .9rem; }
+</style>

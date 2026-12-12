@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { getSessionUser, isCmsAdmin, json, jsonError, unauthorized } from '../../../lib/adminAuth';
 import { createTeamDraft, teamPostFields } from '../../../lib/ugc';
+import { FEATURED_XP } from '../../../lib/profile';
 
 export const prerender = false;
 
@@ -21,7 +22,7 @@ export const GET: APIRoute = async ({ request }) => {
     : `p.status != 'deleted'`;
   const { results } = await env.DB.prepare(
     `SELECT p.id, p.author_name, p.kind, p.title, p.body_md, p.images_json, p.status, p.hidden_reason, p.hidden_by, p.like_count, p.report_count, p.created_at,
-            p.is_team, p.slug, p.hook, p.seo_title, p.seo_description, p.faq_json, p.tags, p.course_id, p.mission_id,
+            p.is_team, p.is_featured, p.slug, p.hook, p.seo_title, p.seo_description, p.faq_json, p.tags, p.course_id, p.mission_id,
             c.title course_title, m.title mission_title,
             (SELECT group_concat(reason, ' | ') FROM lms_post_reports r WHERE r.post_id = p.id) reasons
        FROM lms_posts p LEFT JOIN lms_courses c ON c.id = p.course_id LEFT JOIN lms_missions m ON m.id = p.mission_id
@@ -39,6 +40,20 @@ export const POST: APIRoute = async ({ request }) => {
     return r.ok ? json({ id: r.id }, 201) : jsonError(r.error, r.status);
   }
   if (!b || !Number.isInteger(b.id)) return jsonError('ข้อมูลไม่ถูกต้อง');
+  // ผลงานเด่น — โพสต์ผู้เรียนได้ +FEATURED_XP XP ครั้งแรกครั้งเดียว (ไม่มีเหรียญ)
+  if (b.action === 'feature' || b.action === 'unfeature') {
+    const on = b.action === 'feature';
+    const r = await env.DB.prepare(`UPDATE lms_posts SET is_featured = ?, featured_at = CASE WHEN ? = 1 THEN datetime('now') ELSE featured_at END, updated_at = datetime('now') WHERE id = ? AND status = 'published'`).bind(on ? 1 : 0, on ? 1 : 0, b.id).run();
+    if (!r.meta.changes) return jsonError('ตั้งผลงานเด่นได้เฉพาะโพสต์ที่เผยแพร่อยู่', 404);
+    if (on) {
+      const post = await env.DB.prepare(`SELECT user_sub, is_team FROM lms_posts WHERE id = ?`).bind(b.id).first<{ user_sub: string; is_team: number }>();
+      if (post && !post.is_team) {
+        const em = await env.DB.prepare(`SELECT email FROM lms_rewards WHERE user_sub = ? LIMIT 1`).bind(post.user_sub).first<{ email: string }>();
+        await env.DB.prepare(`INSERT OR IGNORE INTO lms_rewards (user_sub, email, source_ref, xp, coins) VALUES (?, ?, ?, ?, 0)`).bind(post.user_sub, em?.email ?? '', `featured:${b.id}`, FEATURED_XP).run();
+      }
+    }
+    return json({ ok: true });
+  }
   // โพสต์ทีมงาน: เผยแพร่ / ถอนเป็นร่าง / แก้ไข
   if (b.action === 'publish' || b.action === 'unpublish') {
     const r = b.action === 'publish'
