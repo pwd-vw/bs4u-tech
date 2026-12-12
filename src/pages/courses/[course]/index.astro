@@ -3,7 +3,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { env } from 'cloudflare:workers';
 import { getSessionUser } from '../../../lib/adminAuth';
 import {
-  courseAccess, effectiveCoins, getCourse, getCourseTree, getPassedMissionIds, hasPaidAccess, parseJsonArray, productHref, rewardMode, type ProductRef,
+  courseAccess, effectiveCoins, getCourse, isOpenLevel, getCourseTree, getPassedMissionIds, hasPaidAccess, parseJsonArray, productHref, rewardMode, type ProductRef,
 } from '../../../lib/courses';
 import { renderMarkdown } from '../../../lib/content';
 export const prerender = false;
@@ -22,7 +22,7 @@ if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
 // ภารกิจถัดไปที่ควรทำ = ภารกิจแรกที่ยังไม่ผ่าน
 const nextMission = missions.find((m) => !passed.has(m.id));
 // กล่อง "ปลดล็อก" แสดงครั้งเดียวที่ด่านล็อกด่านแรก
-const firstLockedId = paid ? null : levels.find((l) => !l.is_free)?.id ?? null;
+const firstLockedId = paid ? null : levels.find((l) => !isOpenLevel(course, l))?.id ?? null;
 const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent(`https://www.bs4u-tech.com/courses/${course.slug}/`)}`;
 ---
 <BaseLayout title={course.title} description={course.summary ?? `หลักสูตร ${course.board}`}>
@@ -43,13 +43,13 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
   <ol class="levels">
     {levels.map((l) => {
       const items = missions.filter((m) => m.level_id === l.id);
-      const open = !!l.is_free || paid;
+      const open = isOpenLevel(course, l) || paid;
       const done = items.filter((m) => passed.has(m.id)).length;
       return (
         <li class:list={['level', { locked: !open }]}>
           <header>
             <h2>{l.title}</h2>
-            <span class="tag">{l.is_free ? 'ฟรีสำหรับสมาชิก' : open ? 'ปลดล็อกแล้ว' : '🔒 สำหรับผู้ซื้อสินค้า'}</span>
+            <span class="tag">{course.kind === 'open' ? 'เรียนฟรี' : l.is_free ? 'ฟรีสำหรับสมาชิก' : open ? 'ปลดล็อกแล้ว' : '🔒 สำหรับผู้ซื้อสินค้า'}</span>
             {items.length > 0 && user && <span class="count">{done}/{items.length}</span>}
           </header>
           {l.summary && <p class="muted">{l.summary}</p>}
@@ -62,7 +62,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
                   <span class="state" aria-hidden="true">{passed.has(m.id) ? '✓' : open ? '○' : '🔒'}</span>
                   {open ? <a href={`/courses/${course.slug}/${m.slug}/`}>{m.title}</a> : <span>{m.title}</span>}
                   {m.status !== 'published' && <span class="tag">draft</span>}
-                  <span class="reward">+{m.xp} XP · +{effectiveCoins(m.coins, course)} เหรียญ</span>
+                  <span class="reward">+{m.xp} XP{effectiveCoins(m.coins, course) > 0 && ` · +${effectiveCoins(m.coins, course)} เหรียญ`}</span>
                 </li>
               ))}
             </ol>
@@ -82,7 +82,11 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
       );
     })}
   </ol>
-  <p class="muted small">จบทุกด่านรับโบนัส +{effectiveCoins(course.completion_coins, course)} เหรียญ · <a href="/courses/rules/">กติกาเหรียญ</a> · เรียนซ้ำได้ตลอด แต่ได้เหรียญเฉพาะครั้งแรกที่ผ่าน</p>
+  {course.kind === 'open' ? (
+    <p class="muted small">หลักสูตรเรียนฟรีทุกบท ได้ XP เมื่ออ่านจบ/ผ่านจุดตรวจ (ไม่มีเหรียญ) · จบหลักสูตรรับ +{course.completion_xp} XP · เรียนซ้ำได้ตลอด</p>
+  ) : (
+    <p class="muted small">จบทุกด่านรับโบนัส +{effectiveCoins(course.completion_coins, course)} เหรียญ · <a href="/courses/rules/">กติกาเหรียญ</a> · เรียนซ้ำได้ตลอด แต่ได้เหรียญเฉพาะครั้งแรกที่ผ่าน</p>
+  )}
   {user && passed.size > 0 && (
     <form id="restart" data-course={course.id} class="restart">
       <button type="submit" class="link-btn">↺ เริ่มหลักสูตรใหม่ (ทบทวนตั้งแต่ภารกิจแรก — ไม่ได้เหรียญเพิ่ม)</button>

@@ -58,7 +58,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
             </div>
           ) : (
             <a href={`/courses/${c.slug}/`} class="link-card">
-              <span class="badge">{c.status === 'experiment' ? `🧪 ทดลอง · ${c.board}` : c.board}</span>
+              <span class="badge">{c.status === 'experiment' ? `🧪 ทดลอง · ${c.board}` : c.kind === 'open' ? `เรียนฟรีทั้งหลักสูตร · ${c.board}` : c.board}</span>
               <strong class="card-title">{c.title}</strong>
               {c.summary && <span class="card-desc">{c.summary}</span>}
               {user && total > 0 && (

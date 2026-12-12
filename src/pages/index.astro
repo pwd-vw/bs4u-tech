@@ -43,7 +43,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
             <span class="badge">{soon ? 'เร็ว ๆ นี้' : c.board}</span>
             <h3>{c.title}</h3>
             {c.summary && <p>{c.summary}</p>}
-            {!soon && missions > 0 && <p class="meta">{levels} ด่าน · {missions} ภารกิจ · ด่าน 1 เรียนฟรี</p>}
+            {!soon && missions > 0 && <p class="meta">{levels} ด่าน · {missions} ภารกิจ · {c.kind === 'open' ? 'เรียนฟรีทุกบท (XP)' : 'ด่าน 1 เรียนฟรี'}</p>}
           </>
         );
         return <li>{soon ? <div class="card soon">{body}</div> : <a href={`/courses/${c.slug}/`} class="card">{body}</a>}</li>;

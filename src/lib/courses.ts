@@ -12,20 +12,25 @@ export interface Course {
   id: number; slug: string; title: string; board: string; summary: string | null; description_md: string | null;
   cover_url: string | null; products_json: string; completion_coins: number; completion_xp: number;
   sort_order: number; status: CourseStatus; experiment_coin_rate: number;
+  /** product = ด่าน 1 ฟรี ด่านถัดไปสำหรับผู้ซื้อ มีเหรียญ · open = เรียนฟรีทุกด่าน ได้ XP อย่างเดียว */
+  kind: 'product' | 'open';
 }
 export type CourseStatus = 'draft' | 'experiment' | 'coming_soon' | 'published';
 export interface Level { id: number; course_id: number; order_index: number; title: string; summary: string | null; is_free: number }
 export interface Mission {
   id: number; course_id: number; level_id: number; order_index: number; slug: string; title: string; summary: string | null;
   body_md: string; kit_json: string; check_json: string; xp: number; coins: number; minutes: number | null; status: 'draft' | 'published';
+  seo_title?: string | null; seo_description?: string | null; faq_json?: string | null; links_json?: string; tags?: string | null;
 }
 export interface ProductRef { sku?: string; name: string; slug: string }
 
 export type Check =
   | { type: 'choice'; question: string; options: string[]; answer: number }
   | { type: 'value'; question: string; placeholder?: string; accept: string[] }
-  | { type: 'range'; question: string; placeholder?: string; unit?: string; min: number; max: number };
+  | { type: 'range'; question: string; placeholder?: string; unit?: string; min: number; max: number }
+  | { type: 'read'; question: string };
 export type PublicCheck =
+  | { type: 'read'; question: string }
   | { type: 'choice'; question: string; options: string[] }
   | { type: 'value' | 'range'; question: string; placeholder?: string; unit?: string };
 
@@ -48,6 +53,7 @@ export function parseCheck(raw: string): Check | null {
   } catch {
     return null;
   }
+  if (c && typeof c === 'object' && c.type === 'read') return { type: 'read', question: typeof c.question === 'string' && c.question.trim() ? c.question : 'อ่านบทนี้จบแล้ว' };
   if (!c || typeof c !== 'object' || typeof c.question !== 'string' || !c.question.trim()) return null;
   const opt = (k: string) => (typeof c[k] === 'string' ? (c[k] as string) : undefined);
   if (c.type === 'choice') {
@@ -69,6 +75,7 @@ export function parseCheck(raw: string): Check | null {
 }
 
 export function publicCheck(c: Check): PublicCheck {
+  if (c.type === 'read') return { type: 'read', question: c.question };
   if (c.type === 'choice') return { type: 'choice', question: c.question, options: c.options };
   return { type: c.type, question: c.question, placeholder: c.placeholder, unit: c.type === 'range' ? c.unit : undefined };
 }
@@ -79,6 +86,7 @@ export function normalizeAnswer(s: string): string {
 }
 
 export function gradeAnswer(c: Check, answer: unknown): boolean {
+  if (c.type === 'read') return answer === true; // จุดตรวจแบบอ่านจบ — กดปุ่มยืนยัน
   if (c.type === 'choice') return Number.isInteger(answer) && answer === c.answer;
   if (typeof answer !== 'string' || answer.length > 200) return false;
   const a = normalizeAnswer(answer);
@@ -104,6 +112,8 @@ export const COMPLETION_SHARE = 0.15;
  * draft / coming_soon = แอดมินดูตัวอย่าง ไม่ได้เหรียญ
  */
 export function rewardMode(course: Course): { mode: 'live' | 'experiment'; rate: number; prefix: '' | 'exp-' } {
+  // หลักสูตร open ได้ XP อย่างเดียว (เจ้าของสั่ง 12 ธ.ค. 2569)
+  if (course.kind === 'open') return { mode: course.status === 'published' ? 'live' : 'experiment', rate: 0, prefix: course.status === 'published' ? '' : 'exp-' };
   if (course.status === 'published') return { mode: 'live', rate: 1, prefix: '' };
   const rate = course.status === 'experiment' ? Math.min(1, Math.max(0, Number(course.experiment_coin_rate) || 0)) : 0;
   return { mode: 'experiment', rate, prefix: 'exp-' };
@@ -154,6 +164,16 @@ export function planCoins(
 }
 
 // ---------- สิทธิ์ ----------
+
+/** ด่านเปิดให้ทุกคน: ด่านฟรี หรือหลักสูตรแบบ open (ไม่ต้องซื้อ) */
+export const isOpenLevel = (course: Course, level: Pick<Level, 'is_free'>) => course.kind === 'open' || !!level.is_free;
+
+/** URL เดิม (บทความพื้นฐาน / Tutorial ที่ย้ายเข้า LMS) → ปลายทางใหม่ — ใช้ redirect 301 */
+export async function legacyTarget(db: D1Database, pathname: string): Promise<string | null> {
+  const path = pathname.endsWith('/') ? pathname : `${pathname}/`;
+  const row = await db.prepare(`SELECT target FROM lms_legacy WHERE path = ?`).bind(path).first<{ target: string }>();
+  return row?.target ?? null;
+}
 
 export async function isTester(db: D1Database, user: SessionUser | null, course: Course): Promise<boolean> {
   const email = (user?.email ?? '').trim().toLowerCase();
@@ -279,7 +299,7 @@ export async function submitAnswer(
   const { levels, missions } = await getCourseTree(db, course.id, access.admin);
   const level = levels.find((l) => l.id === mission.level_id);
   if (!level) return { ok: false, status: 404, error: 'ไม่พบด่านของภารกิจนี้' };
-  if (!level.is_free && !(await hasPaidAccess(db, user, course))) {
+  if (!isOpenLevel(course, level) && !(await hasPaidAccess(db, user, course))) {
     return { ok: false, status: 403, error: 'ด่านนี้สำหรับสมาชิกที่ซื้อสินค้าของหลักสูตร' };
   }
 

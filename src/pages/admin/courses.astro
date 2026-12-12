@@ -51,6 +51,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           <label>ชื่อหลักสูตร <input name="title" required /></label>
           <label>บอร์ด <input name="board" required /></label>
           <label>สถานะ <select name="status"><option>draft</option><option>experiment</option><option>coming_soon</option><option>published</option></select></label>
+          <label>ชนิด <select name="kind"><option value="product">product — ด่าน 1 ฟรี ด่านถัดไปผู้ซื้อ + เหรียญ</option><option value="open">open — เรียนฟรีทุกด่าน ได้ XP อย่างเดียว</option></select></label>
           <label>อัตราเหรียญช่วงทดลอง (0–1) <input name="experiment_coin_rate" type="number" min="0" max="1" step="0.05" /></label>
           <label>ลำดับ <input name="sort_order" type="number" min="0" /></label>
           <label>เหรียญจบหลักสูตร <input name="completion_coins" type="number" min="0" max="300" /></label>
@@ -143,11 +144,17 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
             <div class="picker" data-picker="kit_json"></div>
             <details><summary class="hint">แก้ JSON โดยตรง</summary><textarea name="kit_json" rows="2" class="mono"></textarea></details>
           </div>
+          <label>SEO title <input name="seo_title" maxlength="120" /></label>
+          <label>SEO description <input name="seo_description" maxlength="300" /></label>
+          <label>แท็ก (คั่นด้วย ,) <input name="tags" maxlength="200" /></label>
+          <label class="wide">ลิงก์ (links_json) — เช่น GitHub / Colab <textarea name="links_json" rows="2" class="mono" placeholder='[{"label":"ดูโค้ดบน GitHub","url":"https://github.com/…"}]'></textarea></label>
+          <label class="wide">FAQ (faq_json — แสดงท้ายภารกิจ + JSON-LD) <textarea name="faq_json" rows="3" class="mono" placeholder='[{"q":"คำถาม","a":"คำตอบ"}]'></textarea></label>
           <label class="wide">จุดตรวจ (check_json — เฉลยไม่ถูกส่งไปหน้าเว็บ) <textarea name="check_json" rows="4" class="mono" required></textarea></label>
           <p class="wide hint">
             ตัวอย่าง: <code>{'{"type":"choice","question":"…","options":["ก","ข","ค"],"answer":1}'}</code> (answer = ลำดับเริ่ม 0) ·
             <code>{'{"type":"value","question":"…","accept":["150000000","150mhz"]}'}</code> ·
-            <code>{'{"type":"range","question":"…","unit":"°C","min":5,"max":70}'}</code>
+            <code>{'{"type":"range","question":"…","unit":"°C","min":5,"max":70}'}</code> ·
+            <code>{'{"type":"read"}'}</code> (อ่านจบ — กดยืนยัน)
           </p>
           <div class="wide actions"><button type="submit">บันทึกภารกิจ</button><button type="button" class="danger" id="del-mission">ลบภารกิจ</button></div>
         </form>

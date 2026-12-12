@@ -3,9 +3,11 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { env } from 'cloudflare:workers';
 import { getSessionUser } from '../../../lib/adminAuth';
 import {
-  courseAccess, effectiveCoins, getCourse, getCourseTree, getPassedMissionIds, hasPaidAccess, parseCheck, parseJsonArray, productHref, publicCheck, type ProductRef,
+  courseAccess, effectiveCoins, getCourse, isOpenLevel, getCourseTree, getPassedMissionIds, hasPaidAccess, parseCheck, parseJsonArray, productHref, publicCheck, type ProductRef,
 } from '../../../lib/courses';
-import { renderArticle } from '../../../lib/content';
+import { renderArticle, buildFaqJsonLd, parseFaqItems } from '../../../lib/content';
+import FaqSection from '../../../components/FaqSection.astro';
+import { safeHttpsUrl } from '../../../lib/safeUrl';
 export const prerender = false;
 
 const user = await getSessionUser(Astro.request, env);
@@ -18,7 +20,11 @@ const idx = missions.findIndex((m) => m.slug === Astro.params.mission);
 if (idx < 0) return new Response(null, { status: 404, statusText: 'Not found' });
 const mission = missions[idx];
 const level = levels.find((l) => l.id === mission.level_id)!;
-const open = !!level.is_free || (await hasPaidAccess(env.DB, user, course));
+const open = isOpenLevel(course, level) || (await hasPaidAccess(env.DB, user, course));
+const coins = effectiveCoins(mission.coins, course);
+const links = parseJsonArray<{ label?: string; url?: string }>(mission.links_json).map((l) => ({ label: String(l?.label ?? 'ลิงก์').slice(0, 60), url: safeHttpsUrl(l?.url) })).filter((l): l is { label: string; url: string } => !!l.url);
+const faqItems = open ? parseFaqItems(mission.faq_json ?? null) : [];
+const faqJsonLd = open ? buildFaqJsonLd(mission.faq_json ?? null) : null;
 const passed = user ? await getPassedMissionIds(env.DB, user.id, course.id) : new Set<number>();
 const prev = idx > 0 ? missions[idx - 1] : null;
 const next = missions[idx + 1] ?? null;
@@ -33,12 +39,12 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
 if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
 if (!open) Astro.response.status = 403;
 ---
-<BaseLayout title={`${mission.title} — ${course.board}`} description={mission.summary ?? course.title}>
+<BaseLayout title={mission.seo_title || `${mission.title} — ${course.board}`} description={mission.seo_description || mission.summary || course.title} keywords={mission.tags} jsonLd={faqJsonLd}>
   <article class="mission">
     <p class="eyebrow"><a href="/courses/">หลักสูตร</a> · <a href={courseHref}>{course.title}</a> · {level.title}</p>
     <h1>{mission.title}</h1>
     <p class="meta">
-      ภารกิจ {idx + 1}/{missions.length} · +{mission.xp} XP · +{effectiveCoins(mission.coins, course)} เหรียญ{course.status === 'experiment' ? ' (โหมดทดลอง)' : ''}{mission.minutes ? ` · ประมาณ ${mission.minutes} นาที` : ''}
+      ภารกิจ {idx + 1}/{missions.length} · +{mission.xp} XP · {coins > 0 ? `+${coins} เหรียญ` : ''}{coins > 0 && course.status === 'experiment' ? ' (โหมดทดลอง)' : ''}{mission.minutes ? ` · ประมาณ ${mission.minutes} นาที` : ''}
       {isPassed && <span class="done">✓ ผ่านแล้ว</span>}
     </p>
 
@@ -55,16 +61,18 @@ if (!open) Astro.response.status = 403;
             <ul>{kit.map((k) => <li><a href={productHref(k.slug)} rel="noopener">{k.name}</a></li>)}</ul>
           </aside>
         )}
+        {links.length > 0 && <p class="ext-links">{links.map((l) => <a href={l.url} target="_blank" rel="noopener" class="btn-link">{l.label}</a>)}</p>}
         <div class="prose" set:html={html} />
+        <FaqSection items={faqItems} />
 
         <section class="checkpoint" aria-labelledby="cp-title">
           <h2 id="cp-title">จุดตรวจ</h2>
           {!pub ? (
             <p class="muted">จุดตรวจของภารกิจนี้ยังไม่พร้อม</p>
           ) : (
-            <form id="cp-form" data-mission={mission.id} data-next={next ? `${courseHref}${next.slug}/` : courseHref}>
-              <p class="q">{pub.question}</p>
-              {pub.type === 'choice' ? (
+            <form id="cp-form" data-mission={mission.id} data-next={next ? `${courseHref}${next.slug}/` : courseHref} data-read={pub.type === 'read' ? '1' : undefined}>
+              <p class="q">{pub.type === 'read' ? 'อ่านบทนี้จบแล้วหรือยัง? กดยืนยันเพื่อเก็บความคืบหน้าและ XP' : pub.question}</p>
+              {pub.type === 'read' ? null : pub.type === 'choice' ? (
                 <div class="options">
                   {pub.options.map((o, i) => (
                     <label><input type="radio" name="answer" value={i} required /> {o}</label>
@@ -81,13 +89,13 @@ if (!open) Astro.response.status = 403;
               ) : isPassed ? (
                 <>
                   <p class="ok">คุณผ่านภารกิจนี้แล้ว {next && <a href={`${courseHref}${next.slug}/`}>ไปภารกิจถัดไป →</a>}</p>
-                  <p class="muted small">โหมดทบทวน — ตอบซ้ำเพื่อฝึกได้ ไม่ได้รับเหรียญเพิ่ม</p>
-                  <button type="submit" class="btn btn-ghost">ตรวจคำตอบ (ทบทวน)</button>
+                  {pub.type !== 'read' && <p class="muted small">โหมดทบทวน — ตอบซ้ำเพื่อฝึกได้ ไม่ได้รับเหรียญเพิ่ม</p>}
+                  {pub.type !== 'read' && <button type="submit" class="btn btn-ghost">ตรวจคำตอบ (ทบทวน)</button>}
                 </>
               ) : !prevDone ? (
                 <p class="warn">ต้องผ่านภารกิจ <a href={`${courseHref}${prev!.slug}/`}>{prev!.title}</a> ก่อน จึงจะส่งคำตอบได้</p>
               ) : (
-                <button type="submit" class="btn">ส่งคำตอบ</button>
+                <button type="submit" class="btn">{pub.type === 'read' ? `✓ อ่านจบแล้ว (+${mission.xp} XP)` : 'ส่งคำตอบ'}</button>
               )}
               <div id="cp-result" role="status" aria-live="polite"></div>
             </form>
@@ -114,7 +122,7 @@ if (!open) Astro.response.status = 403;
     const fd = new FormData(form);
     const raw = fd.get('answer');
     const radio = form.querySelector('input[type=radio]') !== null;
-    const answer = radio ? Number(raw) : String(raw ?? '');
+    const answer = form.dataset.read ? true : radio ? Number(raw) : String(raw ?? '');
     if (btn) btn.disabled = true;
     out.className = '';
     out.textContent = 'กำลังตรวจ…';
@@ -135,7 +143,8 @@ if (!open) Astro.response.status = 403;
           if (btn) btn.disabled = false;
           return;
         }
-        const parts = [data.already ? 'ผ่านแล้ว' : data.coins || data.xp ? `ถูกต้อง! +${data.xp} XP · +${data.coins} เหรียญ` : 'ถูกต้อง! (เคยได้รับเหรียญภารกิจนี้แล้ว)'];
+        const gain = [data.xp ? `+${data.xp} XP` : '', data.coins ? `+${data.coins} เหรียญ` : ''].filter(Boolean).join(' · ');
+        const parts = [data.already ? 'ผ่านแล้ว' : gain ? `${form.dataset.read ? 'บันทึกแล้ว!' : 'ถูกต้อง!'} ${gain}` : 'ถูกต้อง! (เคยได้รับรางวัลภารกิจนี้แล้ว)'];
         if (data.courseCompleted) parts.push(data.bonusCoins ? `จบหลักสูตร! โบนัส +${data.bonusCoins} เหรียญ` : 'จบหลักสูตรอีกครั้ง!');
         out.textContent = parts.join(' · ') + ' ';
         const a = document.createElement('a');
@@ -177,6 +186,9 @@ if (!open) Astro.response.status = 403;
   #cp-result { margin-top: .5rem; }
   .ok { color: var(--green); font-weight: 600; }
   .warn { color: var(--red); }
+  .ext-links { display: flex; gap: .6rem; flex-wrap: wrap; margin: 0 0 1rem; }
+  .btn-link { padding: .4rem .8rem; border: 1px solid var(--border-strong); border-radius: 6px; font-size: .9rem; }
+  .btn-link:hover { border-color: var(--blue); text-decoration: none; }
   .muted { color: var(--text-secondary); }
   .small { font-size: .85rem; margin: .25rem 0; }
   .btn-ghost { background: var(--white); color: var(--blue); border: 1px solid var(--blue-border); }

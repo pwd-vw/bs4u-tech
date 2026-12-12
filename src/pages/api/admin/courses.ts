@@ -24,6 +24,23 @@ const int = (b: Body, k: string, min: number, max: number, def?: number): number
   const v = b[k] === undefined || b[k] === '' || b[k] === null ? def : Number(b[k]);
   return v !== undefined && Number.isInteger(v) && v >= min && v <= max ? v : null;
 };
+/** [{label, url https}] สูงสุด 6 ลิงก์ */
+function linkList(raw: unknown): string | null {
+  if (raw === undefined || raw === null || raw === '') return '[]';
+  let v: unknown;
+  try { v = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return null; }
+  if (!Array.isArray(v) || v.length > 6) return null;
+  const ok = v.every((l) => l && typeof l === 'object' && typeof l.label === 'string' && l.label.trim() && typeof l.url === 'string' && /^https:\/\/[^\s"'<>]+$/.test(l.url));
+  return ok ? JSON.stringify(v.map((l) => ({ label: l.label.trim().slice(0, 60), url: l.url }))) : null;
+}
+/** [{q, a}] สูงสุด 20 ข้อ (ใช้สร้าง FAQ + JSON-LD) */
+function faqList(raw: unknown): string | null | false {
+  if (raw === undefined || raw === null || raw === '') return null;
+  let v: unknown;
+  try { v = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return false; }
+  if (!Array.isArray(v) || v.length > 20 || !v.every((f) => f && typeof f.q === 'string' && typeof f.a === 'string')) return false;
+  return JSON.stringify(v);
+}
 const id = (b: Body) => (b.id === undefined || b.id === null || b.id === '' ? null : int(b, 'id', 1, 1e9));
 
 /** รายการสินค้า [{name, slug, sku?}] — ใช้ทั้ง products_json และ kit_json */
@@ -77,18 +94,20 @@ export const POST: APIRoute = async ({ request }) => {
       if (products === null) return jsonError('products_json ต้องเป็น [{"name":"…","slug":"…","sku":"…"}]');
       if (coins === null || xp === null || sort === null) return jsonError(`ตัวเลขไม่ถูกต้อง (เหรียญจบหลักสูตร 0–${COURSE_COIN_BUDGET})`);
       if (rate === null) return jsonError('อัตราเหรียญช่วงทดลองต้องอยู่ระหว่าง 0 ถึง 1 (เช่น 0.2 = 20%)');
-      const vals = [slug, title, board, optStr(b, 'summary'), optStr(b, 'description_md'), optStr(b, 'cover_url'), products, coins, xp, sort, status, rate];
+      const kind = str(b, 'kind') || 'product';
+      if (!['product', 'open'].includes(kind)) return jsonError('kind ต้องเป็น product / open');
+      const vals = [slug, title, board, optStr(b, 'summary'), optStr(b, 'description_md'), optStr(b, 'cover_url'), products, kind === 'open' ? 0 : coins, xp, sort, status, rate, kind];
       if (rowId) {
         const old = await db.prepare(`SELECT status, (SELECT COALESCE(SUM(coins),0) FROM lms_missions WHERE course_id = ?1) mission_coins FROM lms_courses WHERE id = ?1`).bind(rowId).first<{ status: string; mission_coins: number }>();
         if (!old) return jsonError('ไม่พบหลักสูตร', 404);
         if (old.mission_coins + coins > COURSE_COIN_BUDGET) return jsonError(`เหรียญรวมเกินงบ ${COURSE_COIN_BUDGET} (ภารกิจ ${old.mission_coins} + โบนัสจบ ${coins}) — กด "คำนวณเหรียญอัตโนมัติ"`);
-        const stmts = [db.prepare(`UPDATE lms_courses SET slug=?, title=?, board=?, summary=?, description_md=?, cover_url=?, products_json=?, completion_coins=?, completion_xp=?, sort_order=?, status=?, experiment_coin_rate=?, updated_at=datetime('now') WHERE id=?`).bind(...vals, rowId)];
+        const stmts = [db.prepare(`UPDATE lms_courses SET slug=?, title=?, board=?, summary=?, description_md=?, cover_url=?, products_json=?, completion_coins=?, completion_xp=?, sort_order=?, status=?, experiment_coin_rate=?, kind=?, updated_at=datetime('now') WHERE id=?`).bind(...vals, rowId)];
         // เผยแพร่จริง: ความคืบหน้าช่วงทดลอง/ดูตัวอย่างย้ายไปเป็นประวัติ ผู้ทดสอบเริ่มเรียนจริงใหม่และได้เหรียญจริงได้ 1 ครั้ง
         if (status === 'published' && old.status !== 'published') stmts.push(...archiveExperimentProgress(db, rowId));
         await db.batch(stmts);
         return json({ id: rowId });
       }
-      const r = await db.prepare(`INSERT INTO lms_courses (slug, title, board, summary, description_md, cover_url, products_json, completion_coins, completion_xp, sort_order, status, experiment_coin_rate) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(...vals).run();
+      const r = await db.prepare(`INSERT INTO lms_courses (slug, title, board, summary, description_md, cover_url, products_json, completion_coins, completion_xp, sort_order, status, experiment_coin_rate, kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(...vals).run();
       return json({ id: r.meta.last_row_id }, 201);
     }
 
@@ -116,6 +135,10 @@ export const POST: APIRoute = async ({ request }) => {
       if (xp === null || coins === null || (b.minutes !== '' && b.minutes != null && minutes === null)) return jsonError(`ตัวเลขไม่ถูกต้อง (เหรียญต่อภารกิจ 0–${COURSE_COIN_BUDGET})`);
       if (kit === null) return jsonError('kit_json ต้องเป็น [{"name":"…","slug":"…"}]');
       if (!parseCheck(checkRaw)) return jsonError('check_json ไม่ถูกต้อง — ดูตัวอย่างในหน้าแอดมิน');
+      const links = linkList(b.links_json);
+      if (links === null) return jsonError('ลิงก์ต้องเป็น [{"label":"…","url":"https://…"}] ไม่เกิน 6 รายการ');
+      const faq = faqList(b.faq_json);
+      if (faq === false) return jsonError('FAQ ต้องเป็น [{"q":"คำถาม","a":"คำตอบ"}]');
       const level = await db.prepare(`SELECT course_id FROM lms_levels WHERE id = ?`).bind(levelId).first<{ course_id: number }>();
       if (!level) return jsonError('ไม่พบด่าน (level_id)');
       const budget = await db
@@ -124,12 +147,13 @@ export const POST: APIRoute = async ({ request }) => {
         .first<{ others: number; completion: number }>();
       const total = (budget?.others ?? 0) + (budget?.completion ?? 0) + coins;
       if (total > COURSE_COIN_BUDGET) return jsonError(`เหรียญรวมของหลักสูตรจะเป็น ${total} เกินงบ ${COURSE_COIN_BUDGET} — ลดเหรียญ หรือกด "คำนวณเหรียญอัตโนมัติ"`);
-      const vals = [level.course_id, levelId, order, slug, title, optStr(b, 'summary'), body, kit, checkRaw, xp, coins, minutes, status];
+      const vals = [level.course_id, levelId, order, slug, title, optStr(b, 'summary'), body, kit, checkRaw, xp, coins, minutes, status,
+        optStr(b, 'seo_title'), optStr(b, 'seo_description'), faq, links, optStr(b, 'tags')];
       if (rowId) {
-        await db.prepare(`UPDATE lms_missions SET course_id=?, level_id=?, order_index=?, slug=?, title=?, summary=?, body_md=?, kit_json=?, check_json=?, xp=?, coins=?, minutes=?, status=?, updated_at=datetime('now') WHERE id=?`).bind(...vals, rowId).run();
+        await db.prepare(`UPDATE lms_missions SET course_id=?, level_id=?, order_index=?, slug=?, title=?, summary=?, body_md=?, kit_json=?, check_json=?, xp=?, coins=?, minutes=?, status=?, seo_title=?, seo_description=?, faq_json=?, links_json=?, tags=?, updated_at=datetime('now') WHERE id=?`).bind(...vals, rowId).run();
         return json({ id: rowId });
       }
-      const r = await db.prepare(`INSERT INTO lms_missions (course_id, level_id, order_index, slug, title, summary, body_md, kit_json, check_json, xp, coins, minutes, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(...vals).run();
+      const r = await db.prepare(`INSERT INTO lms_missions (course_id, level_id, order_index, slug, title, summary, body_md, kit_json, check_json, xp, coins, minutes, status, seo_title, seo_description, faq_json, links_json, tags) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(...vals).run();
       return json({ id: r.meta.last_row_id }, 201);
     }
     if (b.entity === 'grant') {

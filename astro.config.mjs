@@ -8,8 +8,8 @@ export default defineConfig({
   site: 'https://www.bs4u-tech.com',
   integrations: [],
   redirects: {
-    '/learn': '/foundations/computer-vision',
+    '/learn': '/courses/computer-vision/',
     '/tools/image-filter': '/tools/computer-vision/image-filter',
-    '/blog/21-opencv-python-basics-image-processing': '/tutorials/21-opencv-python-basics-image-processing',
+    '/blog/21-opencv-python-basics-image-processing': '/courses/computer-vision/21-opencv-python-basics-image-processing/',
   },
 });
