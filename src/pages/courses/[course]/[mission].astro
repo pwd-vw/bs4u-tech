@@ -7,6 +7,9 @@ import {
 } from '../../../lib/courses';
 import { renderArticle, buildFaqJsonLd, parseFaqItems } from '../../../lib/content';
 import FaqSection from '../../../components/FaqSection.astro';
+import PostGrid from '../../../components/PostGrid.astro';
+import PostForm from '../../../components/PostForm.astro';
+import { listPosts } from '../../../lib/ugc';
 import { safeHttpsUrl } from '../../../lib/safeUrl';
 export const prerender = false;
 
@@ -25,6 +28,8 @@ const coins = effectiveCoins(mission.coins, course);
 const links = parseJsonArray<{ label?: string; url?: string }>(mission.links_json).map((l) => ({ label: String(l?.label ?? 'ลิงก์').slice(0, 60), url: safeHttpsUrl(l?.url) })).filter((l): l is { label: string; url: string } => !!l.url);
 const faqItems = open ? parseFaqItems(mission.faq_json ?? null) : [];
 const faqJsonLd = open ? buildFaqJsonLd(mission.faq_json ?? null) : null;
+const posts = open ? await listPosts(env.DB, { missionId: mission.id, limit: 6 }) : [];
+const needTerms = user && open ? !(await env.DB.prepare(`SELECT 1 ok FROM lms_ugc_terms WHERE user_sub = ?`).bind(user.id).first()) : false;
 const passed = user ? await getPassedMissionIds(env.DB, user.id, course.id) : new Set<number>();
 const prev = idx > 0 ? missions[idx - 1] : null;
 const next = missions[idx + 1] ?? null;
@@ -101,6 +106,11 @@ if (!open) Astro.response.status = 403;
             </form>
           )}
         </section>
+        <section class="mission-posts">
+          <h2>ผลการทดลองจากผู้เรียน</h2>
+          <PostGrid posts={posts} empty="ยังไม่มีใครแชร์ภารกิจนี้ — ถ่ายรูปผลการทดลองของคุณแล้วแชร์เป็นคนแรก" />
+        </section>
+        <PostForm courseId={course.id} missionId={mission.id} loggedIn={!!user} needTerms={needTerms} loginHref={loginHref} />
       </>
     )}
 
@@ -186,6 +196,8 @@ if (!open) Astro.response.status = 403;
   #cp-result { margin-top: .5rem; }
   .ok { color: var(--green); font-weight: 600; }
   .warn { color: var(--red); }
+  .mission-posts { margin-top: 2.5rem; }
+  .mission-posts h2 { font-size: 1.15rem; margin: 0; }
   .ext-links { display: flex; gap: .6rem; flex-wrap: wrap; margin: 0 0 1rem; }
   .btn-link { padding: .4rem .8rem; border: 1px solid var(--border-strong); border-radius: 6px; font-size: .9rem; }
   .btn-link:hover { border-color: var(--blue); text-decoration: none; }

@@ -1,0 +1,111 @@
+---
+import '../../styles/theme.css';
+import { getSessionUser, isCmsAdmin } from '../../lib/adminAuth';
+import { env } from 'cloudflare:workers';
+export const prerender = false;
+
+const user = await getSessionUser(Astro.request, env);
+if (!user) return Astro.redirect('https://auth.bs4u-tech.com/login?redirect=' + encodeURIComponent(Astro.url.href));
+if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
+---
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Posts Admin | BS4U Tech</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a href="/" class="brand">BS4U Tech <span class="admin-tag">ADMIN</span></a>
+      <nav class="admin-nav">
+        <a href="/admin/content/">Content</a>
+        <a href="/admin/courses/">Courses</a>
+        <a href="/admin/posts/" aria-current="page">Posts</a>
+        <a href="/admin/stories/">Stories</a>
+        <a href="/admin/media/">Media</a>
+      </nav>
+      <span class="who">{user.name || user.email}</span>
+    </header>
+    <main class="container">
+      <section class="panel">
+        <h1>โพสต์ผู้เรียน</h1>
+        <p class="hint">โพสต์เผยแพร่ทันที — ระงับโพสต์ที่ผิดกฎ (ละเมิดลิขสิทธิ์ ข้อมูลส่วนบุคคลของผู้อื่น สแปม ไม่เหมาะสม) · ถูกรายงานครบ 3 คนระบบซ่อนอัตโนมัติ รอตรวจที่แท็บ "ถูกระงับ" · คืนโพสต์แล้วล้างรายงาน</p>
+        <div class="row">
+          <button type="button" data-filter="reported">ถูกรายงาน</button>
+          <button type="button" data-filter="hidden">ถูกระงับ</button>
+          <button type="button" data-filter="all">ทั้งหมด</button>
+        </div>
+        <div id="list"></div>
+      </section>
+    </main>
+    <script>
+      type Row = Record<string, any>;
+      const list = document.getElementById('list')!;
+      const el = (tag: string, text = '', cls = '') => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
+      let filter = 'reported';
+      async function load() {
+        document.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((b) => b.classList.toggle('on', b.dataset.filter === filter));
+        const res = await fetch(`/api/admin/posts?filter=${filter}`);
+        if (res.status === 401) { location.href = 'https://auth.bs4u-tech.com/login?redirect=' + encodeURIComponent(location.href); return; }
+        const { posts } = await res.json();
+        list.replaceChildren(...(posts as Row[]).map((p) => {
+          const card = el('article', '', `post ${p.status}`);
+          const head = el('div', '', 'head');
+          const a = document.createElement('a'); a.href = `/showcase/${p.id}/`; a.target = '_blank'; a.textContent = `#${p.id} ${p.title}`;
+          head.append(a, el('span', `${p.author_name} · ${p.course_title}${p.mission_title ? ' / ' + p.mission_title : ''} · ${p.created_at} · ♥${p.like_count} · รายงาน ${p.report_count}`, 'meta'));
+          card.append(head);
+          if (p.reasons) card.append(el('p', `เหตุผลที่ถูกรายงาน: ${p.reasons}`, 'reasons'));
+          if (p.status === 'hidden') card.append(el('p', `ระงับโดย ${p.hidden_by}: ${p.hidden_reason ?? ''}`, 'reasons'));
+          card.append(el('p', String(p.body_md).slice(0, 400), 'body'));
+          const imgs = el('div', '', 'imgs');
+          for (const src of JSON.parse(p.images_json || '[]')) { const i = document.createElement('img'); i.src = src; i.alt = ''; imgs.append(i); }
+          card.append(imgs);
+          const act = el('div', '', 'act');
+          const btn = el('button', p.status === 'hidden' ? 'คืนโพสต์ (เผยแพร่)' : 'ระงับโพสต์') as HTMLButtonElement;
+          btn.type = 'button';
+          btn.onclick = async () => {
+            let reason = '';
+            if (p.status !== 'hidden') { reason = prompt('เหตุผลที่ระงับ (เจ้าของโพสต์เห็นข้อความนี้)') ?? ''; if (!reason) return; }
+            const r = await fetch('/api/admin/posts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, action: p.status === 'hidden' ? 'restore' : 'hide', reason }) });
+            if (!r.ok) return alert((await r.json().catch(() => ({}))).error || 'ไม่สำเร็จ');
+            load();
+          };
+          act.append(btn); card.append(act);
+          return card;
+        }));
+        if (!posts.length) list.append(el('p', 'ไม่มีโพสต์ในรายการนี้', 'hint'));
+      }
+      document.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.filter!; load(); }));
+      load();
+    </script>
+    <style is:global>
+      body { margin: 0; background: var(--surface-alt); color: var(--text); font-family: var(--font-ui); line-height: 1.6; }
+      .topbar { display: flex; align-items: center; gap: 1.5rem; padding: .9rem 1.5rem; background: var(--white); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+      .brand { font-weight: 700; color: inherit; text-decoration: none; }
+      .admin-tag { font-size: .8rem; color: var(--amber); border: 1px solid var(--amber); border-radius: var(--radius-sm); padding: 0 .4rem; }
+      .admin-nav { display: flex; gap: 1rem; }
+      .admin-nav a { color: var(--text-secondary); font-size: .9rem; }
+      .admin-nav a[aria-current] { color: var(--blue); font-weight: 600; }
+      .who { margin-left: auto; font-size: .85rem; color: var(--text-secondary); }
+      .container { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+      .panel { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem 1.5rem; }
+      .hint { font-size: .85rem; color: var(--text-secondary); }
+      .row { display: flex; gap: .5rem; margin: .75rem 0; }
+      button { font: inherit; font-size: .85rem; padding: .4rem .9rem; border-radius: var(--radius-sm); border: 1px solid var(--blue-border); background: var(--blue-soft); color: var(--blue); cursor: pointer; }
+      button.on { background: var(--blue); color: #fff; }
+      .post { border: 1px solid var(--border); border-radius: var(--radius-md); padding: .75rem 1rem; margin-bottom: .75rem; }
+      .post.hidden { background: #fff7f7; border-color: #f3b3ae; }
+      .head { display: flex; flex-direction: column; }
+      .head a { font-weight: 600; }
+      .meta, .reasons { font-size: .8rem; color: var(--text-secondary); margin: .2rem 0; }
+      .reasons { color: var(--red); }
+      .body { white-space: pre-wrap; font-size: .9rem; margin: .4rem 0; }
+      .imgs { display: flex; gap: .4rem; flex-wrap: wrap; }
+      .imgs img { width: 120px; height: 90px; object-fit: cover; border-radius: var(--radius-sm); }
+      .act { margin-top: .5rem; }
+    </style>
+  </body>
+</html>

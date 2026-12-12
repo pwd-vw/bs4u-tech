@@ -6,6 +6,9 @@ import {
   courseAccess, effectiveCoins, getCourse, isOpenLevel, getCourseTree, getPassedMissionIds, hasPaidAccess, parseJsonArray, productHref, rewardMode, type ProductRef,
 } from '../../../lib/courses';
 import { renderMarkdown } from '../../../lib/content';
+import PostGrid from '../../../components/PostGrid.astro';
+import PostForm from '../../../components/PostForm.astro';
+import { listPosts } from '../../../lib/ugc';
 export const prerender = false;
 
 const user = await getSessionUser(Astro.request, env);
@@ -19,6 +22,8 @@ const passed = user ? await getPassedMissionIds(env.DB, user.id, course.id) : ne
 const paid = await hasPaidAccess(env.DB, user, course);
 const products = parseJsonArray<ProductRef>(course.products_json).filter((p) => p && typeof p.slug === 'string' && typeof p.name === 'string');
 if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
+const posts = await listPosts(env.DB, { courseId: course.id, limit: 6 });
+const needTerms = user ? !(await env.DB.prepare(`SELECT 1 ok FROM lms_ugc_terms WHERE user_sub = ?`).bind(user.id).first()) : false;
 // ภารกิจถัดไปที่ควรทำ = ภารกิจแรกที่ยังไม่ผ่าน
 const nextMission = missions.find((m) => !passed.has(m.id));
 // กล่อง "ปลดล็อก" แสดงครั้งเดียวที่ด่านล็อกด่านแรก
@@ -87,6 +92,12 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
   ) : (
     <p class="muted small">จบทุกด่านรับโบนัส +{effectiveCoins(course.completion_coins, course)} เหรียญ · <a href="/courses/rules/">กติกาเหรียญ</a> · เรียนซ้ำได้ตลอด แต่ได้เหรียญเฉพาะครั้งแรกที่ผ่าน</p>
   )}
+  <section class="showcase">
+    <h2>ผลงานผู้เรียน</h2>
+    <PostGrid posts={posts} />
+    {posts.length > 0 && <p><a href={`/showcase/?course=${course.slug}`}>ดูผลงานทั้งหมดของหลักสูตรนี้ →</a></p>}
+  </section>
+  <PostForm courseId={course.id} loggedIn={!!user} needTerms={needTerms} loginHref={loginHref} heading="แชร์ผลงาน คำถาม หรือเคล็ดลับ" />
   {user && passed.size > 0 && (
     <form id="restart" data-course={course.id} class="restart">
       <button type="submit" class="link-btn">↺ เริ่มหลักสูตรใหม่ (ทบทวนตั้งแต่ภารกิจแรก — ไม่ได้เหรียญเพิ่ม)</button>
@@ -128,5 +139,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
   .muted { color: var(--text-secondary); }
   .small { font-size: .85rem; }
   .restart { margin-top: .5rem; }
+  .showcase { margin-top: 2.5rem; }
+  .showcase h2 { font-size: 1.2rem; margin: 0; }
   .link-btn { background: none; border: 0; padding: 0; color: var(--blue); font: inherit; font-size: .85rem; cursor: pointer; text-decoration: underline; }
 </style>

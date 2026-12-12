@@ -1,0 +1,33 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostGrid from '../../components/PostGrid.astro';
+import { env } from 'cloudflare:workers';
+import { listCourses } from '../../lib/courses';
+import { listPosts } from '../../lib/ugc';
+export const prerender = false;
+
+// ผลงานผู้เรียน — รวมโพสต์จากทุกหลักสูตร (กรอง ?course=<slug> · หน้าถัดไป ?before=<id>)
+const courses = (await listCourses(env.DB)).filter((c) => c.status === 'published');
+const slug = Astro.url.searchParams.get('course') ?? '';
+const course = courses.find((c) => c.slug === slug) ?? null;
+const before = Number(Astro.url.searchParams.get('before')) || undefined;
+const posts = await listPosts(env.DB, { courseId: course?.id, before, limit: 24 });
+const more = posts.length === 24 ? `/showcase/?${course ? `course=${course.slug}&` : ''}before=${posts[posts.length - 1].id}` : null;
+---
+<BaseLayout title={course ? `ผลงานผู้เรียน — ${course.title}` : 'ผลงานผู้เรียน'} description="ผลงาน คำถาม และเคล็ดลับจากผู้เรียนหลักสูตรบอร์ด Raspberry Pi, Pico, ESP32 และ Edge AI">
+  <h1>ผลงานผู้เรียน</h1>
+  <p class="page-intro">ผลการทดลอง คำถาม และเคล็ดลับจากผู้เรียน — แชร์ของคุณได้จากหน้าภารกิจหรือหน้าหลักสูตร (+10 XP)</p>
+  <nav class="chips" aria-label="กรองตามหลักสูตร">
+    <a href="/showcase/" aria-current={!course ? 'page' : undefined}>ทั้งหมด</a>
+    {courses.map((c) => <a href={`/showcase/?course=${c.slug}`} aria-current={course?.id === c.id ? 'page' : undefined}>{c.board}</a>)}
+  </nav>
+  <PostGrid posts={posts} showCourse={!course} empty="ยังไม่มีโพสต์ — เรียนภารกิจแล้วแชร์ผลการทดลองเป็นคนแรก" />
+  {more && <p><a href={more}>ดูโพสต์ก่อนหน้า →</a></p>}
+  {course && <p><a href={`/courses/${course.slug}/`}>← ไปที่หลักสูตร {course.title}</a></p>}
+</BaseLayout>
+
+<style>
+  .chips { display: flex; gap: .4rem; flex-wrap: wrap; margin: 1rem 0; }
+  .chips a { padding: .25rem .75rem; border: 1px solid var(--border-strong); border-radius: 999px; font-size: .85rem; color: var(--text); }
+  .chips a[aria-current] { background: var(--blue); border-color: var(--blue); color: #fff; }
+</style>
