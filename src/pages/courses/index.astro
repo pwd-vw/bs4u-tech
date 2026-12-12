@@ -4,6 +4,9 @@ import { env } from 'cloudflare:workers';
 import { getSessionUser } from '../../lib/adminAuth';
 import { getLearnerStats, listCourses, passedCountByCourse, publishedMissionCounts } from '../../lib/courses';
 import { getWalletBalance, syncRewards, type PiwdEnv } from '../../lib/piwd';
+import PageHead from '../../components/PageHead.astro';
+import Icon from '../../components/Icon.astro';
+import { accentFor } from '../../lib/icons';
 export const prerender = false;
 
 const user = await getSessionUser(Astro.request, env);
@@ -19,22 +22,23 @@ if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
 const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent('https://www.bs4u-tech.com/courses/')}`;
 ---
 <BaseLayout title="แล็บ — คอร์สเรียนบอร์ดแบบเล่นเกม" description="แล็บลงมือจริง คอร์สเรียน Raspberry Pi Pico, ESP32, Raspberry Pi 5 และ Radxa แบบเกม ทีละด่าน ผ่านด่านรับเหรียญเป็นส่วนลดซื้ออุปกรณ์">
-  <h1>แล็บเมกเกอร์ — เล่นบอร์ดทีละด่าน</h1>
-  <p class="page-intro">
-    ลงมือทีละภารกิจ จากไฟกะพริบดวงแรกไปจนถึงโปรเจกต์จริง ผ่านเช็กพอยต์แล้วได้ XP และเหรียญ
-    ใช้เหรียญเป็นส่วนลดซื้ออุปกรณ์ที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a>
-    — <a href="/courses/rules/">อ่านกติกาเหรียญ</a>
-  </p>
+  <PageHead icon="flask" title="แล็บเมกเกอร์ — เล่นบอร์ดทีละด่าน" mascot>
+    <p class="page-head-intro">
+      ลงมือทีละภารกิจ จากไฟกะพริบดวงแรกไปจนถึงโปรเจกต์จริง ผ่านเช็กพอยต์แล้วได้ XP และเหรียญ
+      ใช้เหรียญเป็นส่วนลดซื้ออุปกรณ์ที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a>{' '}
+      — <a href="/courses/rules/">อ่านกติกาเหรียญ</a>
+    </p>
+  </PageHead>
 
   {stats ? (
     <>
     <div class="stats" aria-label="สถิติของฉัน">
-      <div><span class="n">{stats.level}</span><span class="l">เลเวล</span></div>
-      <div><span class="n">{stats.xp.toLocaleString('th-TH')}</span><span class="l">XP</span></div>
+      <div class="st-level"><Icon name="gauge" size={18} /><span class="n">{stats.level}</span><span class="l">เลเวล</span></div>
+      <div class="st-xp"><Icon name="zap" size={18} /><span class="n">{stats.xp.toLocaleString('th-TH')}</span><span class="l">XP</span></div>
       {wallet ? (
-        <div><span class="n">{wallet.balance.toLocaleString('th-TH')}</span><span class="l">เหรียญในกระเป๋า</span></div>
+        <div class="st-coin"><Icon name="coins" size={18} /><span class="n">{wallet.balance.toLocaleString('th-TH')}</span><span class="l">เหรียญในกระเป๋า</span></div>
       ) : (
-        <div><span class="n">{stats.coins.toLocaleString('th-TH')}</span><span class="l">เหรียญสะสม</span></div>
+        <div class="st-coin"><Icon name="coins" size={18} /><span class="n">{stats.coins.toLocaleString('th-TH')}</span><span class="l">เหรียญสะสม</span></div>
       )}
     </div>
     {wallet?.nextExpiry && <p class="muted small">{wallet.nextExpiry.coins.toLocaleString('th-TH')} เหรียญจะหมดอายุ {fmtDate(wallet.nextExpiry.at)}</p>}
@@ -48,17 +52,19 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
       const total = totals.get(c.id) ?? 0;
       const done = passed.get(c.id) ?? 0;
       const soon = c.status === 'coming_soon';
+      const a = accentFor(c.slug);
+      const style = `--accent:${a.color};--accent-soft:${a.soft}`;
       return (
         <li>
           {soon ? (
-            <div class="link-card soon">
-              <span class="badge">เร็ว ๆ นี้</span>
+            <div class="link-card lab-card soon" style={style}>
+              <span class="lab-chip"><Icon name={a.icon} size={14} /> เร็ว ๆ นี้</span>
               <strong class="card-title">{c.title}</strong>
               {c.summary && <span class="card-desc">{c.summary}</span>}
             </div>
           ) : (
-            <a href={`/courses/${c.slug}/`} class="link-card">
-              <span class="badge">{c.status === 'experiment' ? `🧪 เบต้า · ${c.board}` : c.kind === 'open' ? `เล่นฟรีทั้งแล็บ · ${c.board}` : c.board}</span>
+            <a href={`/courses/${c.slug}/`} class="link-card lab-card" style={style}>
+              <span class="lab-chip"><Icon name={c.status === 'experiment' ? 'flask' : a.icon} size={14} /> {c.status === 'experiment' ? `เบต้า · ${c.board}` : c.kind === 'open' ? `เล่นฟรีทั้งแล็บ · ${c.board}` : c.board}</span>
               <strong class="card-title">{c.title}</strong>
               {c.summary && <span class="card-desc">{c.summary}</span>}
               {user && total > 0 && (
@@ -77,7 +83,10 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
 
 <style>
   .stats { display: flex; gap: 1rem; margin: 1rem 0 2rem; flex-wrap: wrap; }
-  .stats > div { border: 1px solid var(--border); border-radius: var(--radius-md); padding: .75rem 1.25rem; min-width: 7rem; background: var(--blue-soft); }
+  .stats > div { --c: var(--blue); position: relative; border: 1px solid var(--border); border-top: 3px solid var(--c); border-radius: var(--radius-md); padding: .75rem 1.25rem; min-width: 7.5rem; background: #fff; }
+  .stats > div > :global(.icon) { position: absolute; top: .7rem; right: .8rem; color: var(--c); opacity: .8; }
+  .stats .st-xp { --c: var(--xp); }
+  .stats .st-coin { --c: #b45309; }
   .stats .n { display: block; font-size: 1.5rem; font-weight: 700; color: var(--heading); }
   .stats .l { font-size: .85rem; color: var(--text-secondary); }
   .login-hint { background: var(--blue-soft); border: 1px solid var(--blue-border); border-radius: var(--radius-md); padding: .75rem 1rem; }
@@ -86,5 +95,5 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
   .small { font-size: .85rem; margin-top: -1.25rem; }
   .progress { display: flex; align-items: center; gap: .5rem; font-size: .85rem; color: var(--text-secondary); margin-top: .5rem; }
   .bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
-  .bar span { display: block; height: 100%; background: var(--green); }
+  .bar span { display: block; height: 100%; background: var(--accent, var(--green)); }
 </style>

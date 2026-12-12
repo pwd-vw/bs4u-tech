@@ -2,6 +2,7 @@
 import '../styles/theme.css';
 import { jsonForScript } from '../lib/escapeHtml';
 import { ECO_NAV_CSS, ECO_NAV_JS, ECO_PROFILE_URL, renderEcoNav } from '../lib/ecoNav';
+import { iconMask } from '../lib/icons';
 
 interface Props {
   title: string;
@@ -22,16 +23,18 @@ const pageTitle = `${title} | BS4U Tech — Computer Vision`;
 const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 const GA_ID = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
 const NAV = [
-  { href: '/courses/', label: 'แล็บ' },
-  { href: '/showcase/', label: 'โชว์ผลงาน' },
-  { href: '/learners/', label: 'ทำเนียบเมกเกอร์' },
-  { href: '/tutorials/', label: 'คู่มือ' },
-];
+  { href: '/courses/', label: 'แล็บ', icon: 'flask' },
+  { href: '/showcase/', label: 'โชว์ผลงาน', icon: 'image' },
+  { href: '/learners/', label: 'ทำเนียบเมกเกอร์', icon: 'trophy' },
+  { href: '/tutorials/', label: 'คู่มือ', icon: 'book' },
+] as const;
+// ไอคอนเมนู + ทรงเม็ดยา: CSS เฉพาะ www (ไม่แตะ ecoNav ที่ใช้ร่วม 3 ระบบ) — เลือกลิงก์ตาม href
+const navIconCss = NAV.map((n) => `.eco-local a[href="${n.href}"]::before{-webkit-mask-image:${iconMask(n.icon)};mask-image:${iconMask(n.icon)}}`).join('');
 // สถานะผู้ใช้เติมฝั่ง client (บางหน้าเป็น prerender) — ค่าเริ่มต้นเป็นปุ่มเข้าสู่ระบบ ใช้ได้แม้ไม่มี JS
 const navHtml = renderEcoNav({
   site: 'www',
   brand: { href: '/', label: 'BS4U Tech' },
-  links: NAV.map((item) => ({ ...item, current: `${Astro.url.pathname}/`.startsWith(item.href) })),
+  links: NAV.map((item) => ({ href: item.href, label: item.label, current: `${Astro.url.pathname}/`.startsWith(item.href) })),
   account: {
     user: null,
     loginHref: `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent('https://www.bs4u-tech.com')}`,
@@ -50,6 +53,7 @@ const navHtml = renderEcoNav({
     <link rel="canonical" href={canonical} />
     <title>{pageTitle}</title>
     <style is:inline set:html={ECO_NAV_CSS}></style>
+    <style is:inline set:html={navIconCss}></style>
     <meta property="og:type" content={ogType} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -143,4 +147,17 @@ gtag('config', '${GA_ID}');`}
   .coin-chip { display: inline-flex; align-items: center; gap: .25rem; padding: .2rem .6rem; margin-right: .5rem; border-radius: 999px; background: #fff4d6; border: 1px solid #f0c75e; color: #7a5200; font-size: .85rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
   .coin-chip:hover { background: #ffe9a8; }
   /* .site-footer replaced by <bs4u-footer> web component */
+
+  /* Blueprint Lab: โลโก้นกฮูกหน้าชื่อแบรนด์ + เมนูทรงเม็ดยามีไอคอน + เส้นไล่สีใต้แถบเมนู */
+  .eco-nav { border-bottom: 0 !important; box-shadow: 0 1px 0 #e2e4e8; }
+  .eco-nav::after { content: ''; position: absolute; left: 0; right: 0; bottom: -3px; height: 3px; background: var(--grad-blue); }
+  .eco-nav .eco-brand { display: inline-flex; align-items: center; gap: .45rem; }
+  .eco-nav .eco-brand::before { content: ''; width: 30px; height: 30px; flex: none; background: url(/mascot/owl-160.webp) center / contain no-repeat; }
+  .eco-local ul { column-gap: .35rem !important; }
+  .eco-nav .eco-local a { display: inline-flex; align-items: center; gap: .4rem; padding: 6px 12px; border-radius: 999px; border-bottom: 0; }
+  .eco-nav .eco-local a::before { content: ''; width: 17px; height: 17px; flex: none; background-color: currentColor; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; opacity: .85; }
+  .eco-nav .eco-local a:hover { background: var(--blue-soft); }
+  .eco-nav .eco-local a[aria-current=page] { background: var(--blue); color: #fff; border-bottom: 0; box-shadow: 0 3px 10px rgba(31, 111, 235, .28); }
+  .eco-nav .eco-local a[aria-current=page]::before { opacity: 1; }
+  @media (max-width: 1099px) { .eco-nav .eco-local a { padding: 10px 14px; } }
 </style>

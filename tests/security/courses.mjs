@@ -220,7 +220,7 @@ check('experiment: ก่อนเพิ่มผู้ทดสอบ เข้
 check('admin tester: อีเมลผิด → 400', (await post({ entity: 'tester', course_id: expId, email: 'bad' })).status === 400);
 check('admin tester: เพิ่ม Tester@Example.invalid → 201', (await post({ entity: 'tester', course_id: expId, email: 'Tester@Example.invalid' })).status === 201);
 t = await (await get('/courses/', tester)).text();
-check('experiment: ผู้ทดสอบเห็นในรายการพร้อมป้ายทดลอง', t.includes('หลักสูตรทดลอง') && t.includes('🧪 เบต้า'));
+check('experiment: ผู้ทดสอบเห็นในรายการพร้อมป้ายทดลอง', t.includes('หลักสูตรทดลอง') && t.includes('เบต้า · '));
 check('experiment: คนอื่นยังเข้าไม่ได้ (404)', (await get('/courses/exp-course/', learner)).status === 404 && (await answer(learner, mA, 1)).status === 404);
 r = await get('/courses/exp-course/exp-b/', tester);
 check('experiment: ผู้ทดสอบเปิดด่านไม่ฟรีได้โดยไม่ต้องซื้อ', r.status === 200 && (await r.text()).includes('B-BODY'));

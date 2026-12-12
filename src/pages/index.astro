@@ -7,6 +7,9 @@ import { env } from 'cloudflare:workers';
 import { listCourses, publishedMissionCounts } from '../lib/courses';
 import { listPosts } from '../lib/ugc';
 import PostGrid from '../components/PostGrid.astro';
+import Icon from '../components/Icon.astro';
+import SectionHead from '../components/SectionHead.astro';
+import { accentFor } from '../lib/icons';
 
 const [courses, counts] = await Promise.all([listCourses(env.DB), publishedMissionCounts(env.DB)]);
 const levelCounts = new Map(
@@ -16,89 +19,106 @@ const featured = await listPosts(env.DB, { featured: true, limit: 6 });
 Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
 ---
 <BaseLayout title="หน้าแรก" description="แล็บลงมือจริงสำหรับเมกเกอร์ — คอร์สเรียน Raspberry Pi Pico 2, ESP32, Raspberry Pi 5 และ Radxa แบบเล่นเกม ทีละด่าน ผ่านด่านเก็บ XP และเหรียญ ใช้เป็นส่วนลดซื้ออุปกรณ์ที่ pwdvisionworks.com">
-  <article class="hero">
-    <div class="status-row">
-      <span class="pulse-dot"></span>
-      <span class="status-label">MAKER LAB · ด่าน 1 เล่นฟรีทุกแล็บ</span>
+  <article class="hero circuit-bg">
+    <div class="hero-text">
+      <div class="status-row">
+        <span class="pulse-dot"></span>
+        <span class="status-label">MAKER LAB · ด่าน 1 เล่นฟรีทุกแล็บ</span>
+      </div>
+      <h1>เล่นบอร์ดให้เป็น <span class="grad-text">ทีละด่าน</span></h1>
+      <p class="lead">
+        แล็บลงมือจริงสำหรับเมกเกอร์ — ไมโครคอนโทรลเลอร์และคอมพิวเตอร์บอร์ดเดียว ตั้งแต่ไฟกะพริบดวงแรกจนถึง Edge AI
+        ผ่านด่านเก็บ XP และเหรียญ ใช้เป็นส่วนลดซื้ออุปกรณ์ที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a>
+      </p>
+      <div class="cta">
+        <a href="/courses/" class="btn btn-primary"><Icon name="play" size={16} /> เข้าแล็บ</a>
+        <a href="/courses/rules/" class="btn btn-secondary"><Icon name="coins" size={16} /> กติกาเหรียญ</a>
+      </div>
+      <p class="coin-box" data-coin-box hidden><Icon name="coins" size={16} /> เหรียญของคุณ: <b data-coin-balance>0</b> เหรียญ (1 เหรียญ = ส่วนลด 1 บาท)</p>
     </div>
-    <h1>เล่นบอร์ดให้เป็น ทีละด่าน</h1>
-    <p class="lead">
-      แล็บลงมือจริงสำหรับเมกเกอร์ — ไมโครคอนโทรลเลอร์และคอมพิวเตอร์บอร์ดเดียว ตั้งแต่ไฟกะพริบดวงแรกจนถึง Edge AI
-      ผ่านด่านเก็บ XP และเหรียญ ใช้เป็นส่วนลดซื้ออุปกรณ์ที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a>
-    </p>
-    <div class="cta">
-      <a href="/courses/" class="btn btn-primary">เข้าแล็บ</a>
-      <a href="/courses/rules/" class="btn btn-secondary">กติกาเหรียญ</a>
-    </div>
-    <p class="coin-box" data-coin-box hidden>เหรียญของคุณ: <b data-coin-balance>0</b> เหรียญ (1 เหรียญ = ส่วนลด 1 บาท)</p>
+    <picture class="hero-mascot">
+      <source srcset="/mascot/owl-320.webp" media="(min-width: 720px)" />
+      <img src="/mascot/owl-160.webp" width="220" height="320" alt="นกฮูกผู้ช่วยประจำแล็บ" fetchpriority="high" />
+    </picture>
   </article>
 
   <section class="courses-home">
-    <div class="eyebrow">LABS</div>
-    <h2 class="section-title">แล็บทั้งหมด</h2>
+    <SectionHead icon="flask" eyebrow="Labs" title="แล็บทั้งหมด" />
     <ol class="cards course-cards">
       {courses.map((c) => {
         const soon = c.status === 'coming_soon';
         const missions = counts.get(c.id) ?? 0;
         const levels = levelCounts.get(c.id) ?? 0;
+        const a = accentFor(c.slug);
+        const style = `--accent:${a.color};--accent-soft:${a.soft}`;
         const body = (
           <>
-            <span class="badge">{soon ? 'เร็ว ๆ นี้' : c.board}</span>
+            <span class="lab-chip"><Icon name={a.icon} size={14} /> {soon ? 'เร็ว ๆ นี้' : c.board}</span>
             <h3>{c.title}</h3>
             {c.summary && <p>{c.summary}</p>}
-            {!soon && missions > 0 && <p class="meta">{levels} ด่าน · {missions} ภารกิจ · {c.kind === 'open' ? 'เล่นฟรีทุกด่าน (XP)' : 'ด่าน 1 เล่นฟรี'}</p>}
+            {!soon && missions > 0 && <p class="meta"><Icon name="map" size={14} /> {levels} ด่าน · {missions} ภารกิจ · {c.kind === 'open' ? 'เล่นฟรีทุกด่าน (XP)' : 'ด่าน 1 เล่นฟรี'}</p>}
+            {!soon && <span class="lab-go">เข้าแล็บ →</span>}
           </>
         );
-        return <li>{soon ? <div class="card soon">{body}</div> : <a href={`/courses/${c.slug}/`} class="card">{body}</a>}</li>;
+        return <li>{soon ? <div class="card lab-card soon" style={style}>{body}</div> : <a href={`/courses/${c.slug}/`} class="card lab-card" style={style}>{body}</a>}</li>;
       })}
     </ol>
   </section>
 
   {featured.length > 0 && (
     <section class="featured-home">
-      <div class="eyebrow">SHOWCASE</div>
-      <h2 class="section-title">ผลงานเด่นจากเมกเกอร์</h2>
+      <SectionHead icon="star" eyebrow="Showcase" title="ผลงานเด่นจากเมกเกอร์" />
       <PostGrid posts={featured} showCourse />
       <p><a href="/showcase/">ดูผลงานทั้งหมด →</a> · <a href="/learners/">ทำเนียบเมกเกอร์</a></p>
     </section>
   )}
 
   <section class="how">
-    <div class="eyebrow">HOW IT WORKS</div>
-    <h2 class="section-title">เล่นอย่างไร</h2>
+    <SectionHead icon="gauge" eyebrow="How it works" title="เล่นอย่างไร" />
     <ol class="cards steps">
-      <li class="card"><h3>1. เลือกแล็บ</h3><p>ด่านแรกเล่นฟรีเมื่อเข้าสู่ระบบ ด่านถัดไปเปิดให้เมกเกอร์ที่ซื้ออุปกรณ์ของแล็บนั้น</p></li>
-      <li class="card"><h3>2. ลงมือทีละภารกิจ</h3><p>อ่าน ทำตาม แล้วผ่านเช็กพอยต์ด้วยค่าที่วัดได้จากบอร์ดจริง</p></li>
-      <li class="card"><h3>3. รับ XP และเหรียญ</h3><p>ด่านยิ่งยากยิ่งได้เหรียญมาก พิชิตแล็บได้สูงสุด 300 เหรียญ</p></li>
-      <li class="card"><h3>4. ใช้เหรียญเป็นส่วนลด</h3><p>ใช้ได้ตั้งแต่เหรียญแรกที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a></p></li>
+      <li class="card step" style="--step:#1f6feb"><span class="step-icon"><Icon name="flask" size={22} /></span><h3>1. เลือกแล็บ</h3><p>ด่านแรกเล่นฟรีเมื่อเข้าสู่ระบบ ด่านถัดไปเปิดให้เมกเกอร์ที่ซื้ออุปกรณ์ของแล็บนั้น</p></li>
+      <li class="card step" style="--step:#0d9488"><span class="step-icon"><Icon name="wrench" size={22} /></span><h3>2. ลงมือทีละภารกิจ</h3><p>อ่าน ทำตาม แล้วผ่านเช็กพอยต์ด้วยค่าที่วัดได้จากบอร์ดจริง</p></li>
+      <li class="card step" style="--step:#7c3aed"><span class="step-icon"><Icon name="zap" size={22} /></span><h3>3. รับ XP และเหรียญ</h3><p>ด่านยิ่งยากยิ่งได้เหรียญมาก พิชิตแล็บได้สูงสุด 300 เหรียญ</p></li>
+      <li class="card step" style="--step:#b45309"><span class="step-icon"><Icon name="coins" size={22} /></span><h3>4. ใช้เหรียญเป็นส่วนลด</h3><p>ใช้ได้ตั้งแต่เหรียญแรกที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a></p></li>
     </ol>
   </section>
 </BaseLayout>
 
 <style>
-  .hero { text-align: center; padding: clamp(2rem, 5vw, 3.5rem) 1rem; background: linear-gradient(180deg, var(--blue-soft) 0%, var(--white) 100%); border-radius: var(--radius-lg); }
-  .status-row { display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 0.75rem; }
-  .pulse-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--blue); animation: pulseDot 2s infinite; }
-  .status-label { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.03em; color: var(--blue); }
+  .hero { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: clamp(2rem, 5vw, 3.5rem) clamp(1.25rem, 4vw, 3rem); border-radius: var(--radius-lg); border: 1px solid var(--blue-border); position: relative; overflow: hidden; }
+  .hero-text { flex: 1; min-width: 0; }
+  .status-row { display: flex; align-items: center; gap: 8px; margin-bottom: 0.75rem; }
+  .pulse-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--mint); animation: pulseDot 2s infinite; }
+  .status-label { display: inline-block; padding: .15rem .65rem; border-radius: 999px; background: #fff; border: 1px solid var(--blue-border); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.03em; color: var(--blue); }
   @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.85); } }
+  .hero h1 { font-size: clamp(2rem, 5vw, 3rem); margin: 0 0 0.5rem; line-height: 1.25; }
+  .grad-text { white-space: nowrap; background: var(--grad-blue); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 1.1rem; color: var(--text-secondary); max-width: 58ch; margin: 0; }
+  .cta { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.25rem; }
+  .cta .btn { display: inline-flex; align-items: center; gap: .4rem; }
+  .coin-box { display: inline-flex; align-items: center; gap: .35rem; margin: 1rem 0 0; padding: .3rem .8rem; border-radius: 999px; background: #fff4d6; border: 1px solid #f0c75e; color: #7a5200; font-weight: 600; }
+  .coin-box[hidden] { display: none; }
+  .hero-mascot { flex: none; }
+  .hero-mascot img { width: clamp(120px, 18vw, 220px); height: auto; filter: drop-shadow(0 12px 22px rgba(30, 58, 110, .22)); }
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-mascot img { animation: owlFloat 4s ease-in-out infinite; }
+    @keyframes owlFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  }
   @media (prefers-reduced-motion: reduce) { .pulse-dot { animation: none; } }
-  .hero h1 { font-size: clamp(2rem, 5vw, 2.75rem); margin: 0 0 0.5rem; }
-  .lead { font-size: 1.1rem; color: var(--text-secondary); max-width: 62ch; margin: 0 auto; }
-  .cta { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; margin-top: 1.25rem; }
-  .coin-box { margin: 1rem 0 0; color: #7a5200; font-weight: 600; }
+  @media (max-width: 640px) { .hero { flex-direction: column-reverse; text-align: center; gap: 1rem; } .status-row, .cta { justify-content: center; } .lead { margin: 0 auto; } .hero-mascot img { width: 104px; } }
 
-  .eyebrow { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.06em; color: var(--blue); }
-  .section-title { font-size: 1.5rem; margin: 0 0 1rem; }
   .courses-home, .how, .featured-home { margin-top: 3rem; }
 
   .cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
   @media (min-width: 640px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (min-width: 1024px) { .course-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  .card { display: block; height: 100%; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.5rem; color: var(--text); }
-  a.card:hover { border-color: var(--blue); color: var(--text); text-decoration: none; }
-  a.card:hover h3 { color: var(--blue); }
-  .card h3 { margin: 0.5rem 0 0.35rem; font-size: 1.15rem; }
+  .card { display: block; height: 100%; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.5rem; color: var(--text); background: #fff; }
+  a.card:hover { border-color: var(--accent, var(--blue)); color: var(--text); text-decoration: none; }
+  a.card:hover h3 { color: var(--accent, var(--blue)); }
+  .card h3 { margin: 0.6rem 0 0.35rem; font-size: 1.15rem; }
   .card p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.95rem; }
-  .card .meta { margin-top: .75rem; font-size: .85rem; color: var(--blue); font-weight: 600; }
+  .card .meta { display: flex; align-items: center; gap: .3rem; margin-top: .75rem; font-size: .85rem; color: var(--accent, var(--blue)); font-weight: 600; }
   .card.soon { opacity: .65; }
+  .step { border-top: 4px solid var(--step); }
+  .step-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; color: var(--step); background: color-mix(in srgb, var(--step) 12%, #fff); }
 </style>
