@@ -9,6 +9,8 @@ interface __BaseEnv_Env {
 	JWT_SECRET: string;
 	SPOKE_SHARED_TOKEN: string;
 	CONTENT_AGENT_TOKEN: string;
+	INTERNAL_API_KEY: string;
+	PIWD: Fetcher;
 }
 declare namespace Cloudflare {
 	interface Env extends __BaseEnv_Env {}

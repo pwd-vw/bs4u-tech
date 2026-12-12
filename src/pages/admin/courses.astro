@@ -1,0 +1,249 @@
+---
+import '../../styles/theme.css';
+import { getSessionUser, isCmsAdmin } from '../../lib/adminAuth';
+import { env } from 'cloudflare:workers';
+export const prerender = false;
+
+const user = await getSessionUser(Astro.request, env);
+if (!user) return Astro.redirect('https://auth.bs4u-tech.com/login?redirect=' + encodeURIComponent(Astro.url.href));
+if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
+---
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Courses Admin | BS4U Tech</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a href="/" class="brand"><span class="mark">⬡</span>BS4U Tech <span class="admin-tag">ADMIN</span></a>
+      <nav class="admin-nav">
+        <a href="/admin/content/">Content</a>
+        <a href="/admin/courses/" aria-current="page">Courses</a>
+        <a href="/admin/stories/">Stories</a>
+        <a href="/admin/media/">Media</a>
+      </nav>
+      <span class="who">{user.name || user.email}</span>
+    </header>
+
+    <main class="container" id="admin-main">
+      <section class="panel">
+        <div class="eyebrow">LMS</div>
+        <h1>หลักสูตร</h1>
+        <p class="hint">หลักสูตร → ด่าน → ภารกิจ · ด่านที่ติ๊ก "ฟรี" สมาชิกทุกคนเรียนได้ ด่านอื่นต้องซื้อสินค้าใน products_json · ภารกิจที่มีผู้เรียนแล้วลบไม่ได้ ให้เปลี่ยนเป็น draft · <a href="/courses/rules/" target="_blank">กติกาเหรียญ</a></p>
+        <div class="row">
+          <label>เลือกหลักสูตร <select id="course-select"></select></label>
+          <button type="button" id="new-course">+ หลักสูตรใหม่</button>
+          <a id="preview" target="_blank">ดูหน้าเว็บ ↗</a>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>ข้อมูลหลักสูตร</h2>
+        <form id="course-form" class="grid">
+          <input type="hidden" name="id" />
+          <label>slug <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
+          <label>ชื่อหลักสูตร <input name="title" required /></label>
+          <label>บอร์ด <input name="board" required /></label>
+          <label>สถานะ <select name="status"><option>draft</option><option>coming_soon</option><option>published</option></select></label>
+          <label>ลำดับ <input name="sort_order" type="number" min="0" /></label>
+          <label>เหรียญจบหลักสูตร <input name="completion_coins" type="number" min="0" max="1000" /></label>
+          <label>XP จบหลักสูตร <input name="completion_xp" type="number" min="0" /></label>
+          <label class="wide">สรุปสั้น <input name="summary" /></label>
+          <label class="wide">คำอธิบาย (Markdown) <textarea name="description_md" rows="3"></textarea></label>
+          <label class="wide">สินค้าที่ปลดล็อก (products_json) <textarea name="products_json" rows="3" class="mono"></textarea></label>
+          <div class="wide actions"><button type="submit">บันทึกหลักสูตร</button><button type="button" class="danger" id="del-course">ลบหลักสูตร</button></div>
+        </form>
+      </section>
+
+      <section class="panel" id="levels-panel">
+        <h2>ด่าน</h2>
+        <div id="levels"></div>
+        <form id="level-form" class="grid">
+          <input type="hidden" name="id" />
+          <label>ลำดับ <input name="order_index" type="number" min="1" required /></label>
+          <label>ชื่อด่าน <input name="title" required /></label>
+          <label><input name="is_free" type="checkbox" /> ฟรีสำหรับสมาชิก</label>
+          <label class="wide">สรุป <input name="summary" /></label>
+          <div class="wide actions"><button type="submit">บันทึกด่าน</button><button type="button" id="new-level">ล้างฟอร์ม (ด่านใหม่)</button></div>
+        </form>
+      </section>
+
+      <section class="panel" id="mission-panel">
+        <h2>ภารกิจ <button type="button" id="new-mission">+ ภารกิจใหม่</button></h2>
+        <div class="table-wrap"><table id="missions"><thead><tr><th>ด่าน</th><th>#</th><th>ชื่อ</th><th>XP</th><th>เหรียญ</th><th>สถานะ</th><th>ผู้เรียน/ผ่าน</th><th></th></tr></thead><tbody></tbody></table></div>
+        <form id="mission-form" class="grid" hidden>
+          <input type="hidden" name="id" />
+          <label>ด่าน <select name="level_id" required></select></label>
+          <label>ลำดับในด่าน <input name="order_index" type="number" min="1" required /></label>
+          <label>slug <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
+          <label>ชื่อภารกิจ <input name="title" required /></label>
+          <label>XP <input name="xp" type="number" min="0" max="1000" /></label>
+          <label>เหรียญ (0–100) <input name="coins" type="number" min="0" max="100" /></label>
+          <label>นาที <input name="minutes" type="number" min="1" /></label>
+          <label>สถานะ <select name="status"><option>draft</option><option>published</option></select></label>
+          <label class="wide">สรุป <input name="summary" /></label>
+          <label class="wide">เนื้อหา (Markdown) <textarea name="body_md" rows="16" class="mono" required></textarea></label>
+          <label class="wide">อุปกรณ์ที่ใช้ (kit_json) <textarea name="kit_json" rows="2" class="mono"></textarea></label>
+          <label class="wide">จุดตรวจ (check_json — เฉลยไม่ถูกส่งไปหน้าเว็บ) <textarea name="check_json" rows="4" class="mono" required></textarea></label>
+          <p class="wide hint">
+            ตัวอย่าง: <code>{'{"type":"choice","question":"…","options":["ก","ข","ค"],"answer":1}'}</code> (answer = ลำดับเริ่ม 0) ·
+            <code>{'{"type":"value","question":"…","accept":["150000000","150mhz"]}'}</code> ·
+            <code>{'{"type":"range","question":"…","unit":"°C","min":5,"max":70}'}</code>
+          </p>
+          <div class="wide actions"><button type="submit">บันทึกภารกิจ</button><button type="button" class="danger" id="del-mission">ลบภารกิจ</button></div>
+        </form>
+      </section>
+
+      <section class="panel" id="grants-panel">
+        <h2>ให้สิทธิ์รายอีเมล</h2>
+        <p class="hint">ผู้ที่ซื้อทางเว็บ pwdvisionworks.com หรือมีใบเสร็จ/ออเดอร์ใน piwd-os ด้วยอีเมลเดียวกับที่ล็อกอิน ได้สิทธิ์อัตโนมัติ — ใช้ส่วนนี้สำหรับผู้ซื้อหน้าร้าน/Shopee/TikTok หรือผู้ที่ใช้อีเมลอื่นตอนสั่งซื้อ</p>
+        <div class="table-wrap"><table id="grants"><thead><tr><th>อีเมล</th><th>หมายเหตุ</th><th>โดย</th><th>เมื่อ</th><th></th></tr></thead><tbody></tbody></table></div>
+        <form id="grant-form" class="grid">
+          <label>อีเมลที่ใช้ล็อกอิน <input name="email" type="email" required /></label>
+          <label class="wide">หมายเหตุ (เช่น เลขที่คำสั่งซื้อ Shopee) <input name="note" maxlength="200" /></label>
+          <div class="wide actions"><button type="submit">ให้สิทธิ์หลักสูตรนี้</button></div>
+        </form>
+      </section>
+    </main>
+
+    <script>
+      type Row = Record<string, any>;
+      let data: { courses: Row[]; levels: Row[]; missions: Row[]; stats: Row[]; grants: Row[] } = { courses: [], levels: [], missions: [], stats: [], grants: [] };
+      let courseId: number | null = null;
+      const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
+      const courseForm = $<HTMLFormElement>('#course-form');
+      const levelForm = $<HTMLFormElement>('#level-form');
+      const missionForm = $<HTMLFormElement>('#mission-form');
+      const el = (tag: string, text = '') => { const n = document.createElement(tag); n.textContent = text; return n; };
+
+      function fill(form: HTMLFormElement, row: Row) {
+        for (const input of Array.from(form.elements) as HTMLInputElement[]) {
+          if (!input.name) continue;
+          const v = row[input.name];
+          if (input.type === 'checkbox') input.checked = v === 1 || v === true;
+          else input.value = v === null || v === undefined ? '' : String(v);
+        }
+      }
+      function read(form: HTMLFormElement): Row {
+        const out: Row = {};
+        for (const input of Array.from(form.elements) as HTMLInputElement[]) {
+          if (!input.name) continue;
+          out[input.name] = input.type === 'checkbox' ? input.checked : input.value;
+        }
+        return out;
+      }
+      async function api(method: string, body?: Row, query = '') {
+        const res = await fetch('/api/admin/courses' + query, {
+          method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined,
+        });
+        if (res.status === 401) { location.href = 'https://auth.bs4u-tech.com/login?redirect=' + encodeURIComponent(location.href); throw new Error('401'); }
+        if (!res.ok) { const d = await res.json().catch(() => null); alert(d?.error || 'ทำรายการไม่สำเร็จ'); throw new Error(String(res.status)); }
+        return res.status === 204 ? null : res.json();
+      }
+
+      async function load() {
+        data = await api('GET');
+        if (courseId === null || !data.courses.some((c) => c.id === courseId)) courseId = data.courses[0]?.id ?? null;
+        render();
+      }
+
+      function render() {
+        const sel = $<HTMLSelectElement>('#course-select');
+        sel.replaceChildren(...data.courses.map((c) => { const o = el('option', `${c.title} (${c.status})`) as HTMLOptionElement; o.value = String(c.id); o.selected = c.id === courseId; return o; }));
+        const course = data.courses.find((c) => c.id === courseId);
+        $<HTMLAnchorElement>('#preview').href = course ? `/courses/${course.slug}/` : '/courses/';
+        if (course) fill(courseForm, course); else courseForm.reset();
+        $('#levels-panel').hidden = $('#mission-panel').hidden = $('#grants-panel').hidden = !course;
+        $('#grants tbody').replaceChildren(...data.grants.filter((g) => g.course_id === courseId).map((g) => {
+          const tr = el('tr');
+          for (const v of [g.email, g.note ?? '', g.created_by ?? '', g.created_at]) tr.append(el('td', String(v)));
+          const td = el('td'); const b = el('button', 'ยกเลิกสิทธิ์') as HTMLButtonElement; b.type = 'button'; b.className = 'danger';
+          b.onclick = async () => { if (!confirm(`ยกเลิกสิทธิ์ของ ${g.email}?`)) return; await api('DELETE', undefined, `?entity=grant&id=${g.course_id}&email=${encodeURIComponent(g.email)}`); load(); };
+          td.append(b); tr.append(td);
+          return tr;
+        }));
+        const levels = data.levels.filter((l) => l.course_id === courseId);
+        $('#levels').replaceChildren(...levels.map((l) => {
+          const b = el('button', `${l.order_index}. ${l.title}${l.is_free ? ' · ฟรี' : ''}`) as HTMLButtonElement;
+          b.type = 'button'; b.className = 'chip'; b.onclick = () => fill(levelForm, l);
+          return b;
+        }));
+        levelForm.reset();
+        const lsel = missionForm.querySelector('select[name=level_id]') as HTMLSelectElement;
+        lsel.replaceChildren(...levels.map((l) => { const o = el('option', `${l.order_index}. ${l.title}`) as HTMLOptionElement; o.value = String(l.id); return o; }));
+        const stats = new Map(data.stats.map((s) => [s.mission_id, s]));
+        const tbody = $('#missions tbody');
+        tbody.replaceChildren(...data.missions.filter((m) => m.course_id === courseId).map((m) => {
+          const tr = el('tr');
+          const lv = levels.find((l) => l.id === m.level_id);
+          const st = stats.get(m.id);
+          for (const v of [lv ? lv.order_index : '?', m.order_index, m.title, m.xp, m.coins, m.status, st ? `${st.learners}/${st.passed}` : '0/0']) tr.append(el('td', String(v)));
+          const td = el('td'); const b = el('button', 'แก้ไข') as HTMLButtonElement; b.type = 'button';
+          b.onclick = () => { fill(missionForm, m); missionForm.hidden = false; missionForm.scrollIntoView({ behavior: 'smooth' }); };
+          td.append(b); tr.append(td);
+          return tr;
+        }));
+      }
+
+      $('#course-select').addEventListener('change', (e) => { courseId = Number((e.target as HTMLSelectElement).value); missionForm.hidden = true; render(); });
+      $('#new-course').addEventListener('click', () => { courseForm.reset(); (courseForm.elements.namedItem('id') as HTMLInputElement).value = ''; courseForm.scrollIntoView(); });
+      courseForm.addEventListener('submit', async (e) => { e.preventDefault(); const r = await api('POST', { entity: 'course', ...read(courseForm) }); courseId = r.id; await load(); alert('บันทึกแล้ว'); });
+      $('#del-course').addEventListener('click', async () => { if (!courseId || !confirm('ลบหลักสูตรนี้ พร้อมด่านและภารกิจทั้งหมด?')) return; await api('DELETE', undefined, `?entity=course&id=${courseId}`); courseId = null; load(); });
+      $('#new-level').addEventListener('click', () => levelForm.reset());
+      levelForm.addEventListener('submit', async (e) => { e.preventDefault(); await api('POST', { entity: 'level', course_id: courseId, ...read(levelForm) }); load(); });
+      $('#new-mission').addEventListener('click', () => {
+        missionForm.reset(); (missionForm.elements.namedItem('id') as HTMLInputElement).value = '';
+        fill(missionForm, { xp: 10, coins: 5, status: 'draft', kit_json: '[]', check_json: '{"type":"choice","question":"","options":["",""],"answer":0}' });
+        missionForm.hidden = false; missionForm.scrollIntoView();
+      });
+      missionForm.addEventListener('submit', async (e) => { e.preventDefault(); const r = await api('POST', { entity: 'mission', ...read(missionForm) }); await load(); fill(missionForm, data.missions.find((m) => m.id === r.id) ?? {}); alert('บันทึกแล้ว'); });
+      $('#del-mission').addEventListener('click', async () => {
+        const id = (missionForm.elements.namedItem('id') as HTMLInputElement).value;
+        if (!id || !confirm('ลบภารกิจนี้?')) return;
+        await api('DELETE', undefined, `?entity=mission&id=${id}`); missionForm.hidden = true; load();
+      });
+      const grantForm = $<HTMLFormElement>('#grant-form');
+      grantForm.addEventListener('submit', async (e) => { e.preventDefault(); await api('POST', { entity: 'grant', course_id: courseId, ...read(grantForm) }); grantForm.reset(); load(); });
+      load();
+    </script>
+
+    <style is:global>
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      body { margin: 0; background: var(--surface-alt); color: var(--text); font-family: var(--font-ui); line-height: 1.6; }
+      .topbar { display: flex; align-items: center; gap: 1.5rem; padding: .9rem 1.5rem; background: var(--white); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+      .brand { font-weight: 700; color: inherit; text-decoration: none; display: flex; gap: .5rem; align-items: center; }
+      .admin-tag { font-family: var(--font-data); font-size: .8rem; color: var(--amber); border: 1px solid var(--amber); border-radius: var(--radius-sm); padding: 0 .4rem; }
+      .admin-nav { display: flex; gap: 1rem; }
+      .admin-nav a { color: var(--text-secondary); font-size: .9rem; }
+      .admin-nav a[aria-current] { color: var(--blue); font-weight: 600; }
+      .who { margin-left: auto; font-size: .85rem; color: var(--text-secondary); }
+      .container { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+      .panel { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; }
+      .panel h1, .panel h2 { margin: 0 0 .75rem; font-size: 1.2rem; }
+      .eyebrow { font-family: var(--font-data); font-size: .8rem; letter-spacing: .15em; color: var(--text-secondary); }
+      .hint { font-size: .85rem; color: var(--text-secondary); }
+      .row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem 1rem; margin-top: 1rem; }
+      .grid label { display: flex; flex-direction: column; font-size: .85rem; color: var(--text-secondary); gap: .2rem; }
+      .grid .wide { grid-column: 1 / -1; }
+      input, select, textarea { font: inherit; padding: .4rem .55rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--text); background: var(--white); }
+      input[type=checkbox] { width: auto; }
+      .mono { font-family: var(--font-data); font-size: .85rem; }
+      button { font: inherit; font-size: .85rem; padding: .4rem .9rem; border-radius: var(--radius-sm); border: 1px solid var(--blue-border); background: var(--blue-soft); color: var(--blue); cursor: pointer; }
+      button[type=submit] { background: var(--blue); color: #fff; border-color: var(--blue); }
+      button.danger { border-color: var(--red-dim); color: var(--red); background: var(--white); }
+      .actions { display: flex; gap: .5rem; }
+      .chip { margin: 0 .4rem .4rem 0; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+      th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border); }
+      code { background: var(--surface-alt); padding: 0 .3rem; border-radius: 4px; font-size: .8rem; }
+    </style>
+  </body>
+</html>

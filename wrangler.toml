@@ -39,6 +39,12 @@ binding = "DB"
 database_name = "bs4u-tech-cms"
 database_id = "1d8f19c1-4a0e-463e-930c-61a4fecd1e20"
 
+# LMS ระยะ 2 — เรียก piwd-os (กระเป๋าเหรียญ + สิทธิ์จากการซื้อ) ผ่าน Service Binding
+# ต้องตั้ง secret INTERNAL_API_KEY ให้ตรงกับของ piwd-os ด้วย (ดู src/lib/piwd.ts)
+[[services]]
+binding = "PIWD"
+service = "piwd-os"
+
 # Public base URL that serves objects from the R2 bucket above (R2 custom domain)
 [vars]
 MEDIA_PUBLIC_BASE_URL = "https://asset.bs4u-tech.com"
@@ -47,3 +53,4 @@ MEDIA_PUBLIC_BASE_URL = "https://asset.bs4u-tech.com"
 #   npx wrangler secret put JWT_SECRET          (shared with bs4u-auth — CMS admin session)
 #   npx wrangler secret put SPOKE_SHARED_TOKEN   (Spoke -> Hub story submission)
 #   npx wrangler secret put CONTENT_AGENT_TOKEN  (external AI-agent -> Hub draft content submission)
+#   npx wrangler secret put INTERNAL_API_KEY     (same value as piwd-os — LMS coins/entitlements via PIWD binding)

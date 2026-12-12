@@ -15,6 +15,9 @@ interface CloudflareEnv {
   // creation only (always lands as status='draft') — separate from ADMIN_TOKEN/
   // JWT_SECRET/SPOKE_SHARED_TOKEN so it can be revoked independently.
   CONTENT_AGENT_TOKEN: string;
+  // LMS ระยะ 2 — piwd-os (Service Binding) + shared secret ของ /internal/* (src/lib/piwd.ts)
+  PIWD: Fetcher;
+  INTERNAL_API_KEY: string;
 }
 
 declare global {

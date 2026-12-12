@@ -1,0 +1,172 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { getSessionUser, isCmsAdmin } from '../../../lib/adminAuth';
+import {
+  canView, getCourse, getCourseTree, getPassedMissionIds, hasPaidAccess, parseCheck, parseJsonArray, productHref, publicCheck, type ProductRef,
+} from '../../../lib/courses';
+import { renderArticle } from '../../../lib/content';
+export const prerender = false;
+
+const user = await getSessionUser(Astro.request, env);
+const course = await getCourse(env.DB, Astro.params.course!);
+if (!course || !canView(course, user)) return new Response(null, { status: 404, statusText: 'Not found' });
+const admin = !!user && isCmsAdmin(user);
+const { levels, missions } = await getCourseTree(env.DB, course.id, admin);
+const idx = missions.findIndex((m) => m.slug === Astro.params.mission);
+if (idx < 0) return new Response(null, { status: 404, statusText: 'Not found' });
+const mission = missions[idx];
+const level = levels.find((l) => l.id === mission.level_id)!;
+const open = !!level.is_free || (await hasPaidAccess(env.DB, user, course));
+const passed = user ? await getPassedMissionIds(env.DB, user.id, course.id) : new Set<number>();
+const prev = idx > 0 ? missions[idx - 1] : null;
+const next = missions[idx + 1] ?? null;
+const prevDone = !prev || passed.has(prev.id);
+const isPassed = passed.has(mission.id);
+const check = parseCheck(mission.check_json);
+const pub = check ? publicCheck(check) : null;
+const kit = parseJsonArray<ProductRef>(mission.kit_json).filter((k) => k && typeof k.slug === 'string' && typeof k.name === 'string');
+const { html } = open ? renderArticle(mission.body_md, mission.title) : { html: '' };
+const courseHref = `/courses/${course.slug}/`;
+const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent(`https://www.bs4u-tech.com${courseHref}${mission.slug}/`)}`;
+if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
+if (!open) Astro.response.status = 403;
+---
+<BaseLayout title={`${mission.title} — ${course.board}`} description={mission.summary ?? course.title}>
+  <article class="mission">
+    <p class="eyebrow"><a href="/courses/">หลักสูตร</a> · <a href={courseHref}>{course.title}</a> · {level.title}</p>
+    <h1>{mission.title}</h1>
+    <p class="meta">
+      ภารกิจ {idx + 1}/{missions.length} · +{mission.xp} XP · +{mission.coins} เหรียญ{mission.minutes ? ` · ประมาณ ${mission.minutes} นาที` : ''}
+      {isPassed && <span class="done">✓ ผ่านแล้ว</span>}
+    </p>
+
+    {!open ? (
+      <div class="locked">
+        <p><strong>🔒 ภารกิจนี้อยู่ในด่านสำหรับผู้ซื้อสินค้า</strong></p>
+        <p>ซื้อสินค้าที่ร่วมรายการของหลักสูตร แล้วเข้าสู่ระบบด้วยอีเมลเดียวกับที่ใช้สั่งซื้อ — <a href={courseHref}>ดูรายการสินค้า</a></p>
+      </div>
+    ) : (
+      <>
+        {kit.length > 0 && (
+          <aside class="kit">
+            <strong>อุปกรณ์ที่ใช้</strong>
+            <ul>{kit.map((k) => <li><a href={productHref(k.slug)} rel="noopener">{k.name}</a></li>)}</ul>
+          </aside>
+        )}
+        <div class="prose" set:html={html} />
+
+        <section class="checkpoint" aria-labelledby="cp-title">
+          <h2 id="cp-title">จุดตรวจ</h2>
+          {!pub ? (
+            <p class="muted">จุดตรวจของภารกิจนี้ยังไม่พร้อม</p>
+          ) : (
+            <form id="cp-form" data-mission={mission.id} data-next={next ? `${courseHref}${next.slug}/` : courseHref}>
+              <p class="q">{pub.question}</p>
+              {pub.type === 'choice' ? (
+                <div class="options">
+                  {pub.options.map((o, i) => (
+                    <label><input type="radio" name="answer" value={i} required /> {o}</label>
+                  ))}
+                </div>
+              ) : (
+                <label class="value">
+                  <input type="text" name="answer" maxlength="200" required placeholder={pub.placeholder ?? ''} inputmode={pub.type === 'range' ? 'decimal' : undefined} />
+                  {pub.unit && <span>{pub.unit}</span>}
+                </label>
+              )}
+              {!user ? (
+                <p><a class="btn" href={loginHref}>เข้าสู่ระบบเพื่อส่งคำตอบ</a></p>
+              ) : isPassed ? (
+                <p class="ok">คุณผ่านภารกิจนี้แล้ว {next && <a href={`${courseHref}${next.slug}/`}>ไปภารกิจถัดไป →</a>}</p>
+              ) : !prevDone ? (
+                <p class="warn">ต้องผ่านภารกิจ <a href={`${courseHref}${prev!.slug}/`}>{prev!.title}</a> ก่อน จึงจะส่งคำตอบได้</p>
+              ) : (
+                <button type="submit" class="btn">ส่งคำตอบ</button>
+              )}
+              <div id="cp-result" role="status" aria-live="polite"></div>
+            </form>
+          )}
+        </section>
+      </>
+    )}
+
+    <nav class="pn">
+      {prev ? <a href={`${courseHref}${prev.slug}/`}>← {prev.title}</a> : <span></span>}
+      <a href={courseHref}>☰ แผนที่ด่าน</a>
+      {next ? <a href={`${courseHref}${next.slug}/`}>{next.title} →</a> : <span></span>}
+    </nav>
+  </article>
+</BaseLayout>
+
+<script>
+  const form = document.getElementById('cp-form') as HTMLFormElement | null;
+  const out = document.getElementById('cp-result');
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!out) return;
+    const btn = form.querySelector('button[type=submit]') as HTMLButtonElement | null;
+    const fd = new FormData(form);
+    const raw = fd.get('answer');
+    const radio = form.querySelector('input[type=radio]') !== null;
+    const answer = radio ? Number(raw) : String(raw ?? '');
+    if (btn) btn.disabled = true;
+    out.className = '';
+    out.textContent = 'กำลังตรวจ…';
+    try {
+      const res = await fetch('/api/courses/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mission_id: Number(form.dataset.mission), answer }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        out.className = 'warn';
+        out.textContent = data.error || 'ส่งคำตอบไม่สำเร็จ';
+      } else if (data.passed) {
+        out.className = 'ok';
+        const parts = [data.already ? 'ผ่านแล้ว' : `ถูกต้อง! +${data.xp} XP · +${data.coins} เหรียญ`];
+        if (data.courseCompleted) parts.push(`จบหลักสูตร! โบนัส +${data.bonusCoins} เหรียญ`);
+        out.textContent = parts.join(' · ') + ' ';
+        const a = document.createElement('a');
+        a.href = data.nextHref || form.dataset.next || '/courses/';
+        a.textContent = data.nextHref ? 'ไปภารกิจถัดไป →' : 'กลับแผนที่ด่าน →';
+        out.appendChild(a);
+        return; // ไม่เปิดปุ่มซ้ำ
+      } else {
+        out.className = 'warn';
+        out.textContent = 'ยังไม่ถูก ลองทบทวนเนื้อหาแล้วตอบใหม่';
+      }
+    } catch {
+      out.className = 'warn';
+      out.textContent = 'เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง';
+    }
+    if (btn) btn.disabled = false;
+  });
+</script>
+
+<style>
+  .mission { max-width: var(--measure); }
+  .eyebrow { font-size: .85rem; font-weight: 600; color: var(--blue); margin-bottom: .25rem; }
+  .mission h1 { margin: 0 0 .25rem; }
+  .meta { color: var(--text-secondary); font-size: .9rem; }
+  .done { margin-left: .5rem; color: var(--green); font-weight: 700; }
+  .locked { background: var(--surface-alt); border: 1px dashed var(--blue-border); border-radius: var(--radius-md); padding: 1rem 1.25rem; }
+  .kit { float: right; margin: 0 0 1rem 1.5rem; max-width: 18rem; background: var(--blue-soft); border: 1px solid var(--blue-border); border-radius: var(--radius-md); padding: .75rem 1rem; font-size: .9rem; }
+  .kit ul { margin: .4rem 0 0; padding-left: 1.1rem; }
+  @media (max-width: 720px) { .kit { float: none; margin: 0 0 1rem; max-width: none; } }
+  .checkpoint { clear: both; margin-top: 2rem; border: 2px solid var(--blue-border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; background: var(--blue-soft); }
+  .checkpoint h2 { margin: 0 0 .5rem; font-size: 1.15rem; }
+  .q { font-weight: 600; }
+  .options { display: grid; gap: .4rem; margin-bottom: .75rem; }
+  .options label { display: flex; gap: .5rem; align-items: center; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .45rem .7rem; cursor: pointer; }
+  .value { display: flex; gap: .5rem; align-items: center; margin-bottom: .75rem; }
+  .value input { padding: .45rem .6rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font: inherit; min-width: 14rem; }
+  .btn { display: inline-block; background: var(--blue); color: #fff; padding: .55rem 1.1rem; border-radius: var(--radius-md); border: 0; text-decoration: none; font: inherit; font-weight: 600; cursor: pointer; }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  #cp-result { margin-top: .5rem; }
+  .ok { color: var(--green); font-weight: 600; }
+  .warn { color: var(--red); }
+  .muted { color: var(--text-secondary); }
+  .pn { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: .9rem; }
+</style>

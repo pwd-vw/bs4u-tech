@@ -1,0 +1,90 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { getSessionUser } from '../../lib/adminAuth';
+import { getLearnerStats, listCourses, passedCountByCourse, publishedMissionCounts } from '../../lib/courses';
+import { getWalletBalance, syncRewards, type PiwdEnv } from '../../lib/piwd';
+export const prerender = false;
+
+const user = await getSessionUser(Astro.request, env);
+const courses = await listCourses(env.DB);
+const totals = await publishedMissionCounts(env.DB);
+const stats = user ? await getLearnerStats(env.DB, user.id) : null;
+const passed = user ? await passedCountByCourse(env.DB, user.id) : new Map<number, number>();
+// ส่งเหรียญที่ค้างส่ง (ถ้ามี) แล้วอ่านยอดจริงจากกระเป๋าใน piwd-os — ไม่พร้อมใช้ยอดสะสมในเครื่องแทน
+if (user) await syncRewards(env as PiwdEnv, env.DB, user.id).catch(() => 0);
+const wallet = user ? await getWalletBalance(env as PiwdEnv, user.id) : null;
+const fmtDate = (ts: string) => new Date(ts.replace(' ', 'T') + 'Z').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Bangkok' });
+if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
+const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent('https://www.bs4u-tech.com/courses/')}`;
+---
+<BaseLayout title="หลักสูตร" description="เรียนใช้งานบอร์ด Raspberry Pi Pico, ESP32, Raspberry Pi 5 และ Radxa แบบเกม ทีละด่าน ผ่านด่านรับเหรียญเป็นส่วนลดซื้ออุปกรณ์">
+  <h1>หลักสูตร — เรียนบอร์ดแบบเล่นเกม</h1>
+  <p class="page-intro">
+    ทดลองทีละภารกิจ จากไฟกะพริบดวงแรกไปจนถึงโปรเจกต์จริง ผ่านภารกิจแล้วได้ XP และเหรียญ
+    ใช้เหรียญเป็นส่วนลดซื้ออุปกรณ์ที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a>
+    — <a href="/courses/rules/">อ่านกติกาเหรียญ</a>
+  </p>
+
+  {stats ? (
+    <>
+    <div class="stats" aria-label="สถิติของฉัน">
+      <div><span class="n">{stats.level}</span><span class="l">เลเวล</span></div>
+      <div><span class="n">{stats.xp.toLocaleString('th-TH')}</span><span class="l">XP</span></div>
+      {wallet ? (
+        <div><span class="n">{wallet.balance.toLocaleString('th-TH')}</span><span class="l">เหรียญในกระเป๋า</span></div>
+      ) : (
+        <div><span class="n">{stats.coins.toLocaleString('th-TH')}</span><span class="l">เหรียญสะสม</span></div>
+      )}
+    </div>
+    {wallet?.nextExpiry && <p class="muted small">{wallet.nextExpiry.coins.toLocaleString('th-TH')} เหรียญจะหมดอายุ {fmtDate(wallet.nextExpiry.at)}</p>}
+    </>
+  ) : (
+    <p class="login-hint">ด่าน 1 ของทุกหลักสูตรเรียนฟรีสำหรับสมาชิก — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อเก็บความคืบหน้าและเหรียญ</p>
+  )}
+
+  <ol class="card-grid courses">
+    {courses.map((c) => {
+      const total = totals.get(c.id) ?? 0;
+      const done = passed.get(c.id) ?? 0;
+      const soon = c.status !== 'published';
+      return (
+        <li>
+          {soon ? (
+            <div class="link-card soon">
+              <span class="badge">เร็ว ๆ นี้</span>
+              <strong class="card-title">{c.title}</strong>
+              {c.summary && <span class="card-desc">{c.summary}</span>}
+            </div>
+          ) : (
+            <a href={`/courses/${c.slug}/`} class="link-card">
+              <span class="badge">{c.board}</span>
+              <strong class="card-title">{c.title}</strong>
+              {c.summary && <span class="card-desc">{c.summary}</span>}
+              {user && total > 0 && (
+                <span class="progress" aria-label={`ผ่านแล้ว ${done} จาก ${total} ภารกิจ`}>
+                  <span class="bar"><span style={`width:${Math.round((done / total) * 100)}%`}></span></span>
+                  {done}/{total}
+                </span>
+              )}
+            </a>
+          )}
+        </li>
+      );
+    })}
+  </ol>
+</BaseLayout>
+
+<style>
+  .stats { display: flex; gap: 1rem; margin: 1rem 0 2rem; flex-wrap: wrap; }
+  .stats > div { border: 1px solid var(--border); border-radius: var(--radius-md); padding: .75rem 1.25rem; min-width: 7rem; background: var(--blue-soft); }
+  .stats .n { display: block; font-size: 1.5rem; font-weight: 700; color: var(--heading); }
+  .stats .l { font-size: .85rem; color: var(--text-secondary); }
+  .login-hint { background: var(--blue-soft); border: 1px solid var(--blue-border); border-radius: var(--radius-md); padding: .75rem 1rem; }
+  .courses .soon { opacity: .65; }
+  .muted { color: var(--text-secondary); }
+  .small { font-size: .85rem; margin-top: -1.25rem; }
+  .progress { display: flex; align-items: center; gap: .5rem; font-size: .85rem; color: var(--text-secondary); margin-top: .5rem; }
+  .bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--green); }
+</style>

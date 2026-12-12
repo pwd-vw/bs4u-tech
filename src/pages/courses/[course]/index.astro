@@ -1,0 +1,105 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { getSessionUser, isCmsAdmin } from '../../../lib/adminAuth';
+import {
+  canView, getCourse, getCourseTree, getPassedMissionIds, hasPaidAccess, parseJsonArray, productHref, type ProductRef,
+} from '../../../lib/courses';
+import { renderMarkdown } from '../../../lib/content';
+export const prerender = false;
+
+const user = await getSessionUser(Astro.request, env);
+const course = await getCourse(env.DB, Astro.params.course!);
+if (!course || !canView(course, user)) return new Response(null, { status: 404, statusText: 'Not found' });
+const admin = !!user && isCmsAdmin(user);
+const { levels, missions } = await getCourseTree(env.DB, course.id, admin);
+const passed = user ? await getPassedMissionIds(env.DB, user.id, course.id) : new Set<number>();
+const paid = await hasPaidAccess(env.DB, user, course);
+const products = parseJsonArray<ProductRef>(course.products_json).filter((p) => p && typeof p.slug === 'string' && typeof p.name === 'string');
+if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
+// ภารกิจถัดไปที่ควรทำ = ภารกิจแรกที่ยังไม่ผ่าน
+const nextMission = missions.find((m) => !passed.has(m.id));
+// กล่อง "ปลดล็อก" แสดงครั้งเดียวที่ด่านล็อกด่านแรก
+const firstLockedId = paid ? null : levels.find((l) => !l.is_free)?.id ?? null;
+const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent(`https://www.bs4u-tech.com/courses/${course.slug}/`)}`;
+---
+<BaseLayout title={course.title} description={course.summary ?? `หลักสูตร ${course.board}`}>
+  <p class="eyebrow"><a href="/courses/">หลักสูตร</a> · {course.board}</p>
+  <h1>{course.title}</h1>
+  {course.summary && <p class="page-intro">{course.summary}</p>}
+  {course.status !== 'published' && <p class="notice">ตัวอย่างสำหรับแอดมิน — หลักสูตรนี้ยังไม่เผยแพร่ ({course.status})</p>}
+  {course.description_md && <div class="prose" set:html={renderMarkdown(course.description_md)} />}
+
+  {!user && <p class="login-hint">ด่าน 1 เรียนฟรีสำหรับสมาชิก — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อส่งคำตอบ เก็บความคืบหน้าและเหรียญ</p>}
+  {user && nextMission && (
+    <p><a class="btn" href={`/courses/${course.slug}/${nextMission.slug}/`}>{passed.size ? 'เรียนต่อ' : 'เริ่มภารกิจแรก'}: {nextMission.title} →</a></p>
+  )}
+
+  <ol class="levels">
+    {levels.map((l) => {
+      const items = missions.filter((m) => m.level_id === l.id);
+      const open = !!l.is_free || paid;
+      const done = items.filter((m) => passed.has(m.id)).length;
+      return (
+        <li class:list={['level', { locked: !open }]}>
+          <header>
+            <h2>{l.title}</h2>
+            <span class="tag">{l.is_free ? 'ฟรีสำหรับสมาชิก' : open ? 'ปลดล็อกแล้ว' : '🔒 สำหรับผู้ซื้อสินค้า'}</span>
+            {items.length > 0 && user && <span class="count">{done}/{items.length}</span>}
+          </header>
+          {l.summary && <p class="muted">{l.summary}</p>}
+          {items.length === 0 ? (
+            <p class="muted">กำลังจัดทำเนื้อหา</p>
+          ) : (
+            <ol class="missions">
+              {items.map((m) => (
+                <li class:list={[{ passed: passed.has(m.id) }]}>
+                  <span class="state" aria-hidden="true">{passed.has(m.id) ? '✓' : open ? '○' : '🔒'}</span>
+                  {open ? <a href={`/courses/${course.slug}/${m.slug}/`}>{m.title}</a> : <span>{m.title}</span>}
+                  {m.status !== 'published' && <span class="tag">draft</span>}
+                  <span class="reward">+{m.xp} XP · +{m.coins} เหรียญ</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {l.id === firstLockedId && (
+            <div class="unlock">
+              <strong>ปลดล็อกด่านนี้:</strong> ซื้อสินค้าที่ร่วมรายการ แล้วเข้าสู่ระบบด้วยอีเมลเดียวกับที่ใช้สั่งซื้อ — ระบบตรวจจากประวัติการซื้อให้อัตโนมัติ
+              {products.length > 0 && (
+                <ul>
+                  {products.map((p) => <li><a href={productHref(p.slug)} rel="noopener">{p.name}</a></li>)}
+                </ul>
+              )}
+              <p class="muted small">ซื้อหน้าร้าน ทาง Shopee/TikTok หรือใช้อีเมลอื่นตอนสั่งซื้อ? แจ้งเลขที่คำสั่งซื้อและอีเมลที่ใช้ล็อกอินกับร้าน เราเปิดสิทธิ์ให้</p>
+            </div>
+          )}
+        </li>
+      );
+    })}
+  </ol>
+  <p class="muted small">จบทุกด่านรับโบนัส +{course.completion_coins} เหรียญ · <a href="/courses/rules/">กติกาเหรียญ</a></p>
+</BaseLayout>
+
+<style>
+  .eyebrow { font-size: .85rem; font-weight: 600; color: var(--blue); margin-bottom: .25rem; }
+  .notice { background: #fff7e0; border: 1px solid var(--amber-dim); padding: .5rem .75rem; border-radius: var(--radius-sm); }
+  .login-hint { background: var(--blue-soft); border: 1px solid var(--blue-border); border-radius: var(--radius-md); padding: .75rem 1rem; }
+  .btn { display: inline-block; background: var(--blue); color: #fff; padding: .6rem 1.1rem; border-radius: var(--radius-md); text-decoration: none; font-weight: 600; }
+  .btn:hover { background: var(--blue-hover); }
+  .levels { list-style: none; padding: 0; display: grid; gap: 1rem; max-width: 60rem; }
+  .level { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; }
+  .level.locked { background: var(--surface-alt); }
+  .level header { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+  .level h2 { font-size: 1.15rem; margin: 0; }
+  .tag { font-size: .75rem; border: 1px solid var(--border-strong); border-radius: 999px; padding: .1rem .5rem; color: var(--text-secondary); }
+  .count { margin-left: auto; font-size: .85rem; color: var(--text-secondary); }
+  .missions { list-style: none; padding: 0; margin: .5rem 0 0; }
+  .missions li { display: flex; align-items: center; gap: .6rem; padding: .4rem 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+  .missions .state { width: 1.25rem; text-align: center; color: var(--text-secondary); }
+  .missions li.passed .state { color: var(--green); font-weight: 700; }
+  .reward { margin-left: auto; font-size: .8rem; color: var(--text-secondary); }
+  .unlock { margin-top: .75rem; background: var(--white); border: 1px dashed var(--blue-border); border-radius: var(--radius-md); padding: .75rem 1rem; }
+  .unlock ul { margin: .4rem 0; }
+  .muted { color: var(--text-secondary); }
+  .small { font-size: .85rem; }
+</style>

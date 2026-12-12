@@ -38,10 +38,17 @@ try {
   }
 
   const envFile = path.join(tmp, 'test.vars');
-  fs.writeFileSync(envFile, 'JWT_SECRET=local-test-jwt-secret\nSPOKE_SHARED_TOKEN=test-spoke-token\nCONTENT_AGENT_TOKEN=test-agent-token\n');
+  // piwd-os จำลอง (courses.mjs เปิดที่พอร์ต port+2) — ไม่มี Service Binding ในการทดสอบ จึงเรียกผ่าน PIWD_INTERNAL_URL
+  fs.writeFileSync(envFile, `JWT_SECRET=local-test-jwt-secret\nSPOKE_SHARED_TOKEN=test-spoke-token\nCONTENT_AGENT_TOKEN=test-agent-token\nINTERNAL_API_KEY=test-internal-key\nPIWD_INTERNAL_URL=http://127.0.0.1:${Number(port) + 2}\n`);
+  // ตัด services (PIWD → piwd-os) ออกจาก config ทดสอบ — เก็บไว้ข้าง config จริงเพื่อให้ path สัมพัทธ์ยังถูก
+  const cfgPath = path.join(repo, 'dist/server/wrangler.json');
+  const testCfg = path.join(repo, 'dist/server/wrangler.test.json');
+  const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+  delete cfg.services;
+  fs.writeFileSync(testCfg, JSON.stringify(cfg));
   server = spawn(
     'npx',
-    ['wrangler', 'dev', '--local', '--config', 'dist/server/wrangler.json', '--persist-to', state, '--env-file', envFile, '--port', port, '--inspector-port', String(Number(port) + 1000)],
+    ['wrangler', 'dev', '--local', '--config', 'dist/server/wrangler.test.json', '--persist-to', state, '--env-file', envFile, '--port', port, '--inspector-port', String(Number(port) + 1000)],
     { cwd: repo, detached: true, stdio: 'ignore' }
   );
   let ready = false;
@@ -55,8 +62,8 @@ try {
   const renderer = path.join(tmp, 'content.mjs');
   await build({ entryPoints: [path.join(repo, 'src/lib/content.ts')], bundle: true, format: 'esm', platform: 'node', outfile: renderer, logLevel: 'error' });
 
-  const env = { ...process.env, SEC_BASE_URL: base, SEC_STATE_DIR: state };
-  for (const [name, args] of [['content & media', ['content.mjs', pathToFileURL(renderer).href]], ['stories', ['stories.mjs']]]) {
+  const env = { ...process.env, SEC_BASE_URL: base, SEC_STATE_DIR: state, SEC_PIWD_PORT: String(Number(port) + 2) };
+  for (const [name, args] of [['content & media', ['content.mjs', pathToFileURL(renderer).href]], ['stories', ['stories.mjs']], ['courses (LMS)', ['courses.mjs']]]) {
     console.log(`\n===== ${name}`);
     const code = await new Promise((resolve) => {
       spawn(process.execPath, [path.join(dir, args[0]), ...args.slice(1)], { cwd: repo, env, stdio: 'inherit' }).on('exit', resolve);
