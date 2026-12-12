@@ -11,6 +11,9 @@ import PostGrid from '../../../components/PostGrid.astro';
 import PostForm from '../../../components/PostForm.astro';
 import { listPosts } from '../../../lib/ugc';
 import { safeHttpsUrl } from '../../../lib/safeUrl';
+import Icon from '../../../components/Icon.astro';
+import SectionHead from '../../../components/SectionHead.astro';
+import { accentFor } from '../../../lib/icons';
 export const prerender = false;
 
 const user = await getSessionUser(Astro.request, env);
@@ -43,26 +46,41 @@ const courseHref = `/courses/${course.slug}/`;
 const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent(`https://www.bs4u-tech.com${courseHref}${mission.slug}/`)}`;
 if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
 if (!open) Astro.response.status = 403;
+const accent = accentFor(course.slug);
+const accentStyle = `--accent:${accent.color};--accent-soft:${accent.soft}`;
+// แถบความคืบหน้าของด่านนี้ (ช่องละภารกิจ) · ภารกิจสุดท้ายของด่าน = บอส (เหรียญ ×2)
+const levelMissions = missions.filter((m) => m.level_id === level.id);
+const isBoss = levelMissions.length > 1 && levelMissions.at(-1)?.id === mission.id;
+const lcdIdle = isPassed ? 'PASS' : 'READY';
 ---
 <BaseLayout title={mission.seo_title || `${mission.title} — ${course.board}`} description={mission.seo_description || mission.summary || course.title} keywords={mission.tags} jsonLd={faqJsonLd}>
-  <article class="mission">
+  <article class="mission" style={accentStyle}>
     <p class="eyebrow"><a href="/courses/">แล็บ</a> · <a href={courseHref}>{course.title}</a> · {level.title}</p>
     <h1>{mission.title}</h1>
-    <p class="meta">
-      ภารกิจ {idx + 1}/{missions.length} · +{mission.xp} XP · {coins > 0 ? `+${coins} เหรียญ` : ''}{coins > 0 && course.status === 'experiment' ? ' (เบต้า)' : ''}{mission.minutes ? ` · ประมาณ ${mission.minutes} นาที` : ''}
-      {isPassed && <span class="done">✓ ผ่านแล้ว</span>}
-    </p>
+    <ul class="chips">
+      <li class="c-step"><Icon name="map" size={14} /> ภารกิจ {idx + 1}/{missions.length}</li>
+      {isBoss && <li class="c-boss"><Icon name="star" size={14} /> บอสท้ายด่าน</li>}
+      <li class="c-xp"><Icon name="zap" size={14} /> +{mission.xp} XP</li>
+      {coins > 0 && <li class="c-coin"><Icon name="coins" size={14} /> +{coins} เหรียญ{course.status === 'experiment' ? ' (เบต้า)' : ''}</li>}
+      {mission.minutes ? <li><Icon name="gauge" size={14} /> ประมาณ {mission.minutes} นาที</li> : null}
+      {isPassed && <li class="c-done"><Icon name="check" size={14} stroke={3} /> ผ่านแล้ว</li>}
+    </ul>
+    {levelMissions.length > 1 && (
+      <ol class="seg" aria-label={`${level.title}: ผ่านแล้ว ${levelMissions.filter((m) => passed.has(m.id)).length} จาก ${levelMissions.length} ภารกิจ`}>
+        {levelMissions.map((m) => <li class:list={{ on: passed.has(m.id), here: m.id === mission.id }} title={m.title}></li>)}
+      </ol>
+    )}
 
     {!open ? (
       <div class="locked">
-        <p><strong>🔒 ภารกิจนี้อยู่ในด่านสำหรับผู้ซื้อสินค้า</strong></p>
+        <p><strong><Icon name="lock" size={16} /> ภารกิจนี้อยู่ในด่านสำหรับผู้ซื้อสินค้า</strong></p>
         <p>ซื้ออุปกรณ์ของแล็บนี้ แล้วเข้าสู่ระบบด้วยอีเมลเดียวกับที่ใช้สั่งซื้อ — <a href={courseHref}>ดูรายการสินค้า</a></p>
       </div>
     ) : (
       <>
         {kit.length > 0 && (
           <aside class="kit">
-            <strong>อุปกรณ์ที่ใช้</strong>
+            <strong><Icon name="wrench" size={16} /> อุปกรณ์ที่ใช้</strong>
             <ul>{kit.map((k) => <li><a href={productHref(k.slug)} rel="noopener">{k.name}</a></li>)}</ul>
           </aside>
         )}
@@ -70,44 +88,66 @@ if (!open) Astro.response.status = 403;
         <div class="prose" set:html={html} />
         <FaqSection items={faqItems} />
 
-        <section class="checkpoint" aria-labelledby="cp-title">
-          <h2 id="cp-title">เช็กพอยต์</h2>
+        <section class="checkpoint" aria-labelledby="cp-title" data-state={isPassed ? 'pass' : 'idle'}>
+          <div class="meter-top">
+            <h2 id="cp-title"><Icon name="gauge" size={20} /> เช็กพอยต์</h2>
+            <span class="jacks" aria-hidden="true"><i class="j-com"></i><i class="j-v"></i></span>
+          </div>
           {!pub ? (
-            <p class="muted">เช็กพอยต์ของภารกิจนี้ยังไม่พร้อม</p>
+            <p class="muted panel">เช็กพอยต์ของภารกิจนี้ยังไม่พร้อม</p>
           ) : (
             <form id="cp-form" data-mission={mission.id} data-next={next ? `${courseHref}${next.slug}/` : courseHref} data-read={pub.type === 'read' ? '1' : undefined}>
-              <p class="q">{pub.type === 'read' ? 'อ่านบทนี้จบแล้วหรือยัง? กดยืนยันเพื่อเก็บความคืบหน้าและ XP' : pub.question}</p>
-              {pub.type === 'read' ? null : pub.type === 'choice' ? (
-                <div class="options">
-                  {pub.options.map((o, i) => (
-                    <label><input type="radio" name="answer" value={i} required /> {o}</label>
-                  ))}
-                </div>
-              ) : (
-                <label class="value">
-                  <input type="text" name="answer" maxlength="200" required placeholder={pub.placeholder ?? ''} inputmode={pub.type === 'range' ? 'decimal' : undefined} />
-                  {pub.unit && <span>{pub.unit}</span>}
-                </label>
-              )}
-              {!user ? (
-                <p><a class="btn" href={loginHref}>เข้าสู่ระบบเพื่อผ่านเช็กพอยต์</a></p>
-              ) : isPassed ? (
-                <>
-                  <p class="ok">คุณผ่านภารกิจนี้แล้ว {next && <a href={`${courseHref}${next.slug}/`}>ไปภารกิจถัดไป →</a>}</p>
-                  {pub.type !== 'read' && <p class="muted small">เล่นซ้ำ — ตอบซ้ำเพื่อฝึกได้ ไม่ได้รับเหรียญเพิ่ม</p>}
-                  {pub.type !== 'read' && <button type="submit" class="btn btn-ghost">ตรวจคำตอบ (เล่นซ้ำ)</button>}
-                </>
-              ) : !prevDone ? (
-                <p class="warn">ต้องผ่านภารกิจ <a href={`${courseHref}${prev!.slug}/`}>{prev!.title}</a> ก่อน จึงจะส่งคำตอบได้</p>
-              ) : (
-                <button type="submit" class="btn">{pub.type === 'read' ? `✓ อ่านจบแล้ว (+${mission.xp} XP)` : 'ส่งคำตอบ'}</button>
-              )}
-              <div id="cp-result" role="status" aria-live="polite"></div>
+              <div class="lcd">
+                <span class="lcd-tag">{pub.type === 'read' ? 'READ' : pub.type === 'choice' ? 'SELECT' : pub.type === 'range' ? 'MEASURE' : 'VALUE'}</span>
+                <span class="lcd-state" id="cp-lcd" aria-hidden="true">{lcdIdle}</span>
+                {pub.type === 'value' || pub.type === 'range' ? (
+                  <label class="value">
+                    <span class="sr-only">คำตอบ</span>
+                    <input type="text" name="answer" maxlength="200" required placeholder={pub.placeholder ?? '----'} inputmode={pub.type === 'range' ? 'decimal' : undefined} autocomplete="off" />
+                    {pub.unit && <span class="unit">{pub.unit}</span>}
+                  </label>
+                ) : (
+                  <span class="lcd-big" id="cp-big" aria-hidden="true">{lcdIdle}</span>
+                )}
+              </div>
+              <div class="panel">
+                <p class="q">{pub.type === 'read' ? 'อ่านบทนี้จบแล้วหรือยัง? กดยืนยันเพื่อเก็บความคืบหน้าและ XP' : pub.question}</p>
+                {pub.type === 'choice' && (
+                  <div class="options">
+                    {pub.options.map((o, i) => (
+                      <label><input type="radio" name="answer" value={i} required /> <span>{o}</span></label>
+                    ))}
+                  </div>
+                )}
+                {!user ? (
+                  <p><a class="btn" href={loginHref}>เข้าสู่ระบบเพื่อผ่านเช็กพอยต์</a></p>
+                ) : isPassed ? (
+                  <>
+                    <p class="ok">คุณผ่านภารกิจนี้แล้ว {next && <a href={`${courseHref}${next.slug}/`}>ไปภารกิจถัดไป →</a>}</p>
+                    {pub.type !== 'read' && <p class="muted small">เล่นซ้ำ — ตอบซ้ำเพื่อฝึกได้ ไม่ได้รับเหรียญเพิ่ม</p>}
+                    {pub.type !== 'read' && <button type="submit" class="btn btn-ghost">ตรวจคำตอบ (เล่นซ้ำ)</button>}
+                  </>
+                ) : !prevDone ? (
+                  <p class="warn">ต้องผ่านภารกิจ <a href={`${courseHref}${prev!.slug}/`}>{prev!.title}</a> ก่อน จึงจะส่งคำตอบได้</p>
+                ) : (
+                  <button type="submit" class="btn btn-probe">{pub.type === 'read' ? `✓ อ่านจบแล้ว (+${mission.xp} XP)` : 'วัดผล · ส่งคำตอบ'}</button>
+                )}
+                <div id="cp-result" role="status" aria-live="polite"></div>
+              </div>
+              <img class="cheer" src="/mascot/owl-cheer-160.webp" width="130" height="160" alt="" loading="lazy" />
             </form>
           )}
         </section>
+        <dialog id="cp-win" class="win">
+          <img src="/mascot/owl-cheer-320.webp" width="200" height="246" alt="" />
+          <p class="win-kicker"><Icon name="trophy" size={18} /> พิชิตแล็บ!</p>
+          <h2>{course.title}</h2>
+          <p id="cp-win-text">ผ่านครบทุกภารกิจแล้ว</p>
+          <p class="win-actions"><a class="btn" href="/me/">ดูบัตรเมกเกอร์</a> <a class="btn btn-ghost" href={courseHref}>กลับแผนที่ด่าน</a></p>
+          <form method="dialog"><button class="link-btn">ปิด</button></form>
+        </dialog>
         <section class="mission-posts">
-          <h2>ผลการทดลองจากเมกเกอร์</h2>
+          <SectionHead icon="image" title="ผลการทดลองจากเมกเกอร์" />
           <PostGrid posts={posts} empty="ยังไม่มีใครแชร์ภารกิจนี้ — ถ่ายรูปผลการทดลองของคุณแล้วแชร์เป็นคนแรก" />
         </section>
         <PostForm courseId={course.id} missionId={mission.id} loggedIn={!!user} needTerms={needTerms} loginHref={loginHref} />
@@ -116,7 +156,7 @@ if (!open) Astro.response.status = 403;
 
     <nav class="pn">
       {prev ? <a href={`${courseHref}${prev.slug}/`}>← {prev.title}</a> : <span></span>}
-      <a href={courseHref}>☰ แผนที่ด่าน</a>
+      <a href={courseHref} class="pn-map"><Icon name="map" size={16} /> แผนที่ด่าน</a>
       {next ? <a href={`${courseHref}${next.slug}/`}>{next.title} →</a> : <span></span>}
     </nav>
   </article>
@@ -125,6 +165,31 @@ if (!open) Astro.response.status = 403;
 <script>
   const form = document.getElementById('cp-form') as HTMLFormElement | null;
   const out = document.getElementById('cp-result');
+  const box = form?.closest<HTMLElement>('.checkpoint');
+  const lcd = document.getElementById('cp-lcd');
+  const big = document.getElementById('cp-big');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // หน้าจอมัลติมิเตอร์: READY → CHECK… → PASS / FAIL
+  const setState = (state: string, text: string) => {
+    if (box) { box.dataset.state = state; void box.offsetWidth; }
+    if (lcd) lcd.textContent = text;
+    if (big) big.textContent = text;
+  };
+  const chip = (cls: string, text: string) => { const s = document.createElement('span'); s.className = `gain ${cls}`; s.textContent = text; return s; };
+  const confetti = () => {
+    if (calm || !box) return;
+    const colors = ['#ec4899', '#f59e0b', '#14b8a6', '#1f6feb', '#7c3aed'];
+    for (let i = 0; i < 18; i++) {
+      const c = document.createElement('i');
+      c.className = 'confetti';
+      c.style.left = `${10 + Math.random() * 80}%`;
+      c.style.background = colors[i % colors.length];
+      c.style.animationDelay = `${Math.random() * 0.25}s`;
+      c.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
+      box.appendChild(c);
+      setTimeout(() => c.remove(), 1600);
+    }
+  };
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!out) return;
@@ -136,6 +201,7 @@ if (!open) Astro.response.status = 403;
     if (btn) btn.disabled = true;
     out.className = '';
     out.textContent = 'กำลังตรวจ…';
+    setState('busy', 'CHECK…');
     try {
       const res = await fetch('/api/courses/check', {
         method: 'POST',
@@ -144,29 +210,45 @@ if (!open) Astro.response.status = 403;
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        setState('fail', 'ERR');
         out.className = 'warn';
         out.textContent = data.error || 'ส่งคำตอบไม่สำเร็จ';
       } else if (data.passed) {
+        setState('pass', 'PASS');
         out.className = 'ok';
         if (data.review) {
           out.textContent = 'ถูกต้อง! (เล่นซ้ำ — ไม่ได้รับเหรียญเพิ่ม)';
           if (btn) btn.disabled = false;
           return;
         }
-        const gain = [data.xp ? `+${data.xp} XP` : '', data.coins ? `+${data.coins} เหรียญ` : ''].filter(Boolean).join(' · ');
-        const parts = [data.already ? 'ผ่านแล้ว' : gain ? `${form.dataset.read ? 'บันทึกแล้ว!' : 'ถูกต้อง!'} ${gain}` : 'ถูกต้อง! (เคยได้รับรางวัลภารกิจนี้แล้ว)'];
-        if (data.courseCompleted) parts.push(data.bonusCoins ? `พิชิตแล็บ! โบนัส +${data.bonusCoins} เหรียญ` : 'พิชิตแล็บอีกครั้ง!');
-        out.textContent = parts.join(' · ') + ' ';
+        confetti();
+        out.textContent = '';
+        const head = document.createElement('strong');
+        head.textContent = data.already ? 'ผ่านแล้ว' : form.dataset.read ? 'บันทึกแล้ว!' : 'ถูกต้อง!';
+        out.append(head, ' ');
+        if (!data.already && data.xp) out.append(chip('g-xp', `+${data.xp} XP`), ' ');
+        if (!data.already && data.coins) out.append(chip('g-coin', `+${data.coins} เหรียญ`), ' ');
+        if (!data.already && !data.xp && !data.coins) out.append('(เคยได้รับรางวัลภารกิจนี้แล้ว) ');
+        if (data.courseCompleted) {
+          out.append(chip('g-win', data.bonusCoins ? `พิชิตแล็บ! โบนัส +${data.bonusCoins} เหรียญ` : 'พิชิตแล็บอีกครั้ง!'), ' ');
+          const dlg = document.getElementById('cp-win') as HTMLDialogElement | null;
+          const t = document.getElementById('cp-win-text');
+          if (t && data.bonusCoins) t.textContent = `ผ่านครบทุกภารกิจ · โบนัสพิชิตแล็บ +${data.bonusCoins} เหรียญ`;
+          if (dlg?.showModal) setTimeout(() => dlg.showModal(), calm ? 0 : 900);
+        }
         const a = document.createElement('a');
+        a.className = 'next-link';
         a.href = data.nextHref || form.dataset.next || '/courses/';
         a.textContent = data.nextHref ? 'ไปภารกิจถัดไป →' : 'กลับแผนที่ด่าน →';
         out.appendChild(a);
         return; // ไม่เปิดปุ่มซ้ำ
       } else {
+        setState('fail', 'FAIL');
         out.className = 'warn';
         out.textContent = 'ยังไม่ถูก ลองทบทวนเนื้อหาแล้วตอบใหม่';
       }
     } catch {
+      setState('fail', 'ERR');
       out.className = 'warn';
       out.textContent = 'เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง';
     }
@@ -175,34 +257,98 @@ if (!open) Astro.response.status = 403;
 </script>
 
 <style>
-  .mission { max-width: var(--measure); }
+  .mission { --accent: var(--blue); max-width: var(--measure); }
   .eyebrow { font-size: .85rem; font-weight: 600; color: var(--blue); margin-bottom: .25rem; }
-  .mission h1 { margin: 0 0 .25rem; }
-  .meta { color: var(--text-secondary); font-size: .9rem; }
-  .done { margin-left: .5rem; color: var(--green); font-weight: 700; }
+  .mission h1 { margin: 0 0 .5rem; }
+  .chips { list-style: none; padding: 0; margin: 0 0 .75rem; display: flex; flex-wrap: wrap; gap: .4rem; }
+  .chips li { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .6rem; border-radius: 999px; border: 1px solid var(--border); background: #fff; font-size: .82rem; font-weight: 600; color: var(--text-secondary); }
+  .chips .c-step { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+  .chips .c-xp { color: var(--xp); background: #f3efff; border-color: transparent; }
+  .chips .c-coin { color: #92400e; background: #fff4d6; border-color: transparent; }
+  .chips .c-boss { color: #92400e; background: #fffbeb; border-color: #f0c75e; }
+  .chips .c-done { color: #fff; background: var(--green); border-color: transparent; }
+  .seg { list-style: none; padding: 0; margin: 0 0 1.5rem; display: flex; gap: 4px; max-width: 26rem; }
+  .seg li { flex: 1; height: 7px; border-radius: 4px; background: #e5e9f0; }
+  .seg li.on { background: var(--accent); }
+  .seg li.here { outline: 2px solid var(--accent); outline-offset: 2px; }
   .locked { background: var(--surface-alt); border: 1px dashed var(--blue-border); border-radius: var(--radius-md); padding: 1rem 1.25rem; }
   .kit { float: right; margin: 0 0 1rem 1.5rem; max-width: 18rem; background: var(--blue-soft); border: 1px solid var(--blue-border); border-radius: var(--radius-md); padding: .75rem 1rem; font-size: .9rem; }
+  .kit strong { display: inline-flex; align-items: center; gap: .3rem; }
   .kit ul { margin: .4rem 0 0; padding-left: 1.1rem; }
   @media (max-width: 720px) { .kit { float: none; margin: 0 0 1rem; max-width: none; } }
-  .checkpoint { clear: both; margin-top: 2rem; border: 2px solid var(--blue-border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; background: var(--blue-soft); }
-  .checkpoint h2 { margin: 0 0 .5rem; font-size: 1.15rem; }
-  .q { font-weight: 600; }
+
+  /* เช็กพอยต์ทรงมัลติมิเตอร์: ตัวเครื่องสีน้ำเงินเข้ม · จอ LCD · ขั้วสายวัด */
+  .checkpoint { --lcd: #c9e8d8; --lcd-ink: #12362a; position: relative; overflow: hidden; clear: both; margin-top: 2rem; border-radius: 22px; padding: 1rem 1.1rem 1.1rem; background: linear-gradient(160deg, #24427a, #172c55); box-shadow: 0 10px 28px -12px rgba(23, 44, 85, .6), inset 0 1px 0 rgba(255,255,255,.12); color: #fff; }
+  .meter-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: .75rem; }
+  .checkpoint h2 { display: flex; align-items: center; gap: .45rem; margin: 0; font-size: 1.1rem; color: #fff; letter-spacing: .02em; }
+  .jacks { display: flex; gap: .45rem; }
+  .jacks i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid #0d1b36; box-shadow: 0 0 0 2px #3b5a94; }
+  .j-com { background: #222; }
+  .j-v { background: #e11d48; }
+  .lcd { position: relative; display: flex; align-items: center; min-height: 5.25rem; padding: 1.4rem 1rem .7rem; border-radius: 12px; background: var(--lcd); color: var(--lcd-ink); box-shadow: inset 0 3px 8px rgba(0,0,0,.25); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; transition: background .25s; }
+  .lcd-tag { position: absolute; top: .45rem; left: .8rem; font-size: .7rem; font-weight: 700; letter-spacing: .12em; opacity: .7; }
+  .lcd-state { position: absolute; top: .4rem; right: .7rem; font-size: .72rem; font-weight: 700; letter-spacing: .1em; padding: 0 .4rem; border-radius: 4px; border: 1px solid currentColor; }
+  .lcd-big { font-size: 2.3rem; font-weight: 700; letter-spacing: .12em; line-height: 1; }
+  .value { display: flex; align-items: baseline; gap: .6rem; width: 100%; }
+  .value input { flex: 1; min-width: 0; width: 100%; padding: .1rem 0; border: 0; border-bottom: 2px dashed rgba(18, 54, 42, .35); background: transparent; color: var(--lcd-ink); font: 700 2rem/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .06em; }
+  .value input::placeholder { color: rgba(18, 54, 42, .35); }
+  .value input:focus { outline: none; border-bottom-color: var(--lcd-ink); }
+  .unit { font-size: 1.3rem; font-weight: 700; }
+  .checkpoint[data-state=pass] { --lcd: #bff0c9; }
+  .checkpoint[data-state=pass] .lcd { color: #0f5132; }
+  .checkpoint[data-state=fail] { --lcd: #ffd9d9; --lcd-ink: #7f1d1d; }
+  .checkpoint[data-state=busy] .lcd-state { animation: blink .6s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .panel { margin-top: .8rem; padding: .9rem 1rem; border-radius: 12px; background: #fff; color: var(--text); }
+  .q { font-weight: 600; margin: 0 0 .6rem; }
   .options { display: grid; gap: .4rem; margin-bottom: .75rem; }
-  .options label { display: flex; gap: .5rem; align-items: center; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .45rem .7rem; cursor: pointer; }
-  .value { display: flex; gap: .5rem; align-items: center; margin-bottom: .75rem; }
-  .value input { padding: .45rem .6rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font: inherit; min-width: 14rem; }
-  .btn { display: inline-block; background: var(--blue); color: #fff; padding: .55rem 1.1rem; border-radius: var(--radius-md); border: 0; text-decoration: none; font: inherit; font-weight: 600; cursor: pointer; }
+  .options label { display: flex; gap: .6rem; align-items: center; background: var(--white); border: 1.5px solid var(--border); border-radius: 10px; padding: .5rem .75rem; cursor: pointer; transition: border-color .15s, background .15s; }
+  .options label:hover { border-color: var(--accent); }
+  .options label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .options input { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; }
+  .btn { display: inline-flex; align-items: center; gap: .4rem; background: var(--blue); color: #fff; padding: .55rem 1.1rem; border-radius: var(--radius-md); border: 0; text-decoration: none; font: inherit; font-weight: 600; cursor: pointer; }
+  .btn:hover { color: #fff; text-decoration: none; background: var(--blue-hover); }
+  .btn-probe { background: var(--accent); box-shadow: 0 4px 14px -4px var(--accent); }
+  .btn-probe:hover { background: color-mix(in srgb, var(--accent) 85%, #000); }
   .btn:disabled { opacity: .6; cursor: wait; }
-  #cp-result { margin-top: .5rem; }
+  .btn-ghost { background: var(--white); color: var(--blue); border: 1px solid var(--blue-border); }
+  .btn-ghost:hover { background: var(--blue-soft); color: var(--blue); }
+  #cp-result { margin-top: .6rem; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+  #cp-result:empty { display: none; }
+  :global(.gain) { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-weight: 700; font-size: .9rem; }
+  :global(.g-xp) { background: #f3efff; color: var(--xp); }
+  :global(.g-coin) { background: #fff4d6; color: #92400e; }
+  :global(.g-win) { background: var(--accent); color: #fff; }
+  :global(.next-link) { font-weight: 700; margin-left: .25rem; }
   .ok { color: var(--green); font-weight: 600; }
   .warn { color: var(--red); }
+  .cheer { position: absolute; right: .6rem; bottom: -170px; width: 100px; height: auto; pointer-events: none; opacity: 0; filter: drop-shadow(0 6px 12px rgba(0,0,0,.3)); }
+  .checkpoint[data-state=pass] .cheer { bottom: .5rem; opacity: 1; transition: bottom .5s cubic-bezier(.2, 1.4, .4, 1), opacity .2s; }
+  .checkpoint[data-state=pass] .panel { padding-right: 7.5rem; }
+  @media (max-width: 560px) { .checkpoint[data-state=pass] .cheer { width: 72px; } .checkpoint[data-state=pass] .panel { padding-right: 5.2rem; } .lcd-big { font-size: 1.8rem; } .value input { font-size: 1.6rem; } }
+  :global(.confetti) { position: absolute; top: 30%; width: 8px; height: 12px; border-radius: 2px; pointer-events: none; animation: confetti 1.4s ease-out forwards; }
+  @keyframes confetti { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(var(--dx), 220px) rotate(540deg); opacity: 0; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .checkpoint[data-state=fail] .lcd { animation: shake .4s; }
+    @keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+  }
+  @media (prefers-reduced-motion: reduce) { .checkpoint[data-state=pass] .cheer { transition: none; } }
+
+  .win { border: 0; border-radius: 22px; padding: 1.5rem 2rem; max-width: 26rem; text-align: center; box-shadow: 0 24px 60px -12px rgba(23, 44, 85, .5); }
+  .win::backdrop { background: rgba(15, 27, 54, .55); }
+  .win img { display: block; width: 170px; height: auto; margin: 0 auto; }
+  .win-kicker { display: flex; justify-content: center; align-items: center; gap: .35rem; margin: .25rem 0 0; color: #92400e; font-weight: 700; }
+  .win h2 { margin: .2rem 0 .4rem; font-size: 1.3rem; }
+  .win-actions { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; }
+  .link-btn { background: none; border: 0; padding: 0; color: var(--text-secondary); font: inherit; font-size: .85rem; cursor: pointer; text-decoration: underline; }
+
   .mission-posts { margin-top: 2.5rem; }
-  .mission-posts h2 { font-size: 1.15rem; margin: 0; }
   .ext-links { display: flex; gap: .6rem; flex-wrap: wrap; margin: 0 0 1rem; }
   .btn-link { padding: .4rem .8rem; border: 1px solid var(--border-strong); border-radius: 6px; font-size: .9rem; }
   .btn-link:hover { border-color: var(--blue); text-decoration: none; }
   .muted { color: var(--text-secondary); }
   .small { font-size: .85rem; margin: .25rem 0; }
-  .btn-ghost { background: var(--white); color: var(--blue); border: 1px solid var(--blue-border); }
   .pn { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: .9rem; }
+  .pn-map { display: inline-flex; align-items: center; gap: .3rem; font-weight: 600; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

@@ -9,6 +9,9 @@ import { renderMarkdown } from '../../../lib/content';
 import PostGrid from '../../../components/PostGrid.astro';
 import PostForm from '../../../components/PostForm.astro';
 import { listPosts } from '../../../lib/ugc';
+import Icon from '../../../components/Icon.astro';
+import SectionHead from '../../../components/SectionHead.astro';
+import { accentFor } from '../../../lib/icons';
 export const prerender = false;
 
 const user = await getSessionUser(Astro.request, env);
@@ -29,52 +32,106 @@ const nextMission = missions.find((m) => !passed.has(m.id));
 // กล่อง "ปลดล็อก" แสดงครั้งเดียวที่ด่านล็อกด่านแรก
 const firstLockedId = paid ? null : levels.find((l) => !isOpenLevel(course, l))?.id ?? null;
 const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent(`https://www.bs4u-tech.com/courses/${course.slug}/`)}`;
+// แผนที่ด่าน: สีประจำบอร์ด · วงแหวนความคืบหน้า · ภารกิจสุดท้ายของแต่ละด่าน = บอส (เหรียญ ×2 ตาม planCoins)
+const accent = accentFor(course.slug);
+const accentStyle = `--accent:${accent.color};--accent-soft:${accent.soft}`;
+const total = missions.length;
+const doneAll = missions.filter((m) => passed.has(m.id)).length;
+const pct = total ? doneAll / total : 0;
+const RING = 2 * Math.PI * 30;
+const completed = !!user && total > 0 && doneAll === total;
+const totalXp = missions.reduce((a, m) => a + m.xp, 0) + (course.completion_xp ?? 0);
+const totalCoins = course.kind === 'open' ? 0 : missions.reduce((a, m) => a + effectiveCoins(m.coins, course), 0) + effectiveCoins(course.completion_coins, course);
+const bossIds = new Set(levels.map((l) => missions.filter((m) => m.level_id === l.id).at(-1)?.id).filter((x): x is number => !!x));
 ---
 <BaseLayout title={course.title} description={course.summary ?? `แล็บ ${course.board}`}>
-  <p class="eyebrow"><a href="/courses/">แล็บ</a> · {course.board}</p>
-  <h1>{course.title}</h1>
-  {course.summary && <p class="page-intro">{course.summary}</p>}
+  <header class="course-hero circuit-bg" style={accentStyle}>
+    <div class="ch-text">
+      <p class="eyebrow"><a href="/courses/">แล็บ</a> · <span class="lab-chip"><Icon name={accent.icon} size={14} /> {course.board}</span></p>
+      <h1>{course.title}</h1>
+      {course.summary && <p class="ch-intro">{course.summary}</p>}
+      <ul class="ch-facts">
+        <li><Icon name="map" size={16} /> {levels.length} ด่าน · {total} ภารกิจ</li>
+        <li class="f-xp"><Icon name="zap" size={16} /> สูงสุด {totalXp.toLocaleString('th-TH')} XP</li>
+        {totalCoins > 0 && <li class="f-coin"><Icon name="coins" size={16} /> สูงสุด {totalCoins.toLocaleString('th-TH')} เหรียญ</li>}
+      </ul>
+      {user && nextMission && (
+        <p class="ch-cta"><a class="btn btn-go" href={`/courses/${course.slug}/${nextMission.slug}/`}><Icon name="play" size={16} /> {passed.size ? 'เล่นต่อ' : 'เริ่มเล่น'}: {nextMission.title}</a></p>
+      )}
+    </div>
+    {user && total > 0 && (
+      <div class="ring" role="img" aria-label={`ผ่านแล้ว ${doneAll} จาก ${total} ภารกิจ`}>
+        <svg viewBox="0 0 72 72" width="120" height="120" aria-hidden="true">
+          <circle cx="36" cy="36" r="30" fill="#fff" stroke="#e5e9f0" stroke-width="7" />
+          <circle cx="36" cy="36" r="30" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" stroke-dasharray={`${(pct * RING).toFixed(1)} ${RING.toFixed(1)}`} transform="rotate(-90 36 36)" />
+        </svg>
+        <span class="ring-n">{doneAll}<small>/{total}</small></span>
+      </div>
+    )}
+  </header>
+
   {course.status === 'experiment' && (
-    <p class="notice">🧪 เบต้า — เฉพาะผู้ทดสอบที่ได้รับเชิญ เหรียญที่ได้ {Math.round(rate * 100)}% ของปกติ · เมื่อแล็บเปิดจริง ความคืบหน้าช่วงเบต้าจะถูกล้างและเล่นจริงใหม่ได้</p>
+    <p class="notice"><Icon name="flask" size={16} /> เบต้า — เฉพาะผู้ทดสอบที่ได้รับเชิญ เหรียญที่ได้ {Math.round(rate * 100)}% ของปกติ · เมื่อแล็บเปิดจริง ความคืบหน้าช่วงเบต้าจะถูกล้างและเล่นจริงใหม่ได้</p>
   )}
   {course.status !== 'published' && course.status !== 'experiment' && <p class="notice">ตัวอย่างสำหรับแอดมิน — แล็บนี้ยังไม่เผยแพร่ ({course.status}) ไม่ได้รับเหรียญ</p>}
+
+  {completed && (
+    <section class="complete" style={accentStyle}>
+      <img src="/mascot/owl-cheer-160.webp" width="130" height="160" alt="" loading="lazy" />
+      <div>
+        <p class="complete-kicker"><Icon name="trophy" size={16} /> พิชิตแล็บแล้ว</p>
+        <h2>ยินดีด้วย! คุณผ่านครบทั้ง {total} ภารกิจ</h2>
+        <p>ตราพิชิตแล็บ "{course.title}" ขึ้นบนบัตรเมกเกอร์ของคุณแล้ว — แชร์ผลงานจริงให้เมกเกอร์คนอื่นดูด้านล่าง</p>
+        <p class="complete-links"><a class="btn btn-go" href="/me/"><Icon name="user" size={16} /> ดูบัตรเมกเกอร์</a> <a href="#pf-h">แชร์ผลงาน →</a></p>
+      </div>
+    </section>
+  )}
+
   {course.description_md && <div class="prose" set:html={renderMarkdown(course.description_md)} />}
 
   {!user && <p class="login-hint">ด่าน 1 เล่นฟรีสำหรับสมาชิก — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อผ่านเช็กพอยต์ เก็บความคืบหน้าและเหรียญ</p>}
-  {user && nextMission && (
-    <p><a class="btn" href={`/courses/${course.slug}/${nextMission.slug}/`}>{passed.size ? 'เล่นต่อ' : 'เริ่มเล่น'}: {nextMission.title} →</a></p>
-  )}
 
-  <ol class="levels">
-    {levels.map((l) => {
+  <SectionHead icon="map" eyebrow="Quest map" title="แผนที่ด่าน" />
+  <ol class="levels" style={accentStyle}>
+    {levels.map((l, li) => {
       const items = missions.filter((m) => m.level_id === l.id);
       const open = isOpenLevel(course, l) || paid;
       const done = items.filter((m) => passed.has(m.id)).length;
+      const clear = items.length > 0 && done === items.length;
       return (
-        <li class:list={['level', { locked: !open }]}>
+        <li class:list={['level', { locked: !open, clear }]}>
           <header>
+            <span class="medal" aria-hidden="true">{clear ? <Icon name="check" size={20} stroke={3} /> : !open ? <Icon name="lock" size={18} /> : li + 1}</span>
             <h2>{l.title}</h2>
-            <span class="tag">{course.kind === 'open' ? 'เล่นฟรี' : l.is_free ? 'เล่นฟรีสำหรับสมาชิก' : open ? 'ปลดล็อกแล้ว' : '🔒 สำหรับผู้ซื้อสินค้า'}</span>
+            <span class="tag">{course.kind === 'open' ? 'เล่นฟรี' : l.is_free ? 'เล่นฟรีสำหรับสมาชิก' : open ? 'ปลดล็อกแล้ว' : 'สำหรับผู้ซื้อสินค้า'}</span>
             {items.length > 0 && user && <span class="count">{done}/{items.length}</span>}
           </header>
-          {l.summary && <p class="muted">{l.summary}</p>}
+          {l.summary && <p class="muted lv-sum">{l.summary}</p>}
           {items.length === 0 ? (
-            <p class="muted">กำลังจัดทำเนื้อหา</p>
+            <p class="muted lv-sum">กำลังจัดทำเนื้อหา</p>
           ) : (
-            <ol class="missions">
-              {items.map((m) => (
-                <li class:list={[{ passed: passed.has(m.id) }]}>
-                  <span class="state" aria-hidden="true">{passed.has(m.id) ? '✓' : open ? '○' : '🔒'}</span>
-                  {open ? <a href={`/courses/${course.slug}/${m.slug}/`}>{m.title}</a> : <span>{m.title}</span>}
-                  {m.status !== 'published' && <span class="tag">draft</span>}
-                  <span class="reward">+{m.xp} XP{effectiveCoins(m.coins, course) > 0 && ` · +${effectiveCoins(m.coins, course)} เหรียญ`}</span>
-                </li>
-              ))}
+            <ol class="trail">
+              {items.map((m) => {
+                const ok = passed.has(m.id);
+                const cur = !!user && open && nextMission?.id === m.id;
+                const boss = bossIds.has(m.id) && items.length > 1;
+                const c = effectiveCoins(m.coins, course);
+                const inner = (
+                  <>
+                    <span class="dot" aria-hidden="true">{ok ? <Icon name="check" size={16} stroke={3} /> : !open ? <Icon name="lock" size={14} /> : boss ? <Icon name="star" size={16} /> : <Icon name="play" size={12} />}</span>
+                    <span class="node-text">
+                      <span class="node-title">{m.title}{boss && <span class="boss-tag">บอส</span>}{m.status !== 'published' && <span class="tag">draft</span>}</span>
+                      <span class="reward"><span class="r-xp">+{m.xp} XP</span>{c > 0 && <span class="r-coin">+{c} เหรียญ</span>}{cur && <span class="r-cur">เล่นต่อที่นี่</span>}</span>
+                    </span>
+                  </>
+                );
+                return <li class:list={['node', { passed: ok, current: cur, boss }]}>{open ? <a href={`/courses/${course.slug}/${m.slug}/`} aria-current={cur ? 'step' : undefined}>{inner}</a> : <span class="node-in">{inner}</span>}</li>;
+              })}
             </ol>
           )}
           {l.id === firstLockedId && (
             <div class="unlock">
-              <strong>ปลดล็อกด่านนี้:</strong> ซื้ออุปกรณ์ของแล็บนี้ แล้วเข้าสู่ระบบด้วยอีเมลเดียวกับที่ใช้สั่งซื้อ — ระบบตรวจจากประวัติการซื้อให้อัตโนมัติ
+              <strong><Icon name="lock" size={16} /> ปลดล็อกด่านนี้:</strong> ซื้ออุปกรณ์ของแล็บนี้ แล้วเข้าสู่ระบบด้วยอีเมลเดียวกับที่ใช้สั่งซื้อ — ระบบตรวจจากประวัติการซื้อให้อัตโนมัติ
               {products.length > 0 && (
                 <ul>
                   {products.map((p) => <li><a href={productHref(p.slug)} rel="noopener">{p.name}</a></li>)}
@@ -90,10 +147,10 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
   {course.kind === 'open' ? (
     <p class="muted small">แล็บนี้เล่นฟรีทุกด่าน ได้ XP เมื่ออ่านจบ/ผ่านเช็กพอยต์ (ไม่มีเหรียญ) · พิชิตแล็บรับ +{course.completion_xp} XP · เล่นซ้ำได้ตลอด</p>
   ) : (
-    <p class="muted small">พิชิตแล็บรับโบนัส +{effectiveCoins(course.completion_coins, course)} เหรียญ · <a href="/courses/rules/">กติกาเหรียญ</a> · เล่นซ้ำได้ตลอด แต่ได้เหรียญเฉพาะครั้งแรกที่ผ่าน</p>
+    <p class="muted small">พิชิตแล็บรับโบนัส +{effectiveCoins(course.completion_coins, course)} เหรียญ · ภารกิจบอสท้ายด่านได้เหรียญ 2 เท่า · <a href="/courses/rules/">กติกาเหรียญ</a> · เล่นซ้ำได้ตลอด แต่ได้เหรียญเฉพาะครั้งแรกที่ผ่าน</p>
   )}
   <section class="showcase">
-    <h2>โชว์ผลงานจากเมกเกอร์</h2>
+    <SectionHead icon="image" title="โชว์ผลงานจากเมกเกอร์" />
     <PostGrid posts={posts} />
     {posts.length > 0 && <p><a href={`/showcase/?course=${course.slug}`}>ดูผลงานทั้งหมดของแล็บนี้ →</a></p>}
   </section>
@@ -117,29 +174,83 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
 </script>
 
 <style>
-  .eyebrow { font-size: .85rem; font-weight: 600; color: var(--blue); margin-bottom: .25rem; }
-  .notice { background: #fff7e0; border: 1px solid var(--amber-dim); padding: .5rem .75rem; border-radius: var(--radius-sm); }
+  .course-hero { --accent: var(--blue); display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; border: 1px solid var(--blue-border); border-top: 5px solid var(--accent); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; }
+  .ch-text { min-width: 0; }
+  .eyebrow { display: flex; align-items: center; gap: .5rem; font-size: .85rem; font-weight: 600; color: var(--blue); margin: 0 0 .4rem; }
+  .lab-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .1rem .6rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: .78rem; border: 1px solid color-mix(in srgb, var(--accent) 25%, #fff); }
+  .course-hero h1 { margin: 0 0 .35rem; }
+  .ch-intro { margin: 0; color: var(--text-secondary); max-width: var(--measure); }
+  .ch-facts { list-style: none; padding: 0; margin: .9rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+  .ch-facts li { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .7rem; border-radius: 999px; background: #fff; border: 1px solid var(--border); font-size: .85rem; font-weight: 600; color: var(--heading); }
+  .ch-facts .f-xp { color: var(--xp); }
+  .ch-facts .f-coin { color: #92400e; }
+  .ch-cta { margin: 1rem 0 0; }
+  .ring { position: relative; flex: none; width: 120px; height: 120px; }
+  .ring-n { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; font-weight: 700; color: var(--heading); }
+  .ring-n small { font-size: .9rem; color: var(--text-secondary); font-weight: 600; }
+  @media (max-width: 640px) { .course-hero { flex-direction: column-reverse; align-items: flex-start; } .ring { width: 96px; height: 96px; } .ring svg { width: 96px; height: 96px; } }
+
+  .btn { display: inline-flex; align-items: center; gap: .4rem; background: var(--blue); color: #fff; padding: .6rem 1.1rem; border-radius: var(--radius-md); text-decoration: none; font-weight: 600; }
+  .btn:hover { background: var(--blue-hover); color: #fff; text-decoration: none; }
+  .btn-go { background: var(--accent, var(--blue)); box-shadow: 0 4px 14px -4px var(--accent, var(--blue)); }
+  .btn-go:hover { background: color-mix(in srgb, var(--accent, var(--blue)) 85%, #000); }
+  .notice { display: flex; align-items: center; gap: .4rem; background: #fff7e0; border: 1px solid var(--amber-dim); padding: .5rem .75rem; border-radius: var(--radius-sm); }
   .login-hint { background: var(--blue-soft); border: 1px solid var(--blue-border); border-radius: var(--radius-md); padding: .75rem 1rem; }
-  .btn { display: inline-block; background: var(--blue); color: #fff; padding: .6rem 1.1rem; border-radius: var(--radius-md); text-decoration: none; font-weight: 600; }
-  .btn:hover { background: var(--blue-hover); }
-  .levels { list-style: none; padding: 0; display: grid; gap: 1rem; max-width: 60rem; }
-  .level { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; }
+
+  .complete { display: flex; align-items: center; gap: 1.25rem; margin: 0 0 1.5rem; padding: 1.25rem 1.5rem; border-radius: var(--radius-lg); background: linear-gradient(135deg, #fffbeb, #fff 60%), #fff; border: 2px solid #f0c75e; }
+  .complete img { width: 110px; height: auto; flex: none; }
+  .complete h2 { margin: .15rem 0 .35rem; font-size: 1.3rem; }
+  .complete p { margin: 0; }
+  .complete-kicker { display: inline-flex; align-items: center; gap: .3rem; color: #92400e; font-weight: 700; font-size: .85rem; letter-spacing: .03em; }
+  .complete-links { margin-top: .8rem !important; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  @media (prefers-reduced-motion: no-preference) { .complete img { animation: cheer 1.6s ease-in-out infinite; transform-origin: 50% 90%; } @keyframes cheer { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } } }
+  @media (max-width: 560px) { .complete { flex-direction: column; text-align: center; } .complete-links { justify-content: center; } }
+
+  .levels { --accent: var(--blue); list-style: none; padding: 0; display: grid; gap: 1rem; max-width: 60rem; }
+  .level { position: relative; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; background: #fff; }
   .level.locked { background: var(--surface-alt); }
+  .level.clear { border-color: color-mix(in srgb, var(--accent) 40%, #fff); }
   .level header { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+  .medal { display: inline-flex; align-items: center; justify-content: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; flex: none; background: var(--accent); color: #fff; font-weight: 700; font-size: 1.05rem; box-shadow: 0 0 0 4px var(--accent-soft); }
+  .level.locked .medal { background: #9aa4b2; box-shadow: 0 0 0 4px #eef0f3; }
   .level h2 { font-size: 1.15rem; margin: 0; }
-  .tag { font-size: .75rem; border: 1px solid var(--border-strong); border-radius: 999px; padding: .1rem .5rem; color: var(--text-secondary); }
-  .count { margin-left: auto; font-size: .85rem; color: var(--text-secondary); }
-  .missions { list-style: none; padding: 0; margin: .5rem 0 0; }
-  .missions li { display: flex; align-items: center; gap: .6rem; padding: .4rem 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
-  .missions .state { width: 1.25rem; text-align: center; color: var(--text-secondary); }
-  .missions li.passed .state { color: var(--green); font-weight: 700; }
-  .reward { margin-left: auto; font-size: .8rem; color: var(--text-secondary); }
+  .tag { font-size: .75rem; border: 1px solid var(--border-strong); border-radius: 999px; padding: .1rem .5rem; color: var(--text-secondary); background: #fff; }
+  .count { margin-left: auto; font-size: .85rem; font-weight: 700; color: var(--accent); }
+  .lv-sum { margin: .4rem 0 0 3.15rem; }
+
+  .trail { list-style: none; padding: 0; margin: .6rem 0 0 1.2rem; position: relative; }
+  .node { position: relative; padding-left: 1.95rem; }
+  .node::before { content: ''; position: absolute; left: -1px; top: 0; bottom: 0; border-left: 2px dashed #cdd5e0; }
+  .node:first-child::before { top: 50%; }
+  .node:last-child::before { bottom: 50%; }
+  .node:only-child::before { display: none; }
+  .node.passed::before { border-left: 2px solid var(--accent); }
+  .node a, .node-in { display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem; margin-left: -1.95rem; border-radius: var(--radius-md); color: var(--text); }
+  .node a:hover { background: var(--accent-soft); text-decoration: none; }
+  .dot { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; flex: none; margin-left: -.9rem; border-radius: 50%; background: #fff; border: 2px solid #cdd5e0; color: #8a94a6; }
+  .node.passed .dot { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .node.boss .dot { width: 2.1rem; height: 2.1rem; margin-left: -1.07rem; border-color: #f0c75e; color: #b45309; background: #fffbeb; }
+  .node.boss.passed .dot { background: #f59e0b; border-color: #f59e0b; color: #fff; }
+  .node.current .dot { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  @media (prefers-reduced-motion: no-preference) { .node.current .dot { animation: ping 1.8s ease-out infinite; } @keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } } }
+  .node-text { display: flex; flex: 1; min-width: 0; align-items: center; gap: .5rem; flex-wrap: wrap; }
+  .node-title { font-weight: 500; }
+  .node.current .node-title { font-weight: 700; color: var(--accent); }
+  .boss-tag { margin-left: .4rem; padding: .05rem .45rem; border-radius: 999px; background: #fff4d6; border: 1px solid #f0c75e; color: #92400e; font-size: .7rem; font-weight: 700; vertical-align: 1px; }
+  .node-title .tag { margin-left: .4rem; }
+  .reward { margin-left: auto; display: inline-flex; gap: .3rem; flex-wrap: wrap; font-size: .75rem; font-weight: 600; }
+  .reward span { padding: .05rem .45rem; border-radius: 999px; }
+  .r-xp { background: #f3efff; color: var(--xp); }
+  .r-coin { background: #fff4d6; color: #92400e; }
+  .r-cur { background: var(--accent); color: #fff; }
+  .level.locked .node-in { color: var(--text-secondary); }
+
   .unlock { margin-top: .75rem; background: var(--white); border: 1px dashed var(--blue-border); border-radius: var(--radius-md); padding: .75rem 1rem; }
+  .unlock strong { display: inline-flex; align-items: center; gap: .3rem; }
   .unlock ul { margin: .4rem 0; }
   .muted { color: var(--text-secondary); }
   .small { font-size: .85rem; }
   .restart { margin-top: .5rem; }
   .showcase { margin-top: 2.5rem; }
-  .showcase h2 { font-size: 1.2rem; margin: 0; }
   .link-btn { background: none; border: 0; padding: 0; color: var(--blue); font: inherit; font-size: .85rem; cursor: pointer; text-decoration: underline; }
 </style>
