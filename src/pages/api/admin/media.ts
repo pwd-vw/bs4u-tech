@@ -13,7 +13,7 @@ import { requireCmsAdmin, unauthorized, jsonError, json } from '../../../lib/adm
 
 export const prerender = false;
 
-const TRACKS = ['foundations', 'tools', 'blog', 'tutorials', 'stories'] as const;
+const TRACKS = ['foundations', 'tools', 'blog', 'tutorials', 'stories', 'courses'] as const;
 const MAX_SIZE = 8 * 1024 * 1024; // 8MB
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml', 'image/gif']);
 const TRANSCODABLE_TYPES = new Set(['image/jpeg', 'image/png']);

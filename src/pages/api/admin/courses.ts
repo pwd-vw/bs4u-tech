@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { getSessionUser, isCmsAdmin, unauthorized, json, jsonError, d1ErrorResponse } from '../../../lib/adminAuth';
+import { renderArticle } from '../../../lib/content';
 import { archiveExperimentProgress, COURSE_COIN_BUDGET, parseCheck, planCoins } from '../../../lib/courses';
 
 export const prerender = false;
@@ -150,6 +151,12 @@ export const POST: APIRoute = async ({ request }) => {
         .run();
       if (!r.meta.changes) return jsonError('ไม่พบหลักสูตร (course_id)');
       return json({ course_id: courseId, email }, 201);
+    }
+
+    // แสดงตัวอย่างเนื้อหา (Markdown → HTML ด้วยตัว render จริงของหน้าภารกิจ — HTML ดิบถูกตัดทิ้ง)
+    if (b.entity === 'preview') {
+      const md = typeof b.body_md === 'string' ? b.body_md.slice(0, 200_000) : '';
+      return json({ html: renderArticle(md).html });
     }
 
     // คำนวณเหรียญตามสูตร (ด่าน ×2, บอส ×2, โบนัสจบ 15%) — apply: true จึงบันทึก

@@ -1,6 +1,7 @@
 // ทดสอบระบบหลักสูตร (LMS ระยะ 1) — สิทธิ์ เฉลยไม่หลุด ลำดับภารกิจ รางวัลไม่ซ้ำ แอดมิน — รันผ่าน run.mjs
 import crypto from 'node:crypto';
 import http from 'node:http';
+import { chromium } from 'playwright-core';
 import { B, TOKENS, sql } from './helpers.mjs';
 
 // ===== piwd-os จำลอง (/internal/rewards/*) — ตรวจ X-Internal-Api-Key เหมือนของจริง
@@ -25,6 +26,12 @@ const mockServer = http.createServer(async (req, res) => {
       if (!mock.ledger.get(e.user_sub).has(e.source_ref)) mock.ledger.get(e.user_sub).set(e.source_ref, e.coins);
     }
     return send(200, { stored: entries.map((e) => e.source_ref) });
+  }
+  if (u.pathname === '/internal/catalog/categories') return send(200, { categories: [{ id: 'c1', name: 'Microcontroller', parentId: null }, { id: 'c2', name: 'Sensor', parentId: 'c1' }] });
+  if (u.pathname === '/internal/catalog/products') {
+    const all = [{ sku: 'SBC-RPI-PICO2', name: 'Raspberry Pi Pico 2', slug: 'rpi-pico-2-sbc', price: 199, stock: 6 }, { sku: 'SEN-ENV-KYS-KS0430', name: 'Keyestudio DHT22', slug: 'keyestudio-ks0430', price: 150, stock: 10 }];
+    const q = (u.searchParams.get('q') ?? '').toLowerCase();
+    return send(200, { products: all.filter((p) => (!q || (p.name + p.sku).toLowerCase().includes(q)) && (u.searchParams.get('category') !== 'c2' || p.sku.includes('KS0430'))) });
   }
   if (u.pathname === '/internal/rewards/balance') {
     const m = mock.ledger.get(u.searchParams.get('sub')) ?? new Map();
@@ -231,6 +238,43 @@ check('admin GET: มี testers และ archive', await fetch(B + '/api/admin
 r = await fetch(B + '/api/courses/me', { headers: H(tester) });
 check('/api/courses/me: คืนยอดเหรียญจากกระเป๋า', r.status === 200 && (await r.json()).coins === ledgerTotal('tester-1'));
 check('/api/courses/me: ไม่ล็อกอิน 401', (await fetch(B + '/api/courses/me')).status === 401);
+// แบบฟอร์มหลักสูตร: ตัวอย่างเนื้อหา + ตัวเลือกสินค้า
+r = await post({ entity: 'preview', body_md: '## หัวข้อ\n<script>alert(1)</script>\n![ผัง](https://asset.bs4u-tech.com/courses/x/a.webp)\n[x](javascript:alert(1))' });
+const pv = (await r.json()).html ?? '';
+check('admin preview: render Markdown + รูปจาก asset และตัด HTML/ลิงก์อันตราย', r.status === 200 && pv.includes('<img') && pv.includes('asset.bs4u-tech.com') && !pv.includes('<script') && !pv.includes('javascript:'), pv.slice(0, 200));
+check('admin catalog: ผู้เรียนทั่วไป 401', (await fetch(B + '/api/admin/catalog?q=pico', { headers: H(learner) })).status === 401);
+r = await fetch(B + '/api/admin/catalog?q=pico', { headers: H(admin) });
+check('admin catalog: ค้นสินค้าผ่าน piwd-os', r.status === 200 && (await r.json()).products?.[0]?.sku === 'SBC-RPI-PICO2');
+check('admin catalog: หมวดหมู่', (await (await fetch(B + '/api/admin/catalog?categories=1', { headers: H(admin) })).json()).categories?.length === 2);
+// ภาพหน้าจอหน้าแอดมิน (ตั้ง SEC_SHOT_DIR เพื่อบันทึก) — ตรวจว่าตัวเลือกสินค้าและแถบเครื่องมือทำงานในเบราว์เซอร์จริง
+{
+  const browser = await chromium.launch({ channel: 'chrome' });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await ctx.addCookies([{ name: 'bs4u_session', value: admin, url: B }]);
+  const pg = await ctx.newPage();
+  const errs = [];
+  pg.on('pageerror', (e) => errs.push(String(e)));
+  pg.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+  await pg.goto(B + '/admin/courses/');
+  await pg.waitForSelector('#course-select option[value="1"]', { state: 'attached' });
+  await pg.selectOption('#course-select', '1');
+  await pg.waitForSelector('#course-form [data-picker=products_json] .chip-item');
+  const chipText = await pg.locator('#course-form [data-picker=products_json] .chips').innerText();
+  await pg.fill('#course-form [data-picker=products_json] input[type=search]', 'dht');
+  await pg.waitForSelector('#course-form [data-picker=products_json] .result');
+  await pg.locator('#course-form [data-picker=products_json] .result').first().click();
+  const json = await pg.locator('#course-form textarea[name=products_json]').inputValue();
+  await pg.locator('#course-form [data-md=preview]').click();
+  await pg.waitForSelector('#course-form .md-preview:not([hidden])');
+  if (process.env.SEC_SHOT_DIR) await pg.screenshot({ path: `${process.env.SEC_SHOT_DIR}/admin-courses.png`, fullPage: false });
+  await pg.locator('#missions tbody button').first().click();
+  await pg.locator('#mission-form [data-md=image]').click();
+  await pg.waitForSelector('#media-dialog[open]');
+  if (process.env.SEC_SHOT_DIR) await pg.screenshot({ path: `${process.env.SEC_SHOT_DIR}/admin-media.png` });
+  check('admin UI: ตัวเลือกสินค้าแสดงรายการเดิม + เพิ่มจากผลค้นหาได้', chipText.includes('SBC-RPI-PICO2') && json.includes('keyestudio-ks0430'), json);
+  check('admin UI: ไม่มี JavaScript error', errs.length === 0, errs.join(' | '));
+  await browser.close();
+}
 check('/admin/courses: ผู้เรียนทั่วไปถูก redirect', [301, 302, 303, 307, 308].includes((await get('/admin/courses/', learner)).status));
 
 mockServer.close();
