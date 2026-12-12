@@ -275,6 +275,23 @@ check('admin catalog: หมวดหมู่', (await (await fetch(B + '/api/a
   check('admin UI: ไม่มี JavaScript error', errs.length === 0, errs.join(' | '));
   await browser.close();
 }
+// หลักสูตร Raspberry Pi 5 (migration 0012) — experiment เฉพาะผู้ทดสอบ เล่นครบ 19 ภารกิจ
+{
+  const pi = jwtFor({ sub: 'pi-tester', email: 'admin@pwdvisionworks.com', name: 'T', role: 'free' });
+  check('Pi 5: คนทั่วไปเข้าไม่ได้ (experiment)', (await get('/courses/raspberry-pi-5/', learner)).status === 404);
+  check('Pi 5: ผู้ทดสอบเห็นในรายการ', (await (await get('/courses/', pi)).text()).includes('Raspberry Pi 5 — คอมพิวเตอร์บอร์ดเดียวสู่ Edge AI'));
+  const ms = rows(`SELECT m.id, m.slug, m.check_json, m.coins FROM lms_missions m JOIN lms_levels l ON l.id = m.level_id WHERE m.course_id = 4 AND m.status = 'published' ORDER BY l.order_index, m.order_index`);
+  let ok = ms.length === 19, lastA = null, pagesOk = true;
+  for (const m of ms) {
+    if ((await get(`/courses/raspberry-pi-5/${m.slug}/`, pi)).status !== 200) pagesOk = false;
+    lastA = await answer(pi, m.id, correct(JSON.parse(m.check_json)));
+    if (lastA.body.passed !== true) { ok = false; console.log('  ไม่ผ่าน', m.slug, JSON.stringify(lastA)); }
+  }
+  check(`Pi 5: 19 ภารกิจ เปิดได้ทุกหน้าและผ่านครบ (${ms.length})`, ok && pagesOk);
+  check('Pi 5: เหรียญรวมตามสูตร 255 + โบนัส 45 = 300', ms.reduce((t, m) => t + m.coins, 0) === 255 && rows(`SELECT completion_coins c FROM lms_courses WHERE id = 4`)[0].c === 45);
+  const tot = rows(`SELECT SUM(coins) c FROM lms_rewards WHERE user_sub = 'pi-tester'`)[0].c;
+  check('Pi 5: จบหลักสูตร (โหมดทดลอง) เหรียญ 20% ≈ 60', lastA?.body.courseCompleted === true && tot >= 55 && tot <= 65 && rows(`SELECT COUNT(*) n FROM lms_rewards WHERE user_sub = 'pi-tester' AND source_ref NOT LIKE 'exp-%'`)[0].n === 0, String(tot));
+}
 check('/admin/courses: ผู้เรียนทั่วไปถูก redirect', [301, 302, 303, 307, 308].includes((await get('/admin/courses/', learner)).status));
 
 mockServer.close();
