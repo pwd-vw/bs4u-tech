@@ -1,169 +1,92 @@
 ---
-export const prerender = true;
+// หน้าแรก — นำเสนอหลักสูตร (LMS) แทนการ์ดโปรเจกต์ subdomain เดิม (TERRA/IRIS/GROW/FTIA/SynthLab ยังไม่พร้อม — เจ้าของสั่ง 12 ธ.ค. 2569)
+// SSR เพื่อแสดงหลักสูตรล่าสุดจาก D1 (แคชที่ edge 5 นาที — ไม่ผูกกับผู้ใช้ ยอดเหรียญเติมฝั่ง client ใน BaseLayout)
+export const prerender = false;
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { listCourses, publishedMissionCounts } from '../lib/courses';
 
-const projects = [
-  {
-    slug: 'shop',
-    name: 'Shop',
-    domain: 'pwdvisionworks.com',
-    tag: 'Shop',
-    desc: 'PiWD Shop',
-  },
-  {
-    slug: 'iris',
-    name: 'IRIS',
-    domain: 'iris.bs4u-tech.com',
-    tag: 'Worker',
-    desc: 'การพัฒนาชุดกล้องจุลทรรศน์ และ AI Model ประยุกต์ใช้ตรวจจับ/วัดชิ้นงาน วัสดุ และพืช',
-  },
-  {
-    slug: 'terra',
-    name: 'TERRA',
-    domain: 'terra.bs4u-tech.com',
-    tag: 'Worker',
-    desc: 'แพลตฟอร์ม IoT เกษตรอัจฉริยะ ใช้ ESP32 / Raspberry Pi และเซนเซอร์ต่าง ๆ ส่งข้อมูลขึ้น Cloud',
-  },
-  {
-    slug: 'grow',
-    name: 'GROW',
-    domain: 'grow.bs4u-tech.com',
-    tag: 'Worker',
-    desc: 'แพลตฟอร์มเกษตรโรงเรือน ตรวจวัดสภาพแวดล้อมด้วยเซนเซอร์ และควบคุมอุปกรณ์ในโรงเรือน',
-  },
-  {
-    slug: 'ftia',
-    name: 'FTIA',
-    domain: 'ftia.bs4u-tech.com',
-    tag: 'Worker',
-    desc: 'ประมวลผล Local AI บนเครื่อง สำหรับวิเคราะห์และสรุปข่าวโดยไม่ต้องพึ่งพา Cloud AI ภายนอก',
-  },
-  {
-    slug: 'synthlab',
-    name: 'SynthLab',
-    domain: 'synthlab.bs4u-tech.com',
-    tag: 'Worker',
-    desc: 'บริการให้เช่าเวลาใช้งานเครื่องมือ/ทรัพยากรสำหรับงานทดลอง วิจัย พัฒนา และประมวลผล',
-  },
-];
+const [courses, counts] = await Promise.all([listCourses(env.DB), publishedMissionCounts(env.DB)]);
+const levelCounts = new Map(
+  ((await env.DB.prepare(`SELECT course_id, COUNT(*) n FROM lms_levels GROUP BY course_id`).all<{ course_id: number; n: number }>()).results).map((r) => [r.course_id, r.n])
+);
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
 ---
-<BaseLayout title="หน้าแรก" description="BS4U Tech — ระบบนิเวศโปรเจกต์ IoT, AI และ Computer Vision ภายใต้ PWD Vision Works">
+<BaseLayout title="หน้าแรก" description="เรียนใช้งานบอร์ด Raspberry Pi Pico 2, ESP32, Raspberry Pi 5 และ Radxa แบบเล่นเกม ทีละภารกิจ ผ่านด่านรับ XP และเหรียญเป็นส่วนลดซื้ออุปกรณ์ที่ pwdvisionworks.com">
   <article class="hero">
     <div class="status-row">
       <span class="pulse-dot"></span>
-      <span class="status-label">ACTIVE DEVELOPMENT · BUILD IN PUBLIC · We build system for YOU</span>
+      <span class="status-label">LEARN BY DOING · ด่าน 1 เรียนฟรีทุกหลักสูตร</span>
     </div>
-    <h1>BS4U Tech</h1>
-    <p class="lead">ศูนย์รวมโปรเจกต์ด้าน IoT, Automation และ AI ที่พัฒนาภายใต้ PWD Vision Works พร้อมพื้นที่ทดลองและเรียนรู้ Computer Vision</p>
+    <h1>เรียนบอร์ดแบบเล่นเกม</h1>
+    <p class="lead">
+      ไมโครคอนโทรลเลอร์และคอมพิวเตอร์บอร์ดเดียว — ทดลองทีละภารกิจ จากไฟกะพริบดวงแรกจนถึงโปรเจกต์ Edge AI จริง
+      ผ่านภารกิจรับ XP และเหรียญ ใช้เป็นส่วนลดซื้ออุปกรณ์ที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a>
+    </p>
+    <div class="cta">
+      <a href="/courses/" class="btn btn-primary">ดูหลักสูตรทั้งหมด</a>
+      <a href="/courses/rules/" class="btn btn-secondary">กติกาเหรียญ</a>
+    </div>
+    <p class="coin-box" data-coin-box hidden>เหรียญของคุณ: <b data-coin-balance>0</b> เหรียญ (1 เหรียญ = ส่วนลด 1 บาท)</p>
   </article>
 
-  <aside class="courses-callout" aria-label="หลักสูตร">
-    <div>
-      <strong>ใหม่: หลักสูตรเรียนบอร์ดแบบเล่นเกม</strong>
-      <span>Raspberry Pi Pico 2 ด่าน 1 เรียนฟรี ผ่านภารกิจรับเหรียญ ใช้เป็นส่วนลดซื้ออุปกรณ์ที่ pwdvisionworks.com</span>
-      <span class="coin-box" data-coin-box hidden>เหรียญของคุณ: <b data-coin-balance>0</b> เหรียญ (1 เหรียญ = 1 บาท)</span>
-    </div>
-    <a class="callout-btn" href="/courses/">ไปที่หลักสูตร →</a>
-  </aside>
-
-  <section class="projects">
-    <div class="eyebrow">ALL PROJECTS</div>
-    <h2 class="section-title">โปรเจกต์ของเรา</h2>
-    <div class="breadcrumb-note">
-      <span>bs4u-tech.com</span>
-      <span class="sep">›</span>
-      <span>PWD shop · iris · terra  ·  grow · ftia · synthlab</span>
-    </div>
-    <div class="cards project-cards">
-      {projects.map((p) => (
-        <a href={`https://${p.domain}`} class="card project-card" rel="noopener">
-          <span class="tag badge">{p.tag}</span>
-          <h3>{p.name}</h3>
-          <p class="domain">{p.domain}</p>
-          <p>{p.desc}</p>
-          {p.children && (
-            <ul class="sub-list">
-              {p.children.map((c) => (
-                <li><strong>{c.name}</strong> — {c.desc}</li>
-              ))}
-            </ul>
-          )}
-        </a>
-      ))}
-    </div>
+  <section class="courses-home">
+    <div class="eyebrow">COURSES</div>
+    <h2 class="section-title">หลักสูตร</h2>
+    <ol class="cards course-cards">
+      {courses.map((c) => {
+        const soon = c.status === 'coming_soon';
+        const missions = counts.get(c.id) ?? 0;
+        const levels = levelCounts.get(c.id) ?? 0;
+        const body = (
+          <>
+            <span class="badge">{soon ? 'เร็ว ๆ นี้' : c.board}</span>
+            <h3>{c.title}</h3>
+            {c.summary && <p>{c.summary}</p>}
+            {!soon && missions > 0 && <p class="meta">{levels} ด่าน · {missions} ภารกิจ · ด่าน 1 เรียนฟรี</p>}
+          </>
+        );
+        return <li>{soon ? <div class="card soon">{body}</div> : <a href={`/courses/${c.slug}/`} class="card">{body}</a>}</li>;
+      })}
+    </ol>
   </section>
 
-  <section class="cv-section">
-    <div class="eyebrow">LEARNING TRACK</div>
-    <h2 class="section-title">Computer Vision Lab</h2>
-    <p class="lead-small">พื้นที่ทดลองและบทเรียน Computer Vision — เรียนรู้และฝึกปฏิบัติจากพื้นฐานไปจนถึงการประมวลผลภาพขั้นสูง พร้อมเครื่องมือปรับภาพด้วย filter บนเว็บ (ยังไม่ได้ตั้งชื่อโปรเจกต์)</p>
-    <div class="cta">
-      <a href="/foundations/computer-vision/" class="btn btn-primary">เริ่มเรียนพื้นฐาน</a>
-      <a href="/tools/computer-vision/image-filter/" class="btn btn-secondary">ดูเบื้องหลัง Image Filter</a>
-    </div>
-    <div class="cards track-cards">
-      <a href="/foundations/computer-vision/" class="card">
-        <h3>พื้นฐาน</h3>
-        <p>หลักการ พื้นฐาน: Intro → Image basics → Filters → Detection → Deep Learning</p>
-      </a>
-      <a href="/tutorials/" class="card">
-        <h3>Tutorials</h3>
-        <p>แนวทางปฏิบัติสำหรับตั้งค่าอุปกรณ์ Edge (Raspberry Pi 5 และ Radxa DRAGON Q6A) เพื่อนำ Computer Vision ไปใช้งานจริงในภาคสนาม</p>
-      </a>
-      <a href="/tools/" class="card">
-        <h3>เครื่องมือ</h3>
-        <p>สูตร สมการ และแนวคิดเบื้องหลัง filter (blur, edge, grayscale, sepia ฯลฯ) พร้อมลิงก์ไปรันโค้ดจริงบน Colab</p>
-      </a>
-      <a href="/blog/" class="card">
-        <h3>บล็อก</h3>
-        <p>อ่านบทความสรุปแต่ละบทเรียนและตัวอย่างการประยุกต์ใช้บน Edge AI และ Raspberry Pi</p>
-      </a>
-    </div>
+  <section class="how">
+    <div class="eyebrow">HOW IT WORKS</div>
+    <h2 class="section-title">เรียนอย่างไร</h2>
+    <ol class="cards steps">
+      <li class="card"><h3>1. เลือกหลักสูตร</h3><p>ด่านแรกเรียนฟรีเมื่อเข้าสู่ระบบ ด่านถัดไปเปิดให้ผู้ซื้ออุปกรณ์ของหลักสูตร</p></li>
+      <li class="card"><h3>2. ทดลองทีละภารกิจ</h3><p>อ่าน ทำตาม แล้วตอบจุดตรวจด้วยค่าที่วัดได้จากบอร์ดจริง</p></li>
+      <li class="card"><h3>3. รับ XP และเหรียญ</h3><p>ด่านยิ่งยากยิ่งได้เหรียญมาก สูงสุด 300 เหรียญต่อหลักสูตร</p></li>
+      <li class="card"><h3>4. ใช้เหรียญเป็นส่วนลด</h3><p>ใช้ได้ตั้งแต่เหรียญแรกที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a></p></li>
+    </ol>
   </section>
-</BaseLayout> 
+</BaseLayout>
 
 <style>
-  .courses-callout { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; justify-content: space-between; margin: 0 0 2rem; padding: 1rem 1.25rem; border: 1px solid var(--blue-border); background: var(--blue-soft); border-radius: var(--radius-md); }
-  .courses-callout div { display: flex; flex-direction: column; gap: .2rem; }
-  .courses-callout span { font-size: .9rem; color: var(--text-secondary); }
-  .courses-callout .coin-box { color: #7a5200; font-weight: 600; }
-  .callout-btn { background: var(--blue); color: #fff; padding: .55rem 1rem; border-radius: var(--radius-md); text-decoration: none; font-weight: 600; white-space: nowrap; }
-  .callout-btn:hover { background: var(--blue-hover); }
   .hero { text-align: center; padding: clamp(2rem, 5vw, 3.5rem) 1rem; background: linear-gradient(180deg, var(--blue-soft) 0%, var(--white) 100%); border-radius: var(--radius-lg); }
   .status-row { display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 0.75rem; }
   .pulse-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--blue); animation: pulseDot 2s infinite; }
   .status-label { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.03em; color: var(--blue); }
   @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.85); } }
   @media (prefers-reduced-motion: reduce) { .pulse-dot { animation: none; } }
-
   .hero h1 { font-size: clamp(2rem, 5vw, 2.75rem); margin: 0 0 0.5rem; }
-  .lead { font-size: 1.1rem; color: var(--text-secondary); max-width: 60ch; margin: 0 auto; }
-  .lead-small { color: var(--text-secondary); max-width: var(--measure); margin: 0 0 1.25rem; }
+  .lead { font-size: 1.1rem; color: var(--text-secondary); max-width: 62ch; margin: 0 auto; }
+  .cta { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; margin-top: 1.25rem; }
+  .coin-box { margin: 1rem 0 0; color: #7a5200; font-weight: 600; }
 
   .eyebrow { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.06em; color: var(--blue); }
   .section-title { font-size: 1.5rem; margin: 0 0 1rem; }
-  .projects, .cv-section { margin-top: 3rem; }
+  .courses-home, .how { margin-top: 3rem; }
 
-  .breadcrumb-note { display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.875rem; color: var(--text-secondary); margin-bottom: 1.25rem; }
-  .breadcrumb-note .sep { color: var(--blue); }
-
-  .cta { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
-
-  .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
   @media (min-width: 640px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (min-width: 1024px) { .project-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (min-width: 1200px) { .track-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-
-  .card { display: block; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.5rem; color: var(--text); }
-  .card:hover { border-color: var(--blue); color: var(--text); text-decoration: none; }
-  .card:hover h3 { color: var(--blue); }
-  .card h3 { margin: 0 0 0.35rem; font-size: 1.15rem; }
+  @media (min-width: 1024px) { .course-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .card { display: block; height: 100%; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.5rem; color: var(--text); }
+  a.card:hover { border-color: var(--blue); color: var(--text); text-decoration: none; }
+  a.card:hover h3 { color: var(--blue); }
+  .card h3 { margin: 0.5rem 0 0.35rem; font-size: 1.15rem; }
   .card p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.95rem; }
-
-  .project-card { display: flex; flex-direction: column; align-items: flex-start; }
-  .project-card .tag { align-self: flex-end; margin-bottom: -1.75rem; }
-  .project-card .domain { font-size: 0.875rem; color: var(--blue); margin-bottom: 0.5rem; }
-  .sub-list { list-style: none; margin: 0.75rem 0 0; padding: 0.75rem 0 0; border-top: 1px dashed var(--border); font-size: 0.9rem; }
-  .sub-list li { color: var(--text-secondary); }
-  .sub-list strong { color: var(--heading); }
+  .card .meta { margin-top: .75rem; font-size: .85rem; color: var(--blue); font-weight: 600; }
+  .card.soon { opacity: .65; }
 </style>

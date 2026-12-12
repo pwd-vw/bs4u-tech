@@ -56,6 +56,10 @@ const anon = await (await browser.newContext()).newPage();
 await anon.goto(`${B}/foundations/${a1.subject}/${a1.slug}/`);
 await anon.waitForSelector('[data-learn-mark]:not([hidden])');
 check('ไม่ล็อกอิน: ปุ่มชวนเข้าสู่ระบบ', (await anon.locator('[data-learn-mark] button').innerText()).includes('เข้าสู่ระบบ'));
+await pg.goto(`${B}/`);
+const home = await pg.content();
+check('หน้าแรก: แสดงหลักสูตร ไม่มีลิงก์ subdomain โปรเจกต์ และไม่มีเมนูเครื่องมือ', home.includes('/courses/raspberry-pi-pico-2/') && !/iris\.bs4u-tech|terra\.bs4u-tech|synthlab\.bs4u-tech/.test(home) && !home.includes('href="/tools/"'));
+if (process.env.SEC_SHOT_DIR) await pg.screenshot({ path: `${process.env.SEC_SHOT_DIR}/home.png`, fullPage: true });
 check('ไม่มี JavaScript error', errs.length === 0, errs.join(' | '));
 await browser.close();
 

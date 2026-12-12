@@ -22,13 +22,14 @@ const SITES: { site: EcoSite; label: string; href: string }[] = [
   { site: 'www', label: 'ความรู้', href: ECO_WWW_URL },
 ];
 
-const PROJECTS = [
-  { label: 'TERRA', href: 'https://terra.bs4u-tech.com/' },
-  { label: 'IRIS', href: 'https://iris.bs4u-tech.com/' },
-  { label: 'GROW', href: 'https://grow.bs4u-tech.com/' },
-  { label: 'FTIA', href: 'https://ftia.bs4u-tech.com/' },
-  { label: 'SynthLab', href: 'https://synthlab.bs4u-tech.com/' },
-];
+// โปรเจกต์ใน subdomain (TERRA, IRIS, GROW, FTIA, SynthLab) ยังไม่พร้อมเปิด — ซ่อนเมนู "โปรเจกต์" ไว้ก่อน (เจ้าของสั่ง 12 ธ.ค. 2569)
+// เปิดกลับ: ใส่รายการเดิมกลับเข้า array นี้
+//   { label: 'TERRA', href: 'https://terra.bs4u-tech.com/' },
+//   { label: 'IRIS', href: 'https://iris.bs4u-tech.com/' },
+//   { label: 'GROW', href: 'https://grow.bs4u-tech.com/' },
+//   { label: 'FTIA', href: 'https://ftia.bs4u-tech.com/' },
+//   { label: 'SynthLab', href: 'https://synthlab.bs4u-tech.com/' },
+const PROJECTS: { label: string; href: string }[] = [];
 
 export interface EcoLink {
   href: string;
@@ -113,7 +114,7 @@ export function renderEcoNav({ site, brand, links, cart, account }: EcoNavOption
     `<a class="eco-brand" href="${esc(brand.href)}">${esc(brand.label)}</a>` +
     `<div class="eco-drawer" id="eco-drawer">` +
     `<nav class="eco-local" aria-label="เมนูหลัก"><ul>${links.map((l) => `<li><a href="${esc(l.href)}"${current(l.current)}>${esc(l.label)}</a></li>`).join('')}</ul></nav>` +
-    `<nav class="eco-sites" aria-label="เว็บในเครือ"><ul>${sites}<li><details class="eco-pop eco-projects"><summary>โปรเจกต์</summary><ul class="eco-panel">${projects}</ul></details></li></ul></nav>` +
+    `<nav class="eco-sites" aria-label="เว็บในเครือ"><ul>${sites}${projects ? `<li><details class="eco-pop eco-projects"><summary>โปรเจกต์</summary><ul class="eco-panel">${projects}</ul></details></li>` : ''}</ul></nav>` +
     `</div>` +
     `<div class="eco-actions">${cartHtml}</div>` +
     `<div class="eco-account" data-eco-account>${account ? renderEcoAccount(account) : ''}</div>` +
