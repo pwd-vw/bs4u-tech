@@ -302,7 +302,7 @@ export async function submitAnswer(
   const level = levels.find((l) => l.id === mission.level_id);
   if (!level) return { ok: false, status: 404, error: 'ไม่พบด่านของภารกิจนี้' };
   if (!isOpenLevel(course, level) && !(await hasPaidAccess(db, user, course))) {
-    return { ok: false, status: 403, error: 'ด่านนี้สำหรับสมาชิกที่ซื้อสินค้าของหลักสูตร' };
+    return { ok: false, status: 403, error: 'ด่านนี้สำหรับเมกเกอร์ที่ซื้ออุปกรณ์ของแล็บนี้' };
   }
 
   const passed = await getPassedMissionIds(db, user.id, course.id);
@@ -310,7 +310,7 @@ export async function submitAnswer(
   const next = idx >= 0 ? missions[idx + 1] ?? null : null;
   const nextHref = next ? `/courses/${course.slug}/${next.slug}/` : null;
   const check = parseCheck(mission.check_json);
-  if (!check) return { ok: false, status: 500, error: 'จุดตรวจของภารกิจนี้ตั้งค่าไม่ถูกต้อง แจ้งผู้ดูแล' };
+  if (!check) return { ok: false, status: 500, error: 'เช็กพอยต์ของภารกิจนี้ตั้งค่าไม่ถูกต้อง แจ้งผู้ดูแล' };
   const ok = gradeAnswer(check, answer);
 
   // โหมดทบทวน: ภารกิจที่ผ่านแล้วตอบซ้ำได้ ตรวจถูก/ผิดตามปกติ แต่ไม่ได้เหรียญ/XP เพิ่ม

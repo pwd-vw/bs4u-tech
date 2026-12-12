@@ -6,7 +6,7 @@ import { userFolder } from './ugc';
 export interface Profile { user_sub: string; handle: string; display_name: string; bio: string | null; is_public: number }
 export const FEATURED_XP = 20;
 
-const defaultName = (u: SessionUser) => (u.name || u.email.split('@')[0] || 'ผู้เรียน').trim().slice(0, 60);
+const defaultName = (u: SessionUser) => (u.name || u.email.split('@')[0] || 'เมกเกอร์').trim().slice(0, 60);
 
 /** สร้างโปรไฟล์ครั้งแรก (ชื่อจากบัญชี Google) — มีอยู่แล้วคืนของเดิม */
 export async function ensureProfile(db: D1Database, user: SessionUser): Promise<Profile> {

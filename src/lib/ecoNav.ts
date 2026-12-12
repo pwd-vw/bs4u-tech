@@ -19,7 +19,7 @@ export const ECO_PROFILE_URL = 'https://auth.bs4u-tech.com/profile';
 
 const SITES: { site: EcoSite; label: string; href: string }[] = [
   { site: 'shop', label: 'ร้านค้า', href: ECO_SHOP_URL },
-  { site: 'www', label: 'ความรู้', href: ECO_WWW_URL },
+  { site: 'www', label: 'แล็บเมกเกอร์', href: ECO_WWW_URL },
 ];
 
 // โปรเจกต์ใน subdomain (TERRA, IRIS, GROW, FTIA, SynthLab) ยังไม่พร้อมเปิด — ซ่อนเมนู "โปรเจกต์" ไว้ก่อน (เจ้าของสั่ง 12 ธ.ค. 2569)

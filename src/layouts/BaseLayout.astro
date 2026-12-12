@@ -12,7 +12,7 @@ interface Props {
 }
 const {
   title,
-  description = "เรียนรู้และใช้บริการ Computer Vision จากง่ายไปยาก — BS4U Tech",
+  description = "แล็บลงมือจริงสำหรับเมกเกอร์ — บอร์ด SBC ไมโครคอนโทรลเลอร์ และ Computer Vision — BS4U Tech",
   keywords,
   ogType = 'website',
   jsonLd,
@@ -22,9 +22,10 @@ const pageTitle = `${title} | BS4U Tech — Computer Vision`;
 const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 const GA_ID = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
 const NAV = [
-  { href: '/courses/', label: 'หลักสูตร' },
-  { href: '/showcase/', label: 'ผลงานผู้เรียน' },
-  { href: '/tutorials/', label: 'Tutorials' },
+  { href: '/courses/', label: 'แล็บ' },
+  { href: '/showcase/', label: 'โชว์ผลงาน' },
+  { href: '/learners/', label: 'ทำเนียบเมกเกอร์' },
+  { href: '/tutorials/', label: 'คู่มือ' },
 ];
 // สถานะผู้ใช้เติมฝั่ง client (บางหน้าเป็น prerender) — ค่าเริ่มต้นเป็นปุ่มเข้าสู่ระบบ ใช้ได้แม้ไม่มี JS
 const navHtml = renderEcoNav({
@@ -105,7 +106,7 @@ gtag('config', '${GA_ID}');`}
               loginHref: '',
               menu: [
                 { href: ECO_PROFILE_URL, label: 'โปรไฟล์ของฉัน' },
-                { href: '/me/', label: 'โปรไฟล์ผู้เรียน / โพสต์ของฉัน' },
+                { href: '/me/', label: 'บัตรเมกเกอร์ / โพสต์ของฉัน' },
                 ...(isAdmin ? [{ href: '/admin/content/', label: 'Admin' }] : []),
               ],
               logout: { kind: 'fetch', url: 'https://auth.bs4u-tech.com/logout', after: '/' },
@@ -118,7 +119,7 @@ gtag('config', '${GA_ID}');`}
                 const chip = document.createElement('a');
                 chip.className = 'coin-chip';
                 chip.href = '/courses/';
-                chip.title = 'เหรียญจากหลักสูตร ใช้เป็นส่วนลดที่ pwdvisionworks.com (1 เหรียญ = 1 บาท)';
+                chip.title = 'เหรียญจากแล็บ ใช้เป็นส่วนลดที่ pwdvisionworks.com (1 เหรียญ = 1 บาท)';
                 chip.textContent = `🪙 ${me.coins.toLocaleString('th-TH')}`;
                 slot.parentElement?.insertBefore(chip, slot);
                 document.querySelectorAll<HTMLElement>('[data-coin-balance]').forEach((el) => {

@@ -30,19 +30,19 @@ const nextMission = missions.find((m) => !passed.has(m.id));
 const firstLockedId = paid ? null : levels.find((l) => !isOpenLevel(course, l))?.id ?? null;
 const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent(`https://www.bs4u-tech.com/courses/${course.slug}/`)}`;
 ---
-<BaseLayout title={course.title} description={course.summary ?? `หลักสูตร ${course.board}`}>
-  <p class="eyebrow"><a href="/courses/">หลักสูตร</a> · {course.board}</p>
+<BaseLayout title={course.title} description={course.summary ?? `แล็บ ${course.board}`}>
+  <p class="eyebrow"><a href="/courses/">แล็บ</a> · {course.board}</p>
   <h1>{course.title}</h1>
   {course.summary && <p class="page-intro">{course.summary}</p>}
   {course.status === 'experiment' && (
-    <p class="notice">🧪 โหมดทดลอง — เฉพาะผู้ทดสอบที่ได้รับเชิญ เหรียญที่ได้ {Math.round(rate * 100)}% ของปกติ · เมื่อหลักสูตรเผยแพร่ ความคืบหน้าช่วงทดลองจะถูกล้างและเริ่มเรียนจริงใหม่ได้</p>
+    <p class="notice">🧪 เบต้า — เฉพาะผู้ทดสอบที่ได้รับเชิญ เหรียญที่ได้ {Math.round(rate * 100)}% ของปกติ · เมื่อแล็บเปิดจริง ความคืบหน้าช่วงเบต้าจะถูกล้างและเล่นจริงใหม่ได้</p>
   )}
-  {course.status !== 'published' && course.status !== 'experiment' && <p class="notice">ตัวอย่างสำหรับแอดมิน — หลักสูตรนี้ยังไม่เผยแพร่ ({course.status}) ไม่ได้รับเหรียญ</p>}
+  {course.status !== 'published' && course.status !== 'experiment' && <p class="notice">ตัวอย่างสำหรับแอดมิน — แล็บนี้ยังไม่เผยแพร่ ({course.status}) ไม่ได้รับเหรียญ</p>}
   {course.description_md && <div class="prose" set:html={renderMarkdown(course.description_md)} />}
 
-  {!user && <p class="login-hint">ด่าน 1 เรียนฟรีสำหรับสมาชิก — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อส่งคำตอบ เก็บความคืบหน้าและเหรียญ</p>}
+  {!user && <p class="login-hint">ด่าน 1 เล่นฟรีสำหรับสมาชิก — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อผ่านเช็กพอยต์ เก็บความคืบหน้าและเหรียญ</p>}
   {user && nextMission && (
-    <p><a class="btn" href={`/courses/${course.slug}/${nextMission.slug}/`}>{passed.size ? 'เรียนต่อ' : 'เริ่มภารกิจแรก'}: {nextMission.title} →</a></p>
+    <p><a class="btn" href={`/courses/${course.slug}/${nextMission.slug}/`}>{passed.size ? 'เล่นต่อ' : 'เริ่มเล่น'}: {nextMission.title} →</a></p>
   )}
 
   <ol class="levels">
@@ -54,7 +54,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
         <li class:list={['level', { locked: !open }]}>
           <header>
             <h2>{l.title}</h2>
-            <span class="tag">{course.kind === 'open' ? 'เรียนฟรี' : l.is_free ? 'ฟรีสำหรับสมาชิก' : open ? 'ปลดล็อกแล้ว' : '🔒 สำหรับผู้ซื้อสินค้า'}</span>
+            <span class="tag">{course.kind === 'open' ? 'เล่นฟรี' : l.is_free ? 'เล่นฟรีสำหรับสมาชิก' : open ? 'ปลดล็อกแล้ว' : '🔒 สำหรับผู้ซื้อสินค้า'}</span>
             {items.length > 0 && user && <span class="count">{done}/{items.length}</span>}
           </header>
           {l.summary && <p class="muted">{l.summary}</p>}
@@ -74,7 +74,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
           )}
           {l.id === firstLockedId && (
             <div class="unlock">
-              <strong>ปลดล็อกด่านนี้:</strong> ซื้อสินค้าที่ร่วมรายการ แล้วเข้าสู่ระบบด้วยอีเมลเดียวกับที่ใช้สั่งซื้อ — ระบบตรวจจากประวัติการซื้อให้อัตโนมัติ
+              <strong>ปลดล็อกด่านนี้:</strong> ซื้ออุปกรณ์ของแล็บนี้ แล้วเข้าสู่ระบบด้วยอีเมลเดียวกับที่ใช้สั่งซื้อ — ระบบตรวจจากประวัติการซื้อให้อัตโนมัติ
               {products.length > 0 && (
                 <ul>
                   {products.map((p) => <li><a href={productHref(p.slug)} rel="noopener">{p.name}</a></li>)}
@@ -88,19 +88,19 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
     })}
   </ol>
   {course.kind === 'open' ? (
-    <p class="muted small">หลักสูตรเรียนฟรีทุกบท ได้ XP เมื่ออ่านจบ/ผ่านจุดตรวจ (ไม่มีเหรียญ) · จบหลักสูตรรับ +{course.completion_xp} XP · เรียนซ้ำได้ตลอด</p>
+    <p class="muted small">แล็บนี้เล่นฟรีทุกด่าน ได้ XP เมื่ออ่านจบ/ผ่านเช็กพอยต์ (ไม่มีเหรียญ) · พิชิตแล็บรับ +{course.completion_xp} XP · เล่นซ้ำได้ตลอด</p>
   ) : (
-    <p class="muted small">จบทุกด่านรับโบนัส +{effectiveCoins(course.completion_coins, course)} เหรียญ · <a href="/courses/rules/">กติกาเหรียญ</a> · เรียนซ้ำได้ตลอด แต่ได้เหรียญเฉพาะครั้งแรกที่ผ่าน</p>
+    <p class="muted small">พิชิตแล็บรับโบนัส +{effectiveCoins(course.completion_coins, course)} เหรียญ · <a href="/courses/rules/">กติกาเหรียญ</a> · เล่นซ้ำได้ตลอด แต่ได้เหรียญเฉพาะครั้งแรกที่ผ่าน</p>
   )}
   <section class="showcase">
-    <h2>ผลงานผู้เรียน</h2>
+    <h2>โชว์ผลงานจากเมกเกอร์</h2>
     <PostGrid posts={posts} />
-    {posts.length > 0 && <p><a href={`/showcase/?course=${course.slug}`}>ดูผลงานทั้งหมดของหลักสูตรนี้ →</a></p>}
+    {posts.length > 0 && <p><a href={`/showcase/?course=${course.slug}`}>ดูผลงานทั้งหมดของแล็บนี้ →</a></p>}
   </section>
   <PostForm courseId={course.id} loggedIn={!!user} needTerms={needTerms} loginHref={loginHref} heading="แชร์ผลงาน คำถาม หรือเคล็ดลับ" />
   {user && passed.size > 0 && (
     <form id="restart" data-course={course.id} class="restart">
-      <button type="submit" class="link-btn">↺ เริ่มหลักสูตรใหม่ (ทบทวนตั้งแต่ภารกิจแรก — ไม่ได้เหรียญเพิ่ม)</button>
+      <button type="submit" class="link-btn">↺ เล่นใหม่ตั้งแต่ด่านแรก (ไม่ได้เหรียญเพิ่ม)</button>
     </form>
   )}
 </BaseLayout>
@@ -109,7 +109,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
   const f = document.getElementById('restart') as HTMLFormElement | null;
   f?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!confirm('ล้างเครื่องหมาย "ผ่านแล้ว" ทุกภารกิจของหลักสูตรนี้ เพื่อทบทวนใหม่ตั้งแต่ต้น? เหรียญที่ได้รับแล้วยังอยู่ครบ แต่ผ่านซ้ำจะไม่ได้เหรียญเพิ่ม')) return;
+    if (!confirm('ล้างเครื่องหมาย "ผ่านแล้ว" ทุกภารกิจของแล็บนี้ เพื่อเล่นใหม่ตั้งแต่ด่านแรก? เหรียญที่ได้รับแล้วยังอยู่ครบ แต่ผ่านซ้ำจะไม่ได้เหรียญเพิ่ม')) return;
     const res = await fetch('/api/courses/restart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ course_id: Number(f.dataset.course) }) });
     if (res.ok) location.reload();
     else alert('ทำรายการไม่สำเร็จ');

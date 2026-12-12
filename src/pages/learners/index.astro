@@ -8,11 +8,11 @@ export const prerender = false;
 const rows = await leaderboard(env.DB, 30);
 Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
 ---
-<BaseLayout title="อันดับผู้เรียน" description="ผู้เรียนที่สะสม XP สูงสุดจากหลักสูตรและผลงานที่แชร์">
-  <h1>อันดับผู้เรียน</h1>
-  <p class="page-intro">XP ได้จากภารกิจ การอ่านจบ การโพสต์ผลงาน และผลงานเด่น · ซ่อนตัวจากอันดับได้ที่ <a href="/me/">โปรไฟล์ของฉัน</a></p>
+<BaseLayout title="ทำเนียบเมกเกอร์" description="เมกเกอร์ที่สะสม XP สูงสุดจากแล็บและผลงานที่แชร์">
+  <h1>ทำเนียบเมกเกอร์</h1>
+  <p class="page-intro">XP ได้จากภารกิจ การอ่านจบ การโพสต์ผลงาน และผลงานเด่น · ซ่อนตัวจากอันดับได้ที่ <a href="/me/">บัตรเมกเกอร์ของฉัน</a></p>
   {rows.length === 0 ? (
-    <p class="muted">ยังไม่มีผู้เรียนในอันดับ — <a href="/courses/">เริ่มเรียน</a> เพื่อเป็นคนแรก</p>
+    <p class="muted">ยังไม่มีเมกเกอร์ในทำเนียบ — <a href="/courses/">เริ่มเล่น</a> เพื่อเป็นคนแรก</p>
   ) : (
     <ol class="board">
       {rows.map((r, i) => (

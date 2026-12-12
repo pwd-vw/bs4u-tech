@@ -18,10 +18,10 @@ const fmtDate = (ts: string) => new Date(ts.replace(' ', 'T') + 'Z').toLocaleDat
 if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
 const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent('https://www.bs4u-tech.com/courses/')}`;
 ---
-<BaseLayout title="หลักสูตร" description="เรียนใช้งานบอร์ด Raspberry Pi Pico, ESP32, Raspberry Pi 5 และ Radxa แบบเกม ทีละด่าน ผ่านด่านรับเหรียญเป็นส่วนลดซื้ออุปกรณ์">
-  <h1>หลักสูตร — เรียนบอร์ดแบบเล่นเกม</h1>
+<BaseLayout title="แล็บ — คอร์สเรียนบอร์ดแบบเล่นเกม" description="แล็บลงมือจริง คอร์สเรียน Raspberry Pi Pico, ESP32, Raspberry Pi 5 และ Radxa แบบเกม ทีละด่าน ผ่านด่านรับเหรียญเป็นส่วนลดซื้ออุปกรณ์">
+  <h1>แล็บเมกเกอร์ — เล่นบอร์ดทีละด่าน</h1>
   <p class="page-intro">
-    ทดลองทีละภารกิจ จากไฟกะพริบดวงแรกไปจนถึงโปรเจกต์จริง ผ่านภารกิจแล้วได้ XP และเหรียญ
+    ลงมือทีละภารกิจ จากไฟกะพริบดวงแรกไปจนถึงโปรเจกต์จริง ผ่านเช็กพอยต์แล้วได้ XP และเหรียญ
     ใช้เหรียญเป็นส่วนลดซื้ออุปกรณ์ที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a>
     — <a href="/courses/rules/">อ่านกติกาเหรียญ</a>
   </p>
@@ -40,7 +40,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
     {wallet?.nextExpiry && <p class="muted small">{wallet.nextExpiry.coins.toLocaleString('th-TH')} เหรียญจะหมดอายุ {fmtDate(wallet.nextExpiry.at)}</p>}
     </>
   ) : (
-    <p class="login-hint">ด่าน 1 ของทุกหลักสูตรเรียนฟรีสำหรับสมาชิก — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อเก็บความคืบหน้าและเหรียญ</p>
+    <p class="login-hint">ด่าน 1 ของทุกแล็บเล่นฟรีสำหรับสมาชิก — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อเก็บความคืบหน้าและเหรียญ</p>
   )}
 
   <ol class="card-grid courses">
@@ -58,7 +58,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
             </div>
           ) : (
             <a href={`/courses/${c.slug}/`} class="link-card">
-              <span class="badge">{c.status === 'experiment' ? `🧪 ทดลอง · ${c.board}` : c.kind === 'open' ? `เรียนฟรีทั้งหลักสูตร · ${c.board}` : c.board}</span>
+              <span class="badge">{c.status === 'experiment' ? `🧪 เบต้า · ${c.board}` : c.kind === 'open' ? `เล่นฟรีทั้งแล็บ · ${c.board}` : c.board}</span>
               <strong class="card-title">{c.title}</strong>
               {c.summary && <span class="card-desc">{c.summary}</span>}
               {user && total > 0 && (

@@ -23,7 +23,7 @@ if(one){
   r=await fetch(`${B}/blog/${one.slug}/`,{redirect:'manual'});
   check('/blog/<slug>/ เดิม → 301 /showcase/<id>/',r.status===301&&r.headers.get('location')?.endsWith(`/showcase/${one.id}/`),`${r.status} ${r.headers.get('location')}`);
   const html=await (await fetch(`${B}/showcase/${one.id}/`)).text();
-  check('โพสต์ทีมงาน: แสดงเป็น "จากทีมงาน" ไม่มีปุ่มรายงาน',html.includes('จากทีมงาน')&&!html.includes('class="report"'));
+  check('โพสต์ทีมงาน: แสดงเป็น "จากทีมงาน" ไม่มีปุ่มรายงาน',html.includes('บันทึกหน้างาน')&&!html.includes('class="report"'));
 }
 r=await fetch(B+'/blog/',{redirect:'manual'});
 check('/blog/ → 301 /showcase/?from=team',r.status===301);

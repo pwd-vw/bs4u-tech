@@ -26,9 +26,9 @@ if (user || post.status !== 'published') Astro.response.headers.set('Cache-Contr
 const when = new Date(post.created_at.replace(' ', 'T') + 'Z').toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
 const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent(`https://www.bs4u-tech.com/showcase/${id}/`)}`;
 ---
-<BaseLayout title={post.seo_title || `${post.title} — ${team ? 'จากทีมงาน' : 'ผลงานผู้เรียน'}`} description={post.seo_description || post.hook || plain.slice(0, 150) || post.title} keywords={post.tags} jsonLd={faqJsonLd} ogType="article">
+<BaseLayout title={post.seo_title || `${post.title} — ${team ? 'บันทึกหน้างาน' : 'โชว์ผลงาน'}`} description={post.seo_description || post.hook || plain.slice(0, 150) || post.title} keywords={post.tags} jsonLd={faqJsonLd} ogType="article">
   <article class="post">
-    <p class="eyebrow"><a href={team ? '/showcase/?from=team' : '/showcase/'}>{team ? 'จากทีมงาน' : 'ผลงานผู้เรียน'}</a>{post.course_slug && <> · <a href={`/courses/${post.course_slug}/`}>{post.course_title}</a></>}{post.mission_slug && <> · <a href={`/courses/${post.course_slug}/${post.mission_slug}/`}>{post.mission_title}</a></>}</p>
+    <p class="eyebrow"><a href={team ? '/showcase/?from=team' : '/showcase/'}>{team ? 'บันทึกหน้างาน' : 'โชว์ผลงาน'}</a>{post.course_slug && <> · <a href={`/courses/${post.course_slug}/`}>{post.course_title}</a></>}{post.mission_slug && <> · <a href={`/courses/${post.course_slug}/${post.mission_slug}/`}>{post.mission_title}</a></>}</p>
     {post.status === 'draft' && <p class="notice">ร่าง — ยังไม่เผยแพร่ (เห็นเฉพาะแอดมิน) · เผยแพร่ที่ <a href="/admin/posts/">/admin/posts/</a></p>}
     {post.status === 'hidden' && <p class="notice">โพสต์นี้ถูกระงับ — {post.hidden_reason ?? 'อยู่ระหว่างตรวจสอบ'} (เห็นเฉพาะเจ้าของโพสต์และแอดมิน)</p>}
     <h1>{post.title}</h1>
@@ -48,8 +48,8 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
       )}
       <span class="msg" role="status"></span>
     </div>
-    {!team && <p class="rules">โพสต์ของผู้เรียนเผยแพร่ทันที เนื้อหาที่ผิดกฎ (ละเมิดลิขสิทธิ์ ข้อมูลส่วนบุคคลของผู้อื่น สแปม หรือไม่เหมาะสม) จะถูกระงับ — กด "รายงานโพสต์" ได้</p>}
-    {post.course_slug ? <p><a href={`/courses/${post.course_slug}/`}>เรียนหลักสูตร {post.course_title} →</a></p> : <p><a href="/courses/">ดูหลักสูตรทั้งหมด →</a></p>}
+    {!team && <p class="rules">โพสต์ของเมกเกอร์เผยแพร่ทันที เนื้อหาที่ผิดกฎ (ละเมิดลิขสิทธิ์ ข้อมูลส่วนบุคคลของผู้อื่น สแปม หรือไม่เหมาะสม) จะถูกระงับ — กด "รายงานโพสต์" ได้</p>}
+    {post.course_slug ? <p><a href={`/courses/${post.course_slug}/`}>เข้าแล็บ {post.course_title} →</a></p> : <p><a href="/courses/">ดูแล็บทั้งหมด →</a></p>}
   </article>
 </BaseLayout>
 

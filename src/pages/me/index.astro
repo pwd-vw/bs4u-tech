@@ -17,16 +17,16 @@ const { results: posts } = await env.DB
   .all<{ id: number; title: string; kind: keyof typeof POST_KINDS; status: string; hidden_reason: string | null; is_featured: number; like_count: number; created_at: string }>();
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
-<BaseLayout title="โปรไฟล์ผู้เรียนของฉัน" description="ตั้งค่าโปรไฟล์ผู้เรียน">
-  <h1>โปรไฟล์ผู้เรียนของฉัน</h1>
+<BaseLayout title="บัตรเมกเกอร์ของฉัน" description="ตั้งค่าบัตรเมกเกอร์">
+  <h1>บัตรเมกเกอร์ของฉัน</h1>
   <p class="page-intro">
-    เลเวล {stats.level} · {stats.xp.toLocaleString('th-TH')} XP · จบ {stats.completed.length} หลักสูตร · {stats.posts} ผลงาน ·
-    <a href={`/learners/${profile.handle}/`}>ดูหน้าโปรไฟล์สาธารณะ</a> · ยอดเหรียญและข้อมูลบัญชีอยู่ที่ <a href="https://auth.bs4u-tech.com/profile">auth.bs4u-tech.com</a>
+    เลเวล {stats.level} · {stats.xp.toLocaleString('th-TH')} XP · พิชิต {stats.completed.length} แล็บ · {stats.posts} ผลงาน ·
+    <a href={`/learners/${profile.handle}/`}>ดูบัตรเมกเกอร์สาธารณะ</a> · ยอดเหรียญและข้อมูลบัญชีอยู่ที่ <a href="https://auth.bs4u-tech.com/profile">auth.bs4u-tech.com</a>
   </p>
   <form id="prof-form" class="pf">
-    <label>ชื่อที่แสดง (แสดงในโพสต์และอันดับ — ไม่แสดงอีเมล) <input name="display_name" required minlength="2" maxlength="60" value={profile.display_name} /></label>
+    <label>ชื่อที่แสดง (แสดงในโพสต์และทำเนียบ — ไม่แสดงอีเมล) <input name="display_name" required minlength="2" maxlength="60" value={profile.display_name} /></label>
     <label>แนะนำตัว <textarea name="bio" rows="2" maxlength="300">{profile.bio ?? ''}</textarea></label>
-    <label class="chk"><input type="checkbox" name="is_public" checked={!!profile.is_public} /> แสดงโปรไฟล์สาธารณะและขึ้นอันดับผู้เรียน</label>
+    <label class="chk"><input type="checkbox" name="is_public" checked={!!profile.is_public} /> แสดงบัตรเมกเกอร์สาธารณะและขึ้นทำเนียบเมกเกอร์</label>
     <button type="submit">บันทึก</button>
     <p class="msg" role="status"></p>
   </form>

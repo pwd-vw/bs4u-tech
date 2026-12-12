@@ -15,27 +15,27 @@ const levelCounts = new Map(
 const featured = await listPosts(env.DB, { featured: true, limit: 6 });
 Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
 ---
-<BaseLayout title="หน้าแรก" description="เรียนใช้งานบอร์ด Raspberry Pi Pico 2, ESP32, Raspberry Pi 5 และ Radxa แบบเล่นเกม ทีละภารกิจ ผ่านด่านรับ XP และเหรียญเป็นส่วนลดซื้ออุปกรณ์ที่ pwdvisionworks.com">
+<BaseLayout title="หน้าแรก" description="แล็บลงมือจริงสำหรับเมกเกอร์ — คอร์สเรียน Raspberry Pi Pico 2, ESP32, Raspberry Pi 5 และ Radxa แบบเล่นเกม ทีละด่าน ผ่านด่านเก็บ XP และเหรียญ ใช้เป็นส่วนลดซื้ออุปกรณ์ที่ pwdvisionworks.com">
   <article class="hero">
     <div class="status-row">
       <span class="pulse-dot"></span>
-      <span class="status-label">LEARN BY DOING · ด่าน 1 เรียนฟรีทุกหลักสูตร</span>
+      <span class="status-label">MAKER LAB · ด่าน 1 เล่นฟรีทุกแล็บ</span>
     </div>
-    <h1>เรียนบอร์ดแบบเล่นเกม</h1>
+    <h1>เล่นบอร์ดให้เป็น ทีละด่าน</h1>
     <p class="lead">
-      ไมโครคอนโทรลเลอร์และคอมพิวเตอร์บอร์ดเดียว — ทดลองทีละภารกิจ จากไฟกะพริบดวงแรกจนถึงโปรเจกต์ Edge AI จริง
-      ผ่านภารกิจรับ XP และเหรียญ ใช้เป็นส่วนลดซื้ออุปกรณ์ที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a>
+      แล็บลงมือจริงสำหรับเมกเกอร์ — ไมโครคอนโทรลเลอร์และคอมพิวเตอร์บอร์ดเดียว ตั้งแต่ไฟกะพริบดวงแรกจนถึง Edge AI
+      ผ่านด่านเก็บ XP และเหรียญ ใช้เป็นส่วนลดซื้ออุปกรณ์ที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a>
     </p>
     <div class="cta">
-      <a href="/courses/" class="btn btn-primary">ดูหลักสูตรทั้งหมด</a>
+      <a href="/courses/" class="btn btn-primary">เข้าแล็บ</a>
       <a href="/courses/rules/" class="btn btn-secondary">กติกาเหรียญ</a>
     </div>
     <p class="coin-box" data-coin-box hidden>เหรียญของคุณ: <b data-coin-balance>0</b> เหรียญ (1 เหรียญ = ส่วนลด 1 บาท)</p>
   </article>
 
   <section class="courses-home">
-    <div class="eyebrow">COURSES</div>
-    <h2 class="section-title">หลักสูตร</h2>
+    <div class="eyebrow">LABS</div>
+    <h2 class="section-title">แล็บทั้งหมด</h2>
     <ol class="cards course-cards">
       {courses.map((c) => {
         const soon = c.status === 'coming_soon';
@@ -46,7 +46,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
             <span class="badge">{soon ? 'เร็ว ๆ นี้' : c.board}</span>
             <h3>{c.title}</h3>
             {c.summary && <p>{c.summary}</p>}
-            {!soon && missions > 0 && <p class="meta">{levels} ด่าน · {missions} ภารกิจ · {c.kind === 'open' ? 'เรียนฟรีทุกบท (XP)' : 'ด่าน 1 เรียนฟรี'}</p>}
+            {!soon && missions > 0 && <p class="meta">{levels} ด่าน · {missions} ภารกิจ · {c.kind === 'open' ? 'เล่นฟรีทุกด่าน (XP)' : 'ด่าน 1 เล่นฟรี'}</p>}
           </>
         );
         return <li>{soon ? <div class="card soon">{body}</div> : <a href={`/courses/${c.slug}/`} class="card">{body}</a>}</li>;
@@ -57,19 +57,19 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
   {featured.length > 0 && (
     <section class="featured-home">
       <div class="eyebrow">SHOWCASE</div>
-      <h2 class="section-title">ผลงานเด่นจากผู้เรียน</h2>
+      <h2 class="section-title">ผลงานเด่นจากเมกเกอร์</h2>
       <PostGrid posts={featured} showCourse />
-      <p><a href="/showcase/">ดูผลงานทั้งหมด →</a> · <a href="/learners/">อันดับผู้เรียน</a></p>
+      <p><a href="/showcase/">ดูผลงานทั้งหมด →</a> · <a href="/learners/">ทำเนียบเมกเกอร์</a></p>
     </section>
   )}
 
   <section class="how">
     <div class="eyebrow">HOW IT WORKS</div>
-    <h2 class="section-title">เรียนอย่างไร</h2>
+    <h2 class="section-title">เล่นอย่างไร</h2>
     <ol class="cards steps">
-      <li class="card"><h3>1. เลือกหลักสูตร</h3><p>ด่านแรกเรียนฟรีเมื่อเข้าสู่ระบบ ด่านถัดไปเปิดให้ผู้ซื้ออุปกรณ์ของหลักสูตร</p></li>
-      <li class="card"><h3>2. ทดลองทีละภารกิจ</h3><p>อ่าน ทำตาม แล้วตอบจุดตรวจด้วยค่าที่วัดได้จากบอร์ดจริง</p></li>
-      <li class="card"><h3>3. รับ XP และเหรียญ</h3><p>ด่านยิ่งยากยิ่งได้เหรียญมาก สูงสุด 300 เหรียญต่อหลักสูตร</p></li>
+      <li class="card"><h3>1. เลือกแล็บ</h3><p>ด่านแรกเล่นฟรีเมื่อเข้าสู่ระบบ ด่านถัดไปเปิดให้เมกเกอร์ที่ซื้ออุปกรณ์ของแล็บนั้น</p></li>
+      <li class="card"><h3>2. ลงมือทีละภารกิจ</h3><p>อ่าน ทำตาม แล้วผ่านเช็กพอยต์ด้วยค่าที่วัดได้จากบอร์ดจริง</p></li>
+      <li class="card"><h3>3. รับ XP และเหรียญ</h3><p>ด่านยิ่งยากยิ่งได้เหรียญมาก พิชิตแล็บได้สูงสุด 300 เหรียญ</p></li>
       <li class="card"><h3>4. ใช้เหรียญเป็นส่วนลด</h3><p>ใช้ได้ตั้งแต่เหรียญแรกที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a></p></li>
     </ol>
   </section>

@@ -68,7 +68,7 @@
         <div class="bsf-col-title">Our Ecosystem</div>
         <ul class="bsf-ecosystem-links">
           <li><a href="https://www.bs4u-tech.com">Home</a></li>
-          <li><a href="https://www.bs4u-tech.com/courses/">หลักสูตร</a></li>
+          <li><a href="https://www.bs4u-tech.com/courses/">แล็บเมกเกอร์</a></li>
           <li><a href="https://pwdvisionworks.com">Shop</a></li>
           <!-- TERRA / IRIS / GROW / FTIA / SynthLab ยังไม่พร้อมเปิด — นำลิงก์ออกไว้ก่อน (เจ้าของสั่ง 12 ธ.ค. 2569) -->
         </ul>

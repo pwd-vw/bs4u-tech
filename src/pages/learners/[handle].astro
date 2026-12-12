@@ -15,25 +15,25 @@ if (!profile || (!profile.is_public && !own)) return new Response(null, { status
 const [stats, posts] = await Promise.all([profileStats(env.DB, profile.user_sub), listPosts(env.DB, { userSub: profile.user_sub, team: false, limit: 24 })]);
 Astro.response.headers.set('Cache-Control', own ? 'private, no-store' : 'public, max-age=60, s-maxage=300');
 ---
-<BaseLayout title={`${profile.display_name} — ผู้เรียน`} description={profile.bio || `ผลงานและความคืบหน้าของ ${profile.display_name} ในหลักสูตรบอร์ด SBC และไมโครคอนโทรลเลอร์`}>
+<BaseLayout title={`${profile.display_name} — บัตรเมกเกอร์`} description={profile.bio || `ผลงานและความคืบหน้าของ ${profile.display_name} ในแล็บบอร์ด SBC และไมโครคอนโทรลเลอร์`}>
   <header class="prof">
     <div class="avatar" aria-hidden="true">{profile.display_name.slice(0, 1).toUpperCase()}</div>
     <div>
       <h1>{profile.display_name}</h1>
       {profile.bio && <p class="bio">{profile.bio}</p>}
-      {own && <p class="own">{profile.is_public ? 'โปรไฟล์นี้เป็นสาธารณะ' : 'โปรไฟล์นี้ซ่อนอยู่ (เห็นเฉพาะคุณ)'} · <a href="/me/">แก้ไขโปรไฟล์</a></p>}
+      {own && <p class="own">{profile.is_public ? 'บัตรเมกเกอร์นี้เป็นสาธารณะ' : 'บัตรเมกเกอร์นี้ซ่อนอยู่ (เห็นเฉพาะคุณ)'} · <a href="/me/">แก้ไขบัตรเมกเกอร์</a></p>}
     </div>
   </header>
   <ul class="stats">
     <li><b>{stats.level}</b><span>เลเวล</span></li>
     <li><b>{stats.xp.toLocaleString('th-TH')}</b><span>XP</span></li>
-    <li><b>{stats.completed.length}</b><span>หลักสูตรที่จบ</span></li>
+    <li><b>{stats.completed.length}</b><span>แล็บที่พิชิต</span></li>
     <li><b>{stats.posts}</b><span>ผลงาน</span></li>
     <li><b>{stats.featured}</b><span>ผลงานเด่น</span></li>
   </ul>
   {stats.completed.length > 0 && (
     <section>
-      <h2>ตราจบหลักสูตร</h2>
+      <h2>ตราพิชิตแล็บ</h2>
       <ul class="badges">{stats.completed.map((c) => <li><a href={`/courses/${c.slug}/`}>🏅 {c.title}</a></li>)}</ul>
     </section>
   )}
@@ -41,7 +41,7 @@ Astro.response.headers.set('Cache-Control', own ? 'private, no-store' : 'public,
     <h2>ผลงาน</h2>
     <PostGrid posts={posts} showCourse empty="ยังไม่มีผลงานที่เผยแพร่" />
   </section>
-  <p><a href="/learners/">← อันดับผู้เรียน</a></p>
+  <p><a href="/learners/">← ทำเนียบเมกเกอร์</a></p>
 </BaseLayout>
 
 <style>

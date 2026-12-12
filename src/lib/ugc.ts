@@ -109,13 +109,13 @@ export async function createPost(
   const kind = typeof b.kind === 'string' && (LEARNER_KINDS as readonly string[]).includes(b.kind) ? (b.kind as PostKind) : 'showcase';
   const title = typeof b.title === 'string' ? b.title.trim().slice(0, 120) : '';
   const body = typeof b.body_md === 'string' ? b.body_md.trim().slice(0, 5000) : '';
-  if (!Number.isInteger(b.course_id)) return { ok: false, status: 400, error: 'ไม่พบหลักสูตร' };
+  if (!Number.isInteger(b.course_id)) return { ok: false, status: 400, error: 'ไม่พบแล็บ' };
   if (title.length < 3) return { ok: false, status: 400, error: 'กรุณาใส่หัวข้ออย่างน้อย 3 ตัวอักษร' };
   const images = await validImages(b.images, imageBase, user.id);
   if (images === null) return { ok: false, status: 400, error: `แนบรูปได้ไม่เกิน ${MAX_IMAGES} รูป และต้องอัปโหลดผ่านฟอร์มนี้` };
   if (!body && !images.length) return { ok: false, status: 400, error: 'กรุณาใส่รายละเอียดหรือแนบรูปอย่างน้อย 1 รูป' };
   const course = await db.prepare(`SELECT id FROM lms_courses WHERE id = ? AND status IN ('published', 'experiment')`).bind(b.course_id).first<{ id: number }>();
-  if (!course) return { ok: false, status: 404, error: 'ไม่พบหลักสูตร' };
+  if (!course) return { ok: false, status: 404, error: 'ไม่พบแล็บ' };
   let missionId: number | null = null;
   if (b.mission_id !== undefined && b.mission_id !== null && b.mission_id !== '') {
     const m = await db.prepare(`SELECT id FROM lms_missions WHERE id = ? AND course_id = ? AND status = 'published'`).bind(b.mission_id, course.id).first<{ id: number }>();
@@ -201,11 +201,11 @@ export async function teamPostFields(db: D1Database, b: TeamPostInput, requireSl
   let missionId: number | null = null;
   if (Number.isInteger(b.course_id) && (b.course_id as number) > 0) {
     const c = await db.prepare(`SELECT id FROM lms_courses WHERE id = ?`).bind(b.course_id).first<{ id: number }>();
-    if (!c) return { error: 'ไม่พบหลักสูตร' } as const;
+    if (!c) return { error: 'ไม่พบแล็บ' } as const;
     courseId = c.id;
     if (Number.isInteger(b.mission_id) && (b.mission_id as number) > 0) {
       const m = await db.prepare(`SELECT id FROM lms_missions WHERE id = ? AND course_id = ?`).bind(b.mission_id, c.id).first<{ id: number }>();
-      if (!m) return { error: 'ไม่พบภารกิจในหลักสูตรนี้' } as const;
+      if (!m) return { error: 'ไม่พบภารกิจในแล็บนี้' } as const;
       missionId = m.id;
     }
   }

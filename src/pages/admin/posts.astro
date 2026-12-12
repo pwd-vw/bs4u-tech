@@ -22,7 +22,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       <a href="/" class="brand">BS4U Tech <span class="admin-tag">ADMIN</span></a>
       <nav class="admin-nav">
         <a href="/admin/content/">Content</a>
-        <a href="/admin/courses/">Courses</a>
+        <a href="/admin/courses/">Labs</a>
         <a href="/admin/posts/" aria-current="page">Posts</a>
         <a href="/admin/stories/">Stories</a>
         <a href="/admin/media/">Media</a>
@@ -31,10 +31,10 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
     </header>
     <main class="container">
       <section class="panel">
-        <h1>โพสต์ผู้เรียน</h1>
-        <p class="hint">โพสต์ทีมงาน (ย้ายจากบล็อก/Stories และร่างที่ AI ส่งผ่าน /api/agent/blog/submit) ต้องกด "เผยแพร่" ก่อนจึงแสดง · โพสต์ผู้เรียนเผยแพร่ทันที — ระงับโพสต์ที่ผิดกฎ (ละเมิดลิขสิทธิ์ ข้อมูลส่วนบุคคลของผู้อื่น สแปม ไม่เหมาะสม) · ถูกรายงานครบ 3 คนระบบซ่อนอัตโนมัติ รอตรวจที่แท็บ "ถูกระงับ" · คืนโพสต์แล้วล้างรายงาน</p>
+        <h1>โพสต์เมกเกอร์</h1>
+        <p class="hint">โพสต์ทีมงาน (ย้ายจากบล็อก/Stories และร่างที่ AI ส่งผ่าน /api/agent/blog/submit) ต้องกด "เผยแพร่" ก่อนจึงแสดง · โพสต์เมกเกอร์เผยแพร่ทันที — ระงับโพสต์ที่ผิดกฎ (ละเมิดลิขสิทธิ์ ข้อมูลส่วนบุคคลของผู้อื่น สแปม ไม่เหมาะสม) · ถูกรายงานครบ 3 คนระบบซ่อนอัตโนมัติ รอตรวจที่แท็บ "ถูกระงับ" · คืนโพสต์แล้วล้างรายงาน</p>
         <div class="row">
-          <button type="button" data-filter="draft">ร่างจากทีมงาน/AI</button>
+          <button type="button" data-filter="draft">ร่างบันทึกหน้างาน/AI</button>
           <button type="button" data-filter="team">โพสต์ทีมงาน</button>
           <button type="button" data-filter="reported">ถูกรายงาน</button>
           <button type="button" data-filter="hidden">ถูกระงับ</button>
@@ -95,7 +95,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
                 l.append(i); f.append(l);
               };
               field('title', 'หัวข้อ'); field('hook', 'คำโปรย'); field('seo_title', 'SEO title'); field('seo_description', 'SEO description'); field('tags', 'แท็ก');
-              field('course_id', 'course_id (ว่าง = ไม่ผูกหลักสูตร)'); field('mission_id', 'mission_id'); field('body_md', 'เนื้อหา (Markdown)', 14); field('faq_json', 'FAQ (JSON)', 3);
+              field('course_id', 'course_id (ว่าง = ไม่ผูกแล็บ)'); field('mission_id', 'mission_id'); field('body_md', 'เนื้อหา (Markdown)', 14); field('faq_json', 'FAQ (JSON)', 3);
               const save = el('button', 'บันทึก') as HTMLButtonElement; save.type = 'submit'; f.append(save);
               f.onsubmit = async (e) => {
                 e.preventDefault();

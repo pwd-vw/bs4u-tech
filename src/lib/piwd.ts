@@ -74,7 +74,7 @@ export async function syncRewards(env: PiwdEnv, db: D1Database, userSub: string)
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        entries: send.map((x) => ({ user_sub: userSub, email: x.email, source_ref: x.source_ref, coins: x.coins, reason: `หลักสูตร www.bs4u-tech.com ${x.source_ref}`, earned_at: x.created_at })),
+        entries: send.map((x) => ({ user_sub: userSub, email: x.email, source_ref: x.source_ref, coins: x.coins, reason: `แล็บ www.bs4u-tech.com ${x.source_ref}`, earned_at: x.created_at })),
       }),
     });
     if (r && Array.isArray(r.stored)) {

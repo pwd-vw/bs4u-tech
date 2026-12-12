@@ -40,7 +40,7 @@ check('อ่านจบบทที่ 1: +5 XP ไม่มีเหรีย
 check('หลักสูตร open: ไม่มีรางวัลที่เป็นเหรียญ', rows(`SELECT COALESCE(SUM(coins),0) c FROM lms_rewards WHERE user_sub = 'reader-1'`)[0].c === 0);
 r = await fetch(`${B}/courses/computer-vision/`, { headers: H(reader) });
 const cvPage = await r.text();
-check('หน้าหลักสูตร open: ป้ายเรียนฟรี ไม่มีกล่องปลดล็อก/เหรียญ', cvPage.includes('เรียนฟรี') && !cvPage.includes('ปลดล็อกด่านนี้') && !cvPage.includes('กติกาเหรียญ</a> · เรียนซ้ำ'));
+check('หน้าหลักสูตร open: ป้ายเรียนฟรี ไม่มีกล่องปลดล็อก/เหรียญ', cvPage.includes('เล่นฟรี') && !cvPage.includes('ปลดล็อกด่านนี้') && !cvPage.includes('กติกาเหรียญ</a> · เรียนซ้ำ'));
 
 // ===== ความคืบหน้าการอ่าน Tutorial / บล็อก (ยังไม่ย้าย) =====
 const tuts = rows(`SELECT id, slug FROM tutorials WHERE status = 'published' ORDER BY id LIMIT 2`);

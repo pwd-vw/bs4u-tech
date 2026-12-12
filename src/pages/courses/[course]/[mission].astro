@@ -46,17 +46,17 @@ if (!open) Astro.response.status = 403;
 ---
 <BaseLayout title={mission.seo_title || `${mission.title} — ${course.board}`} description={mission.seo_description || mission.summary || course.title} keywords={mission.tags} jsonLd={faqJsonLd}>
   <article class="mission">
-    <p class="eyebrow"><a href="/courses/">หลักสูตร</a> · <a href={courseHref}>{course.title}</a> · {level.title}</p>
+    <p class="eyebrow"><a href="/courses/">แล็บ</a> · <a href={courseHref}>{course.title}</a> · {level.title}</p>
     <h1>{mission.title}</h1>
     <p class="meta">
-      ภารกิจ {idx + 1}/{missions.length} · +{mission.xp} XP · {coins > 0 ? `+${coins} เหรียญ` : ''}{coins > 0 && course.status === 'experiment' ? ' (โหมดทดลอง)' : ''}{mission.minutes ? ` · ประมาณ ${mission.minutes} นาที` : ''}
+      ภารกิจ {idx + 1}/{missions.length} · +{mission.xp} XP · {coins > 0 ? `+${coins} เหรียญ` : ''}{coins > 0 && course.status === 'experiment' ? ' (เบต้า)' : ''}{mission.minutes ? ` · ประมาณ ${mission.minutes} นาที` : ''}
       {isPassed && <span class="done">✓ ผ่านแล้ว</span>}
     </p>
 
     {!open ? (
       <div class="locked">
         <p><strong>🔒 ภารกิจนี้อยู่ในด่านสำหรับผู้ซื้อสินค้า</strong></p>
-        <p>ซื้อสินค้าที่ร่วมรายการของหลักสูตร แล้วเข้าสู่ระบบด้วยอีเมลเดียวกับที่ใช้สั่งซื้อ — <a href={courseHref}>ดูรายการสินค้า</a></p>
+        <p>ซื้ออุปกรณ์ของแล็บนี้ แล้วเข้าสู่ระบบด้วยอีเมลเดียวกับที่ใช้สั่งซื้อ — <a href={courseHref}>ดูรายการสินค้า</a></p>
       </div>
     ) : (
       <>
@@ -71,9 +71,9 @@ if (!open) Astro.response.status = 403;
         <FaqSection items={faqItems} />
 
         <section class="checkpoint" aria-labelledby="cp-title">
-          <h2 id="cp-title">จุดตรวจ</h2>
+          <h2 id="cp-title">เช็กพอยต์</h2>
           {!pub ? (
-            <p class="muted">จุดตรวจของภารกิจนี้ยังไม่พร้อม</p>
+            <p class="muted">เช็กพอยต์ของภารกิจนี้ยังไม่พร้อม</p>
           ) : (
             <form id="cp-form" data-mission={mission.id} data-next={next ? `${courseHref}${next.slug}/` : courseHref} data-read={pub.type === 'read' ? '1' : undefined}>
               <p class="q">{pub.type === 'read' ? 'อ่านบทนี้จบแล้วหรือยัง? กดยืนยันเพื่อเก็บความคืบหน้าและ XP' : pub.question}</p>
@@ -90,12 +90,12 @@ if (!open) Astro.response.status = 403;
                 </label>
               )}
               {!user ? (
-                <p><a class="btn" href={loginHref}>เข้าสู่ระบบเพื่อส่งคำตอบ</a></p>
+                <p><a class="btn" href={loginHref}>เข้าสู่ระบบเพื่อผ่านเช็กพอยต์</a></p>
               ) : isPassed ? (
                 <>
                   <p class="ok">คุณผ่านภารกิจนี้แล้ว {next && <a href={`${courseHref}${next.slug}/`}>ไปภารกิจถัดไป →</a>}</p>
-                  {pub.type !== 'read' && <p class="muted small">โหมดทบทวน — ตอบซ้ำเพื่อฝึกได้ ไม่ได้รับเหรียญเพิ่ม</p>}
-                  {pub.type !== 'read' && <button type="submit" class="btn btn-ghost">ตรวจคำตอบ (ทบทวน)</button>}
+                  {pub.type !== 'read' && <p class="muted small">เล่นซ้ำ — ตอบซ้ำเพื่อฝึกได้ ไม่ได้รับเหรียญเพิ่ม</p>}
+                  {pub.type !== 'read' && <button type="submit" class="btn btn-ghost">ตรวจคำตอบ (เล่นซ้ำ)</button>}
                 </>
               ) : !prevDone ? (
                 <p class="warn">ต้องผ่านภารกิจ <a href={`${courseHref}${prev!.slug}/`}>{prev!.title}</a> ก่อน จึงจะส่งคำตอบได้</p>
@@ -107,7 +107,7 @@ if (!open) Astro.response.status = 403;
           )}
         </section>
         <section class="mission-posts">
-          <h2>ผลการทดลองจากผู้เรียน</h2>
+          <h2>ผลการทดลองจากเมกเกอร์</h2>
           <PostGrid posts={posts} empty="ยังไม่มีใครแชร์ภารกิจนี้ — ถ่ายรูปผลการทดลองของคุณแล้วแชร์เป็นคนแรก" />
         </section>
         <PostForm courseId={course.id} missionId={mission.id} loggedIn={!!user} needTerms={needTerms} loginHref={loginHref} />
@@ -149,13 +149,13 @@ if (!open) Astro.response.status = 403;
       } else if (data.passed) {
         out.className = 'ok';
         if (data.review) {
-          out.textContent = 'ถูกต้อง! (ทบทวน — ไม่ได้รับเหรียญเพิ่ม)';
+          out.textContent = 'ถูกต้อง! (เล่นซ้ำ — ไม่ได้รับเหรียญเพิ่ม)';
           if (btn) btn.disabled = false;
           return;
         }
         const gain = [data.xp ? `+${data.xp} XP` : '', data.coins ? `+${data.coins} เหรียญ` : ''].filter(Boolean).join(' · ');
         const parts = [data.already ? 'ผ่านแล้ว' : gain ? `${form.dataset.read ? 'บันทึกแล้ว!' : 'ถูกต้อง!'} ${gain}` : 'ถูกต้อง! (เคยได้รับรางวัลภารกิจนี้แล้ว)'];
-        if (data.courseCompleted) parts.push(data.bonusCoins ? `จบหลักสูตร! โบนัส +${data.bonusCoins} เหรียญ` : 'จบหลักสูตรอีกครั้ง!');
+        if (data.courseCompleted) parts.push(data.bonusCoins ? `พิชิตแล็บ! โบนัส +${data.bonusCoins} เหรียญ` : 'พิชิตแล็บอีกครั้ง!');
         out.textContent = parts.join(' · ') + ' ';
         const a = document.createElement('a');
         a.href = data.nextHref || form.dataset.next || '/courses/';

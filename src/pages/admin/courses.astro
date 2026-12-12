@@ -23,7 +23,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       <a href="/" class="brand"><span class="mark">⬡</span>BS4U Tech <span class="admin-tag">ADMIN</span></a>
       <nav class="admin-nav">
         <a href="/admin/content/">Content</a>
-        <a href="/admin/courses/" aria-current="page">Courses</a>
+        <a href="/admin/courses/" aria-current="page">Labs</a>
         <a href="/admin/posts/">Posts</a>
         <a href="/admin/stories/">Stories</a>
         <a href="/admin/media/">Media</a>
@@ -34,29 +34,29 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
     <main class="container" id="admin-main">
       <section class="panel">
         <div class="eyebrow">LMS</div>
-        <h1>หลักสูตร</h1>
-        <p class="hint">หลักสูตร → ด่าน → ภารกิจ · ด่านที่ติ๊ก "ฟรี" สมาชิกทุกคนเรียนได้ ด่านอื่นต้องซื้อสินค้าใน products_json · ภารกิจที่มีผู้เรียนแล้วลบไม่ได้ ให้เปลี่ยนเป็น draft · <a href="/courses/rules/" target="_blank">กติกาเหรียญ</a></p>
+        <h1>แล็บ (หลักสูตร)</h1>
+        <p class="hint">แล็บ → ด่าน → ภารกิจ · ด่านที่ติ๊ก "ฟรี" สมาชิกทุกคนเล่นได้ ด่านอื่นต้องซื้อสินค้าใน products_json · ภารกิจที่มีเมกเกอร์แล้วลบไม่ได้ ให้เปลี่ยนเป็น draft · <a href="/courses/rules/" target="_blank">กติกาเหรียญ</a></p>
         <p class="hint">สถานะ: <b>draft</b> แอดมินดูตัวอย่าง (ไม่ได้เหรียญ) → <b>experiment</b> เฉพาะอีเมลผู้ทดสอบ (ได้เหรียญตามอัตราทดลอง) → <b>published</b> ทุกคน (เปลี่ยนเป็น published แล้วความคืบหน้าช่วงทดลองถูกย้ายไปเก็บเป็นประวัติ) · <b>coming_soon</b> แสดงในรายการแต่ยังเข้าไม่ได้</p>
         <div class="row">
-          <label>เลือกหลักสูตร <select id="course-select"></select></label>
-          <button type="button" id="new-course">+ หลักสูตรใหม่</button>
+          <label>เลือกแล็บ <select id="course-select"></select></label>
+          <button type="button" id="new-course">+ แล็บใหม่</button>
           <a id="preview" target="_blank">ดูหน้าเว็บ ↗</a>
         </div>
       </section>
 
       <section class="panel">
-        <h2>ข้อมูลหลักสูตร</h2>
+        <h2>ข้อมูลแล็บ</h2>
         <form id="course-form" class="grid">
           <input type="hidden" name="id" />
           <label>slug <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
-          <label>ชื่อหลักสูตร <input name="title" required /></label>
+          <label>ชื่อแล็บ <input name="title" required /></label>
           <label>บอร์ด <input name="board" required /></label>
           <label>สถานะ <select name="status"><option>draft</option><option>experiment</option><option>coming_soon</option><option>published</option></select></label>
           <label>ชนิด <select name="kind"><option value="product">product — ด่าน 1 ฟรี ด่านถัดไปผู้ซื้อ + เหรียญ</option><option value="open">open — เรียนฟรีทุกด่าน ได้ XP อย่างเดียว</option></select></label>
           <label>อัตราเหรียญช่วงทดลอง (0–1) <input name="experiment_coin_rate" type="number" min="0" max="1" step="0.05" /></label>
           <label>ลำดับ <input name="sort_order" type="number" min="0" /></label>
-          <label>เหรียญจบหลักสูตร <input name="completion_coins" type="number" min="0" max="300" /></label>
-          <label>XP จบหลักสูตร <input name="completion_xp" type="number" min="0" /></label>
+          <label>เหรียญพิชิตแล็บ <input name="completion_coins" type="number" min="0" max="300" /></label>
+          <label>XP พิชิตแล็บ <input name="completion_xp" type="number" min="0" /></label>
           <label class="wide">สรุปสั้น <input name="summary" /></label>
           <div class="wide md-field">
             <span class="lbl">คำอธิบาย (Markdown)</span>
@@ -73,17 +73,17 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
               <button type="button" data-md="table" title="ตาราง">ตาราง</button>
               <button type="button" data-md="note" title="กล่องหมายเหตุ">หมายเหตุ</button>
               <button type="button" data-md="image" title="แทรกรูปจาก asset.bs4u-tech.com">🖼 รูปภาพ</button>
-              <button type="button" data-md="preview" title="ดูตัวอย่างตามที่ผู้เรียนเห็น">👁 ตัวอย่าง</button>
+              <button type="button" data-md="preview" title="ดูตัวอย่างตามที่เมกเกอร์เห็น">👁 ตัวอย่าง</button>
             </div>
             <textarea name="description_md" rows="4"></textarea>
             <div class="md-preview" hidden></div>
           </div>
           <div class="wide">
-            <span class="lbl">สินค้าที่ปลดล็อกหลักสูตร (ผู้ซื้อสินค้าเหล่านี้เรียนด่านถัดไปได้)</span>
+            <span class="lbl">สินค้าที่ปลดล็อกแล็บ (ผู้ซื้อสินค้าเหล่านี้เล่นด่านถัดไปได้)</span>
             <div class="picker" data-picker="products_json"></div>
             <details><summary class="hint">แก้ JSON โดยตรง</summary><textarea name="products_json" rows="3" class="mono"></textarea></details>
           </div>
-          <div class="wide actions"><button type="submit">บันทึกหลักสูตร</button><button type="button" class="danger" id="del-course">ลบหลักสูตร</button></div>
+          <div class="wide actions"><button type="submit">บันทึกแล็บ</button><button type="button" class="danger" id="del-course">ลบแล็บ</button></div>
         </form>
       </section>
 
@@ -107,8 +107,8 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           <button type="button" id="coin-plan">คำนวณเหรียญอัตโนมัติ (ดูตัวอย่าง)</button>
           <button type="button" id="coin-apply" hidden>บันทึกตามสูตร</button>
         </div>
-        <p class="hint">สูตร: โบนัสจบ 15% ของงบ 300 · ที่เหลือแบ่งตามด่าน 1 : 2 : 4 : 8 (×2 ทุกด่าน) · ภารกิจสุดท้ายของด่าน (บอส) ได้ 2 เท่า · ผู้เรียน = ทั้งหมด / ผู้ทดสอบ · ตอบเฉลี่ย = จำนวนครั้งที่ตอบต่อคน (สูง = ยากหรือคำถามกำกวม)</p>
-        <div class="table-wrap"><table id="missions"><thead><tr><th>ด่าน</th><th>#</th><th>ชื่อ</th><th>XP</th><th>เหรียญ</th><th>สูตร</th><th>สถานะ</th><th>ผู้เรียน/ทดสอบ</th><th>ผ่าน</th><th>ตอบเฉลี่ย</th><th>ประวัติทดลอง</th><th></th></tr></thead><tbody></tbody></table></div>
+        <p class="hint">สูตร: โบนัสจบ 15% ของงบ 300 · ที่เหลือแบ่งตามด่าน 1 : 2 : 4 : 8 (×2 ทุกด่าน) · ภารกิจสุดท้ายของด่าน (บอส) ได้ 2 เท่า · เมกเกอร์ = ทั้งหมด / ผู้ทดสอบ · ตอบเฉลี่ย = จำนวนครั้งที่ตอบต่อคน (สูง = ยากหรือคำถามกำกวม)</p>
+        <div class="table-wrap"><table id="missions"><thead><tr><th>ด่าน</th><th>#</th><th>ชื่อ</th><th>XP</th><th>เหรียญ</th><th>สูตร</th><th>สถานะ</th><th>เมกเกอร์/ทดสอบ</th><th>ผ่าน</th><th>ตอบเฉลี่ย</th><th>ประวัติทดลอง</th><th></th></tr></thead><tbody></tbody></table></div>
         <form id="mission-form" class="grid" hidden>
           <input type="hidden" name="id" />
           <label>ด่าน <select name="level_id" required></select></label>
@@ -116,7 +116,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           <label>slug <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
           <label>ชื่อภารกิจ <input name="title" required /></label>
           <label>XP <input name="xp" type="number" min="0" max="1000" /></label>
-          <label>เหรียญ (รวมทั้งหลักสูตร ≤ 300) <input name="coins" type="number" min="0" max="300" /></label>
+          <label>เหรียญ (รวมทั้งแล็บ ≤ 300) <input name="coins" type="number" min="0" max="300" /></label>
           <label>นาที <input name="minutes" type="number" min="1" /></label>
           <label>สถานะ <select name="status"><option>draft</option><option>published</option></select></label>
           <label class="wide">สรุป <input name="summary" /></label>
@@ -135,7 +135,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
               <button type="button" data-md="table" title="ตาราง">ตาราง</button>
               <button type="button" data-md="note" title="กล่องหมายเหตุ">หมายเหตุ</button>
               <button type="button" data-md="image" title="แทรกรูปจาก asset.bs4u-tech.com">🖼 รูปภาพ</button>
-              <button type="button" data-md="preview" title="ดูตัวอย่างตามที่ผู้เรียนเห็น">👁 ตัวอย่าง</button>
+              <button type="button" data-md="preview" title="ดูตัวอย่างตามที่เมกเกอร์เห็น">👁 ตัวอย่าง</button>
             </div>
             <textarea name="body_md" rows="18" class="mono" required></textarea>
             <div class="md-preview prose" hidden></div>
@@ -163,12 +163,12 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
 
       <section class="panel" id="testers-panel">
         <h2>ผู้ทดสอบ (สถานะ experiment)</h2>
-        <p class="hint">เฉพาะอีเมลในรายการนี้เห็นหลักสูตรที่อยู่ในสถานะ experiment และเรียนได้ทุกด่านโดยไม่ต้องซื้อ — เหรียญที่ได้ = เหรียญปกติ × อัตราเหรียญช่วงทดลอง</p>
+        <p class="hint">เฉพาะอีเมลในรายการนี้เห็นแล็บที่อยู่ในสถานะ experiment และเล่นได้ทุกด่านโดยไม่ต้องซื้อ — เหรียญที่ได้ = เหรียญปกติ × อัตราเหรียญช่วงทดลอง</p>
         <div class="table-wrap"><table id="testers"><thead><tr><th>อีเมล</th><th>หมายเหตุ</th><th>โดย</th><th>เมื่อ</th><th></th></tr></thead><tbody></tbody></table></div>
         <form id="tester-form" class="grid">
           <label>อีเมลผู้ทดสอบ <input name="email" type="email" required /></label>
           <label class="wide">หมายเหตุ <input name="note" maxlength="200" /></label>
-          <div class="wide actions"><button type="submit">เพิ่มผู้ทดสอบหลักสูตรนี้</button></div>
+          <div class="wide actions"><button type="submit">เพิ่มผู้ทดสอบแล็บนี้</button></div>
         </form>
       </section>
 
@@ -179,7 +179,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         <form id="grant-form" class="grid">
           <label>อีเมลที่ใช้ล็อกอิน <input name="email" type="email" required /></label>
           <label class="wide">หมายเหตุ (เช่น เลขที่คำสั่งซื้อ Shopee) <input name="note" maxlength="200" /></label>
-          <div class="wide actions"><button type="submit">ให้สิทธิ์หลักสูตรนี้</button></div>
+          <div class="wide actions"><button type="submit">ให้สิทธิ์แล็บนี้</button></div>
         </form>
       </section>
     </main>
@@ -188,7 +188,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       <form method="dialog" class="dlg-head"><strong>แทรกรูปภาพ (asset.bs4u-tech.com)</strong><button value="close">ปิด</button></form>
       <div class="row">
         <label>โฟลเดอร์ <select id="media-track"><option value="courses">courses</option><option value="">ทั้งหมด</option><option value="tutorials">tutorials</option><option value="foundations">foundations</option><option value="blog">blog</option><option value="tools">tools</option></select></label>
-        <label>อัปโหลดรูปใหม่ (เก็บใน courses/&lt;slug หลักสูตร&gt;/) <input type="file" id="media-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" /></label>
+        <label>อัปโหลดรูปใหม่ (เก็บใน courses/&lt;slug แล็บ&gt;/) <input type="file" id="media-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" /></label>
         <label>คำอธิบายรูป (alt) <input id="media-alt" placeholder="เช่น ผังต่อสาย DHT22" /></label>
       </div>
       <p class="hint">คลิกรูปเพื่อแทรกที่ตำแหน่งเคอร์เซอร์ · JPEG/PNG แปลงเป็น WebP อัตโนมัติ · สูงสุด 8MB</p>
@@ -296,7 +296,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       $('#course-select').addEventListener('change', (e) => { courseId = Number((e.target as HTMLSelectElement).value); missionForm.hidden = true; plan = new Map(); $('#coin-apply').hidden = true; render(); });
       $('#new-course').addEventListener('click', () => { courseForm.reset(); (courseForm.elements.namedItem('id') as HTMLInputElement).value = ''; courseForm.scrollIntoView(); });
       courseForm.addEventListener('submit', async (e) => { e.preventDefault(); const r = await api('POST', { entity: 'course', ...read(courseForm) }); courseId = r.id; await load(); alert('บันทึกแล้ว'); });
-      $('#del-course').addEventListener('click', async () => { if (!courseId || !confirm('ลบหลักสูตรนี้ พร้อมด่านและภารกิจทั้งหมด?')) return; await api('DELETE', undefined, `?entity=course&id=${courseId}`); courseId = null; load(); });
+      $('#del-course').addEventListener('click', async () => { if (!courseId || !confirm('ลบแล็บนี้ พร้อมด่านและภารกิจทั้งหมด?')) return; await api('DELETE', undefined, `?entity=course&id=${courseId}`); courseId = null; load(); });
       $('#new-level').addEventListener('click', () => levelForm.reset());
       levelForm.addEventListener('submit', async (e) => { e.preventDefault(); await api('POST', { entity: 'level', course_id: courseId, ...read(levelForm) }); load(); });
       $('#new-mission').addEventListener('click', () => {
