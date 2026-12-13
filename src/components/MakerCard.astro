@@ -56,7 +56,7 @@ const initial = ([...name][0] ?? '?').toUpperCase();
   .maker-card { max-width: 40rem; border-radius: 20px; overflow: hidden; background: #fff; border: 1px solid var(--blue-border); box-shadow: 0 14px 34px -18px rgba(30, 58, 110, .45); }
   .mc-head { position: relative; height: 5.5rem; background-image: var(--circuit), var(--grad-blue); background-size: 160px 160px, cover; }
   .mc-hole { position: absolute; top: .7rem; left: 50%; width: 3.2rem; height: .6rem; margin-left: -1.6rem; border-radius: 999px; background: rgba(255, 255, 255, .85); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .25); }
-  .mc-org { position: absolute; left: 1.25rem; bottom: .65rem; color: #fff; font-size: .75rem; font-weight: 700; letter-spacing: .16em; opacity: .9; }
+  .mc-org { position: absolute; left: 1.25rem; top: 1.55rem; color: #fff; font-size: 1.05rem; font-weight: 800; letter-spacing: .14em; line-height: 1.2; text-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
   .mc-owl { position: absolute; z-index: 2; right: 1rem; bottom: -1.4rem; width: 60px; height: auto; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .25)); }
   .mc-body { position: relative; z-index: 1; padding: 0 1.25rem 1.25rem; }
   .mc-id { display: flex; align-items: flex-end; gap: .9rem; margin-top: -1.9rem; }
@@ -81,5 +81,5 @@ const initial = ([...name][0] ?? '?').toUpperCase();
   .mc-badges a { display: inline-flex; align-items: center; gap: .45rem; padding: .25rem .8rem .25rem .25rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: .85rem; border: 1px solid color-mix(in srgb, var(--accent) 30%, #fff); }
   .mc-badges a:hover { text-decoration: none; filter: brightness(.97); }
   .mc-medal { display: inline-flex; align-items: center; justify-content: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--accent); color: #fff; }
-  @media (max-width: 520px) { .mc-level { margin-right: 0; width: 3.1rem; height: 3.1rem; font-size: 1.15rem; } .mc-owl { display: none; } .mc-avatar { width: 3.8rem; height: 3.8rem; font-size: 1.6rem; } }
+  @media (max-width: 520px) { .mc-org { font-size: .95rem; letter-spacing: .1em; } .mc-level { margin-right: 0; width: 3.1rem; height: 3.1rem; font-size: 1.15rem; } .mc-owl { display: none; } .mc-avatar { width: 3.8rem; height: 3.8rem; font-size: 1.6rem; } }
 </style>

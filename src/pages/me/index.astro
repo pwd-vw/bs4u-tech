@@ -23,7 +23,7 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
 <BaseLayout title="บัตรเมกเกอร์ของฉัน" description="ตั้งค่าบัตรเมกเกอร์">
   <div class="me-grid">
     <MakerCard name={profile.display_name} bio={profile.bio} stats={stats}>
-      <p class="me-links"><a href={`/learners/${profile.handle}/`}><Icon name="user" size={15} /> ดูบัตรเมกเกอร์สาธารณะ</a> · ยอดเหรียญและข้อมูลบัญชีอยู่ที่ <a href="https://auth.bs4u-tech.com/profile">auth.bs4u-tech.com</a></p>
+      <p class="me-links"><a href={`/learners/${profile.handle}/`}><Icon name="user" size={15} /> ดูบัตรเมกเกอร์สาธารณะ</a></p>
     </MakerCard>
     <div class="me-edit">
       <SectionHead icon="wrench" title="แก้ไขบัตรเมกเกอร์" />
