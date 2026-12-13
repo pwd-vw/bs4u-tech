@@ -1,25 +1,45 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHead from '../../components/PageHead.astro';
+import Icon from '../../components/Icon.astro';
+import type { IconName } from '../../lib/icons';
 // กติกาเหรียญและสิทธิ์เรียน — แก้ข้อความที่นี่ที่เดียว
 // ตัวเลขต้องตรงกับโค้ด: งบ 300/หลักสูตร (src/lib/courses.ts COURSE_COIN_BUDGET) · เพดานใช้เหรียญ 10% / ครึ่งหนึ่งของกำไร (piwd-os src/rewards/redeem.ts)
 export const prerender = true;
 const UPDATED = '12 ธันวาคม 2569';
+const SECTIONS: { id: string; icon: IconName; title: string }[] = [
+  { id: 'access', icon: 'lock', title: 'สิทธิ์เล่นแล็บ' },
+  { id: 'earn', icon: 'coins', title: 'การได้รับเหรียญ' },
+  { id: 'spend', icon: 'tag', title: 'การใช้เหรียญเป็นส่วนลด' },
+  { id: 'xp', icon: 'zap', title: 'XP และเลเวล' },
+  { id: 'change', icon: 'shield', title: 'การเปลี่ยนแปลงและการระงับสิทธิ์' },
+];
 ---
 <BaseLayout title="กติกาเหรียญ XP และสิทธิ์เล่นแล็บ" description="เงื่อนไขการรับและใช้เหรียญเป็นส่วนลดที่ pwdvisionworks.com การได้รับและใช้ XP และสิทธิ์เล่นแต่ละด่านของแล็บ (หลักสูตร)">
+  <PageHead icon="book" title="กติกาเหรียญ XP และสิทธิ์เล่นแล็บ" mascot>
+    <p class="page-head-intro">ในหน้านี้ "แล็บ" หมายถึงหลักสูตรการเรียนรู้บน www.bs4u-tech.com และ "เมกเกอร์" หมายถึงสมาชิกผู้เข้าร่วมแล็บ · ปรับปรุงล่าสุด {UPDATED}</p>
+  </PageHead>
+  <div class="summary">
+    <div class="sum coin"><Icon name="coins" size={22} /><b>1 เหรียญ = 1 บาท</b><span>ส่วนลดที่ pwdvisionworks.com</span></div>
+    <div class="sum cap"><Icon name="tag" size={22} /><b>ไม่เกิน 10%</b><span>ของราคาสินค้าแต่ละรายการ</span></div>
+    <div class="sum exp"><Icon name="flame" size={22} /><b>อายุ 12 เดือน</b><span>นับจากวันที่ได้รับเหรียญ</span></div>
+    <div class="sum xp"><Icon name="zap" size={22} /><b>100 XP = 1 เลเวล</b><span>XP ไม่มีวันหมดอายุ</span></div>
+  </div>
+  <nav class="jump" aria-label="หัวข้อในหน้า">{SECTIONS.map((x) => <a href={`#${x.id}`}><Icon name={x.icon} size={15} />{x.title}</a>)}</nav>
   <article class="prose rules">
-    <h1>กติกาเหรียญ XP และสิทธิ์เล่นแล็บ</h1>
-    <p>ในหน้านี้ "แล็บ" หมายถึงหลักสูตรการเรียนรู้บน www.bs4u-tech.com และ "เมกเกอร์" หมายถึงสมาชิกผู้เข้าร่วมแล็บ</p>
-    <p class="muted">ปรับปรุงล่าสุด {UPDATED}</p>
 
-    <h2>สิทธิ์เล่นแล็บ</h2>
+    <section class="rule-card" id="access">
+      <h2><span class="rc-ic"><Icon name="lock" size={20} /></span>สิทธิ์เล่นแล็บ</h2>
     <ol>
       <li>ด่าน 1 ของทุกแล็บเล่นฟรีสำหรับสมาชิกที่เข้าสู่ระบบด้วยบัญชี BS4U · แล็บที่ระบุว่า "เล่นฟรีทั้งแล็บ" เล่นได้ทุกด่านโดยได้รับ XP อย่างเดียว</li>
       <li>ด่านที่ 2 เป็นต้นไปเปิดให้เฉพาะสมาชิกที่ซื้ออุปกรณ์ที่ร่วมรายการของแล็บนั้นจาก <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a> โดยตรวจจากอีเมลที่ใช้สั่งซื้อ ซึ่งต้องตรงกับอีเมลที่เข้าสู่ระบบ</li>
       <li>ต้องผ่านภารกิจตามลำดับ จึงจะผ่านเช็กพอยต์ของภารกิจถัดไปได้</li>
       <li>เล่นซ้ำแล็บเดิมได้ตลอด แต่ได้รับเหรียญและ XP เฉพาะครั้งแรกที่ผ่านแต่ละภารกิจ</li>
     </ol>
+    </section>
 
-    <h2>การได้รับเหรียญ</h2>
+    <section class="rule-card" id="earn">
+      <h2><span class="rc-ic"><Icon name="coins" size={20} /></span>การได้รับเหรียญ</h2>
     <ol>
       <li>ได้รับเหรียญเมื่อผ่านเช็กพอยต์ของภารกิจเป็นครั้งแรกเท่านั้น เล่นซ้ำหรือเล่นใหม่ตั้งแต่ด่านแรกไม่ได้รับเพิ่ม</li>
       <li>เหรียญเพิ่มขึ้นตามความยากของด่าน — ด่านแรกได้น้อย ด่านถัดไปได้มากขึ้นประมาณเท่าตัว และมีโบนัสเมื่อพิชิตแล็บ (ผ่านครบทุกด่าน) รวมแล้วไม่เกิน 300 เหรียญต่อแล็บ จำนวนเหรียญของแต่ละภารกิจแสดงไว้ที่หน้าภารกิจ</li>
@@ -27,8 +47,10 @@ const UPDATED = '12 ธันวาคม 2569';
       <li>เหรียญมีอายุ 12 เดือนนับจากวันที่ได้รับ</li>
       <li>เหรียญเป็นของบัญชีผู้ได้รับเท่านั้น โอนให้ผู้อื่นไม่ได้ และแลกเป็นเงินสดไม่ได้</li>
     </ol>
+    </section>
 
-    <h2>การใช้เหรียญเป็นส่วนลด</h2>
+    <section class="rule-card" id="spend">
+      <h2><span class="rc-ic"><Icon name="tag" size={20} /></span>การใช้เหรียญเป็นส่วนลด</h2>
     <ol>
       <li>1 เหรียญ ใช้เป็นส่วนลดได้ 1 บาท เฉพาะการสั่งซื้อที่ pwdvisionworks.com เมื่อเข้าสู่ระบบด้วยบัญชีเดียวกับที่เล่นแล็บ</li>
       <li>ใช้ได้ตั้งแต่เหรียญแรก ไม่มีขั้นต่ำ</li>
@@ -37,8 +59,15 @@ const UPDATED = '12 ธันวาคม 2569';
       <li>เหรียญที่ใช้กับคำสั่งซื้อที่ถูกยกเลิกหรือหมดเวลาชำระเงิน จะคืนเข้าบัญชีตามอายุเดิม</li>
       <li><strong>เหรียญใช้ได้เฉพาะเป็นส่วนลดค่าสินค้า ไม่สามารถแลกเป็นเงินสด โอนเข้าบัญชีธนาคาร หรือขอคืนเป็นเงินได้</strong> ทั้งกรณียกเลิกคำสั่งซื้อ คืนสินค้า หรือปิดบัญชี — เมื่อคืนเงินค่าสินค้า ส่วนที่จ่ายด้วยเหรียญจะคืนเป็นเหรียญเท่านั้น</li>
     </ol>
+    <div class="example">
+      <p class="ex-h"><Icon name="bulb" size={18} /> ตัวอย่างการคำนวณ</p>
+      <p>สินค้าราคา 1,000 บาท ใช้เหรียญได้สูงสุด 100 เหรียญ (10%) → จ่าย 900 บาท + ค่าจัดส่ง · ถ้ามีเหรียญ 40 เหรียญ ใช้ได้ 40 เหรียญ → จ่าย 960 บาท + ค่าจัดส่ง</p>
+      <p class="ex-note">สินค้าบางรายการมีเพดานต่ำกว่านี้ ยอดจริงแสดงในขั้นตอนชำระเงิน</p>
+    </div>
+    </section>
 
-    <h2>XP และเลเวล</h2>
+    <section class="rule-card" id="xp">
+      <h2><span class="rc-ic"><Icon name="zap" size={20} /></span>XP และเลเวล</h2>
     <ol>
       <li>XP คือคะแนนประสบการณ์ที่แสดงความก้าวหน้าของเมกเกอร์ ได้รับจาก
         <ul>
@@ -59,20 +88,43 @@ const UPDATED = '12 ธันวาคม 2569';
       <li>XP ไม่มีวันหมดอายุ แต่ XP จากโพสต์ที่ถูกระงับเพราะผิดกฎอาจถูกหักออก</li>
       <li>ซ่อนชื่อจากทำเนียบและบัตรเมกเกอร์สาธารณะได้ที่ <a href="/me/">บัตรเมกเกอร์ของฉัน</a></li>
     </ol>
+    </section>
 
-    <h2>การเปลี่ยนแปลงและการระงับสิทธิ์</h2>
+    <section class="rule-card" id="change">
+      <h2><span class="rc-ic"><Icon name="shield" size={20} /></span>การเปลี่ยนแปลงและการระงับสิทธิ์</h2>
     <ol>
       <li><strong>PWD Vision Works ขอสงวนสิทธิ์ในการเปลี่ยนแปลงมูลค่าเหรียญ จำนวนเหรียญและ XP ที่ได้รับ เพดานการใช้เหรียญของสินค้าแต่ละรายการ และเงื่อนไขทั้งหมดในหน้านี้ โดยไม่ต้องแจ้งให้ทราบล่วงหน้า</strong></li>
       <li>หากพบการได้เหรียญหรือ XP โดยไม่สุจริต เช่น ใช้หลายบัญชี ใช้โปรแกรมอัตโนมัติตอบเช็กพอยต์ หรือโพสต์ซ้ำเพื่อเก็บ XP ขอสงวนสิทธิ์ยกเลิกเหรียญ/XP และระงับบัญชี</li>
     </ol>
+    </section>
 
-    <p class="note">ดูยอดเหรียญได้ที่แถบเมนูด้านบน (🪙) หน้า <a href="/courses/">แล็บ</a> และหน้า <a href="https://auth.bs4u-tech.com/profile">โปรไฟล์</a> · ใช้เหรียญได้ที่หน้าชำระเงินของ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a></p>
+    <p class="note"><Icon name="coins" size={18} /> <span>ดูยอดเหรียญได้ที่ป้ายเหรียญในแถบเมนูด้านบนและหน้า <a href="/courses/">แล็บ</a> · ใช้เหรียญได้ที่หน้าชำระเงินของ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a></span></p>
     <p><a href="/courses/">← กลับไปหน้าแล็บ</a></p>
   </article>
 </BaseLayout>
 
 <style>
   .rules { max-width: var(--measure); }
-  .muted { color: var(--text-secondary); }
-  .note { background: var(--blue-soft); border: 1px solid var(--blue-border); border-radius: var(--radius-md); padding: .75rem 1rem; }
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .75rem; margin: 0 0 1rem; max-width: 56rem; }
+  .sum { display: grid; gap: .15rem; padding: .9rem 1rem; border-radius: var(--radius-lg); border: 1px solid var(--border); background: #fff; }
+  .sum :global(svg) { margin-bottom: .2rem; }
+  .sum b { color: var(--heading); font-size: 1.05rem; }
+  .sum span { color: var(--text-secondary); font-size: .82rem; }
+  .sum.coin { background: #fffbeb; border-color: #f6d98a; color: #b45309; }
+  .sum.cap { background: #f0fdfa; border-color: #99e2d6; color: #0f766e; }
+  .sum.exp { background: #fff1f2; border-color: #fbc4cc; color: #be123c; }
+  .sum.xp { background: #f5f3ff; border-color: #d8ccfb; color: var(--xp); }
+  .jump { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1.5rem; }
+  .jump a { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .75rem; border-radius: 999px; border: 1px solid var(--blue-border); background: var(--blue-soft); font-size: .85rem; font-weight: 600; }
+  .jump a:hover { text-decoration: none; background: #e3ecff; }
+  .rule-card { margin: 0 0 1.25rem; padding: .25rem 1.25rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: #fff; scroll-margin-top: calc(var(--header-h, 64px) + 1rem); }
+  .rule-card h2 { display: flex; align-items: center; gap: .6rem; margin: 1rem 0 .6rem; }
+  .rc-ic { display: inline-flex; align-items: center; justify-content: center; width: 2.2rem; height: 2.2rem; flex: none; border-radius: 10px; background: var(--blue-soft); color: var(--blue); }
+  .rule-card ol { margin-bottom: 0; }
+  .example { margin: 1rem 0 0; padding: .8rem 1rem; border: 1px dashed #f0c75e; border-radius: var(--radius-md); background: #fffbeb; }
+  .example p { margin: .2rem 0; font-size: .95rem; }
+  .ex-h { display: flex; align-items: center; gap: .35rem; font-weight: 700; color: #92400e; }
+  .ex-note { color: var(--text-secondary); font-size: .85rem !important; }
+  .note { display: flex; align-items: flex-start; gap: .5rem; background: var(--blue-soft); border: 1px solid var(--blue-border); border-radius: var(--radius-md); padding: .75rem 1rem; }
+  .note :global(svg) { flex: none; margin-top: .2rem; color: #b45309; }
 </style>

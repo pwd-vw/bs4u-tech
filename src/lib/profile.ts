@@ -24,17 +24,34 @@ export async function getProfileByHandle(db: D1Database, handle: string): Promis
 
 /** XP/เลเวล · หลักสูตรที่จบ (โบนัสจบหลักสูตรแบบ live) · จำนวนโพสต์ที่เผยแพร่ · ผลงานเด่น */
 export async function profileStats(db: D1Database, userSub: string) {
-  const [xp, done, posts] = await db.batch([
+  const [xp, done, posts, days] = await db.batch([
     db.prepare(`SELECT COALESCE(SUM(xp), 0) xp FROM lms_rewards WHERE user_sub = ?`).bind(userSub),
     db.prepare(
       `SELECT c.slug, c.title, c.board, r.created_at FROM lms_rewards r JOIN lms_courses c ON 'course:' || c.id = r.source_ref
         WHERE r.user_sub = ? ORDER BY r.created_at`
     ).bind(userSub),
     db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(is_featured), 0) featured FROM lms_posts WHERE user_sub = ? AND status = 'published'`).bind(userSub),
+    db.prepare(`SELECT DISTINCT date(created_at, '+7 hours') d FROM lms_rewards WHERE user_sub = ? ORDER BY d DESC LIMIT 400`).bind(userSub),
   ]);
   const totalXp = (xp.results[0] as { xp: number }).xp;
   const p = posts.results[0] as { n: number; featured: number };
-  return { xp: totalXp, level: learnerLevel(totalXp), completed: done.results as { slug: string; title: string; board: string; created_at: string }[], posts: p.n, featured: p.featured };
+  const streak = activeStreak((days.results as { d: string }[]).map((r) => r.d));
+  return { xp: totalXp, level: learnerLevel(totalXp), streak, completed: done.results as { slug: string; title: string; board: string; created_at: string }[], posts: p.n, featured: p.featured };
+}
+
+/** วันที่ได้ XP ติดต่อกัน (เวลาไทย) นับถึงวันนี้หรือเมื่อวาน — ขาดเกิน 1 วัน = 0 · days เรียงใหม่→เก่า รูปแบบ YYYY-MM-DD */
+export function activeStreak(days: string[], now = new Date()): number {
+  const dayOf = (ms: number) => new Date(ms + 7 * 3600_000).toISOString().slice(0, 10);
+  const today = dayOf(now.getTime());
+  const yesterday = dayOf(now.getTime() - 86400_000);
+  if (days[0] !== today && days[0] !== yesterday) return 0;
+  let n = 1;
+  for (let i = 1; i < days.length; i++) {
+    const prev = Date.parse(`${days[i - 1]}T00:00:00Z`);
+    if (Date.parse(`${days[i]}T00:00:00Z`) !== prev - 86400_000) break;
+    n++;
+  }
+  return n;
 }
 
 /** แก้ชื่อที่แสดง / แนะนำตัว / การเปิดเผย — ชื่อใหม่ใช้กับโพสต์เดิมทั้งหมดด้วย */

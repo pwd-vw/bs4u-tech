@@ -2,7 +2,11 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { env } from 'cloudflare:workers';
 import { getSessionUser, isCmsAdmin } from '../../lib/adminAuth';
-import { POST_KINDS, getPost, parseImages, renderPostBody } from '../../lib/ugc';
+import { POST_KINDS, getPost, listPosts, parseImages, renderPostBody } from '../../lib/ugc';
+import { learnerLevel } from '../../lib/courses';
+import { accentFor, iconSvg } from '../../lib/icons';
+import Icon from '../../components/Icon.astro';
+import PostGrid from '../../components/PostGrid.astro';
 import { buildFaqJsonLd, parseFaqItems } from '../../lib/content';
 import FaqSection from '../../components/FaqSection.astro';
 export const prerender = false;
@@ -24,33 +28,66 @@ const faqJsonLd = team ? buildFaqJsonLd(post.faq_json ?? null) : null;
 const plain = html.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
 if (user || post.status !== 'published') Astro.response.headers.set('Cache-Control', 'private, no-store');
 const when = new Date(post.created_at.replace(' ', 'T') + 'Z').toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
+// กล่องผู้โพสต์ (เลเวลจาก XP) · ผลงานอื่นในแล็บเดียวกัน — เฉพาะโพสต์ที่เผยแพร่ (โพสต์ร่าง/ระงับไม่ดึงเพิ่ม)
+const acc = accentFor(post.course_slug ?? '');
+const showAuthor = !team && !!post.author_handle && !!post.author_public;
+const [authorXp, more] = post.status === 'published'
+  ? await Promise.all([
+      showAuthor ? env.DB.prepare(`SELECT COALESCE(SUM(xp), 0) xp FROM lms_rewards WHERE user_sub = ?`).bind(post.user_sub).first<{ xp: number }>().then((r) => r?.xp ?? 0) : Promise.resolve(0),
+      post.course_id ? listPosts(env.DB, { courseId: post.course_id, limit: 5 }).then((r) => r.filter((x) => x.id !== post.id).slice(0, 4)) : Promise.resolve([]),
+    ])
+  : [0, []];
+const initial = ([...post.author_name][0] ?? '?').toUpperCase();
+const heartOn = iconSvg('heart', 18, 2).replace('fill="none"', 'fill="currentColor"');
+const heartOff = iconSvg('heart', 18, 2);
 const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent(`https://www.bs4u-tech.com/showcase/${id}/`)}`;
 ---
 <BaseLayout title={post.seo_title || `${post.title} — ${team ? 'บันทึกหน้างาน' : 'โชว์ผลงาน'}`} description={post.seo_description || post.hook || plain.slice(0, 150) || post.title} keywords={post.tags} jsonLd={faqJsonLd} ogType="article">
-  <article class="post">
-    <p class="eyebrow"><a href={team ? '/showcase/?from=team' : '/showcase/'}>{team ? 'บันทึกหน้างาน' : 'โชว์ผลงาน'}</a>{post.course_slug && <> · <a href={`/courses/${post.course_slug}/`}>{post.course_title}</a></>}{post.mission_slug && <> · <a href={`/courses/${post.course_slug}/${post.mission_slug}/`}>{post.mission_title}</a></>}</p>
-    {post.status === 'draft' && <p class="notice">ร่าง — ยังไม่เผยแพร่ (เห็นเฉพาะแอดมิน) · เผยแพร่ที่ <a href="/admin/posts/">/admin/posts/</a></p>}
-    {post.status === 'hidden' && <p class="notice">โพสต์นี้ถูกระงับ — {post.hidden_reason ?? 'อยู่ระหว่างตรวจสอบ'} (เห็นเฉพาะเจ้าของโพสต์และแอดมิน)</p>}
-    <h1>{post.title}</h1>
-    <p class="by">{post.is_featured ? <span class="featured">★ ผลงานเด่น</span> : null}<span class="kind">{POST_KINDS[post.kind] ?? 'ผลงาน'}</span> · {!team && post.author_handle && post.author_public ? <a href={`/learners/${post.author_handle}/`}>{post.author_name}</a> : post.author_name} · {when}</p>
-    {images.length > 0 && <div class="gallery">{images.map((src) => <a href={src} target="_blank" rel="noopener"><img src={src} alt={post.title} loading="lazy" /></a>)}</div>}
+  <article class="post" style={`--accent:${acc.color};--accent-soft:${acc.soft}`}>
+    <header class="post-head circuit-bg">
+      <p class="eyebrow"><Icon name={team ? 'book' : 'image'} size={15} /><a href={team ? '/showcase/?from=team' : '/showcase/'}>{team ? 'บันทึกหน้างาน' : 'โชว์ผลงาน'}</a>{post.course_slug && <> · <a href={`/courses/${post.course_slug}/`}>{post.course_title}</a></>}{post.mission_slug && <> · <a href={`/courses/${post.course_slug}/${post.mission_slug}/`}>{post.mission_title}</a></>}</p>
+      {post.status === 'draft' && <p class="notice">ร่าง — ยังไม่เผยแพร่ (เห็นเฉพาะแอดมิน) · เผยแพร่ที่ <a href="/admin/posts/">/admin/posts/</a></p>}
+      {post.status === 'hidden' && <p class="notice">โพสต์นี้ถูกระงับ — {post.hidden_reason ?? 'อยู่ระหว่างตรวจสอบ'} (เห็นเฉพาะเจ้าของโพสต์และแอดมิน)</p>}
+      <h1>{post.title}</h1>
+      <p class="by">{post.is_featured ? <span class="featured">★ ผลงานเด่น</span> : null}<span class="kind">{POST_KINDS[post.kind] ?? 'ผลงาน'}</span><span class="when">{when}</span></p>
+    </header>
+    {images.length > 0 && (
+      <div class:list={['gallery', { single: images.length === 1 }]}>
+        {images.map((src, i) => <a href={src} target="_blank" rel="noopener" class={i === 0 ? 'hero' : undefined}><img src={src} alt={post.title} loading={i === 0 ? 'eager' : 'lazy'} /></a>)}
+      </div>
+    )}
     {team && post.hook && <p class="hook">{post.hook}</p>}
     <div class="prose" set:html={html} />
     <FaqSection items={faqItems} />
-    <div class="actions" data-post={post.id}>
+    <div class="actions" data-post={post.id} data-on={heartOn} data-off={heartOff}>
       {user ? (
         <>
-          <button type="button" class="like" data-liked={liked ? '1' : '0'} aria-pressed={liked ? 'true' : 'false'}><span class="ic">{liked ? '♥' : '♡'}</span> ถูกใจ <span class="n">{post.like_count}</span></button>
+          <button type="button" class="like" data-liked={liked ? '1' : '0'} aria-pressed={liked ? 'true' : 'false'}><span class="ic" set:html={liked ? heartOn : heartOff} /> ถูกใจ <span class="n">{post.like_count}</span></button>
           {own ? <button type="button" class="del">ลบโพสต์</button> : !team && <button type="button" class="report">รายงานโพสต์</button>}
         </>
       ) : (
-        <span>♥ {post.like_count} · <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อถูกใจหรือรายงาน</span>
+        <span class="like-anon"><span set:html={heartOn} /> {post.like_count} · <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อถูกใจหรือรายงาน</span>
       )}
       <span class="msg" role="status"></span>
     </div>
+    <div class="author">
+      <span class="a-av" aria-hidden="true">{team ? <Icon name="flask" size={22} /> : initial}</span>
+      <div class="a-main">
+        <span class="a-label">{team ? 'โพสต์โดยทีมงาน' : 'โพสต์โดยเมกเกอร์'}</span>
+        {showAuthor ? <a class="a-name" href={`/learners/${post.author_handle}/`}>{post.author_name}</a> : <strong class="a-name">{post.author_name}</strong>}
+      </div>
+      {showAuthor && post.status === 'published' && <span class="a-lv" title={`${authorXp} XP`}><small>เลเวล</small>{learnerLevel(authorXp)}</span>}
+      {showAuthor && <a class="a-card" href={`/learners/${post.author_handle}/`}>ดูบัตรเมกเกอร์ <Icon name="arrow" size={14} /></a>}
+    </div>
     {!team && <p class="rules">โพสต์ของเมกเกอร์เผยแพร่ทันที เนื้อหาที่ผิดกฎ (ละเมิดลิขสิทธิ์ ข้อมูลส่วนบุคคลของผู้อื่น สแปม หรือไม่เหมาะสม) จะถูกระงับ — กด "รายงานโพสต์" ได้</p>}
-    {post.course_slug ? <p><a href={`/courses/${post.course_slug}/`}>เข้าแล็บ {post.course_title} →</a></p> : <p><a href="/courses/">ดูแล็บทั้งหมด →</a></p>}
   </article>
+  {more.length > 0 && (
+    <section class="more">
+      <h2 class="more-h"><Icon name="image" size={20} /> ผลงานอื่นใน {post.course_title}</h2>
+      <PostGrid posts={more} />
+    </section>
+  )}
+  <p class="back">{post.course_slug ? <a href={`/courses/${post.course_slug}/`}>เข้าแล็บ {post.course_title} →</a> : <a href="/courses/">ดูแล็บทั้งหมด →</a>}</p>
 </BaseLayout>
 
 <script>
@@ -66,7 +103,8 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
       const d = await res.json();
       b.dataset.liked = d.liked ? '1' : '0';
       b.setAttribute('aria-pressed', d.liked ? 'true' : 'false');
-      (b.querySelector('.ic') as HTMLElement).textContent = d.liked ? '♥' : '♡';
+      (b.querySelector('.ic') as HTMLElement).innerHTML = (d.liked ? box.dataset.on : box.dataset.off) ?? '';
+      if (d.liked) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
       (b.querySelector('.n') as HTMLElement).textContent = String(d.count);
     });
     box.querySelector<HTMLButtonElement>('.report')?.addEventListener('click', async () => {
@@ -87,19 +125,44 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
 
 <style>
   .post { max-width: var(--measure); }
-  .eyebrow { font-size: .85rem; font-weight: 600; color: var(--blue); }
-  .post h1 { margin: .25rem 0; }
-  .by { color: var(--text-secondary); font-size: .9rem; }
-  .kind { color: var(--blue); font-weight: 700; }
-  .featured { color: #b26a00; font-weight: 700; margin-right: .4rem; }
-  .hook { font-size: 1.1rem; color: var(--text-secondary); border-left: 3px solid var(--blue-border); padding-left: .75rem; }
+  .post-head { margin: 0 0 1.25rem; padding: 1rem 1.25rem 1.1rem; border-radius: var(--radius-lg); border: 1px solid color-mix(in srgb, var(--accent) 25%, #fff); border-top: 4px solid var(--accent); background-color: var(--accent-soft); }
+  .eyebrow { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem; margin: 0; font-size: .85rem; font-weight: 600; color: var(--accent); }
+  .eyebrow a { color: var(--accent); }
+  .post h1 { margin: .35rem 0 .4rem; }
+  .by { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0; color: var(--text-secondary); font-size: .88rem; }
+  .kind { padding: .05rem .6rem; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 700; font-size: .8rem; }
+  .featured { display: inline-flex; align-items: center; gap: .25rem; padding: .05rem .6rem; border-radius: 999px; background: #fff4d6; border: 1px solid #f0c75e; color: #8a5a00; font-weight: 700; font-size: .8rem; }
+  .hook { font-size: 1.1rem; color: var(--text-secondary); border-left: 3px solid var(--accent); padding-left: .75rem; }
   .notice { background: #fff7e0; border: 1px solid var(--amber-dim); padding: .5rem .75rem; border-radius: var(--radius-sm); }
-  .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .5rem; margin: 1rem 0; }
-  .gallery img { width: 100%; border-radius: var(--radius-md); border: 1px solid var(--border); }
+  .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: 0 0 1.25rem; }
+  .gallery a { display: block; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--border); background: #f3f5f9; }
+  .gallery img { display: block; width: 100%; height: 100%; aspect-ratio: 4 / 3; object-fit: cover; transition: transform .25s ease; }
+  .gallery a:hover img { transform: scale(1.03); }
+  .gallery .hero { grid-column: 1 / -1; }
+  .gallery .hero img { aspect-ratio: auto; max-height: 34rem; object-fit: contain; }
   .actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: 1.5rem 0 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-  .actions button { font: inherit; padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--white); cursor: pointer; }
+  .actions button { display: inline-flex; align-items: center; gap: .35rem; font: inherit; padding: .4rem .9rem; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--white); cursor: pointer; }
+  .actions .ic, .like-anon > span { display: inline-flex; color: var(--pink); }
+  .like-anon { display: inline-flex; align-items: center; gap: .3rem; }
+  .actions .like:hover { border-color: #f2a7c3; }
   .actions .like[data-liked='1'] { color: #c2185b; border-color: #f2a7c3; background: #fff0f5; }
+  .actions .like.pop .ic { animation: pop .45s ease; }
+  @keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.45); } 70% { transform: scale(.9); } 100% { transform: scale(1); } }
   .actions .del, .actions .report { color: var(--text-secondary); font-size: .85rem; }
   .msg { font-size: .9rem; color: var(--text-secondary); }
+  .author { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; padding: .9rem 1rem; border: 1px solid var(--blue-border); border-radius: var(--radius-lg); background: #fff; box-shadow: 0 8px 22px -16px rgba(30, 58, 110, .45); }
+  .a-av { display: flex; align-items: center; justify-content: center; flex: none; width: 3rem; height: 3rem; border-radius: 14px; background: var(--navy); color: #fff; font-size: 1.35rem; font-weight: 700; }
+  .a-main { display: grid; flex: 1; min-width: 8rem; }
+  .a-label { font-size: .75rem; color: var(--text-secondary); }
+  .a-name { font-weight: 700; color: var(--heading); font-size: 1.05rem; }
+  .a-lv { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; width: 2.9rem; height: 2.9rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fde68a, #f59e0b); color: #7a3e00; font-weight: 800; font-size: 1.05rem; line-height: 1; box-shadow: 0 3px 10px rgba(180, 83, 9, .3); }
+  .a-lv small { font-size: .5rem; font-weight: 700; }
+  .a-card { display: inline-flex; align-items: center; gap: .25rem; font-size: .88rem; font-weight: 700; }
   .rules { font-size: .8rem; color: var(--text-secondary); }
+  .more { margin-top: 2.5rem; }
+  .more-h { display: flex; align-items: center; gap: .45rem; font-size: 1.2rem; }
+  .more-h :global(svg) { color: var(--blue); }
+  .back { margin-top: 1.5rem; font-weight: 600; }
+  @media (max-width: 520px) { .gallery { grid-template-columns: repeat(2, 1fr); } .a-card { width: 100%; } }
+  @media (prefers-reduced-motion: reduce) { .actions .like.pop .ic, .gallery img { animation: none; transition: none; } }
 </style>

@@ -5,7 +5,7 @@ import { accentFor } from '../lib/icons';
 interface Props {
   name: string;
   bio?: string | null;
-  stats: { xp: number; level: number; completed: { slug: string; title: string; board: string }[]; posts: number; featured: number };
+  stats: { xp: number; level: number; completed: { slug: string; title: string; board: string }[]; posts: number; featured: number; streak?: number };
 }
 const { name, bio, stats } = Astro.props;
 const into = stats.xp % 100; // learnerLevel = 1 + floor(xp / 100)
@@ -28,7 +28,10 @@ const initial = ([...name][0] ?? '?').toUpperCase();
     </div>
     <div class="mc-xp">
       <span class="mc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={into} aria-label={`อีก ${100 - into} XP ถึงเลเวล ${stats.level + 1}`}><span style={`width:${into}%`}></span></span>
-      <span class="mc-xp-t"><Icon name="zap" size={14} /> {stats.xp.toLocaleString('th-TH')} XP · อีก {100 - into} XP ถึงเลเวล {stats.level + 1}</span>
+      <span class="mc-xp-row">
+        <span class="mc-xp-t"><Icon name="zap" size={14} /> {stats.xp.toLocaleString('th-TH')} XP · อีก {100 - into} XP ถึงเลเวล {stats.level + 1}</span>
+        {stats.streak ? <span class="mc-streak" title="วันที่ได้ XP ติดต่อกัน (นับถึงวันนี้หรือเมื่อวาน)"><Icon name="flame" size={14} /> เล่นต่อเนื่อง {stats.streak} วัน</span> : null}
+      </span>
     </div>
     <ul class="mc-stats">
       <li><Icon name="trophy" size={18} /><b>{stats.completed.length}</b><span>แล็บที่พิชิต</span></li>
@@ -69,6 +72,8 @@ const initial = ([...name][0] ?? '?').toUpperCase();
   .mc-xp { margin: 1rem 0 0; }
   .mc-bar { display: block; height: 10px; border-radius: 999px; background: #efeafd; overflow: hidden; }
   .mc-bar span { display: block; height: 100%; min-width: 4px; border-radius: 999px; background: linear-gradient(90deg, #7c3aed, #a78bfa); }
+  .mc-xp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
+  .mc-streak { display: inline-flex; align-items: center; gap: .25rem; margin-top: .35rem; padding: .1rem .6rem; border-radius: 999px; background: #fff1e6; border: 1px solid #fdc9a0; color: #c2410c; font-size: .78rem; font-weight: 700; }
   .mc-xp-t { display: inline-flex; align-items: center; gap: .3rem; margin-top: .35rem; font-size: .82rem; font-weight: 600; color: var(--xp); }
   .mc-stats { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
   .mc-stats li { display: grid; justify-items: center; gap: .1rem; padding: .6rem .4rem; border-radius: 12px; background: var(--blue-soft); color: var(--blue); text-align: center; }

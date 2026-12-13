@@ -4,6 +4,8 @@ import { env as legacyEnv } from 'cloudflare:workers';
 import ArticleLayout from '../../layouts/ArticleLayout.astro';
 import PostNav from '../../components/PostNav.astro';
 import FaqSection from '../../components/FaqSection.astro';
+import Icon from '../../components/Icon.astro';
+import { deviceAccent } from '../../lib/icons';
 import { getDb } from '../../lib/db';
 import { getTutorial, listTutorials, renderArticle, buildFaqJsonLd, parseFaqItems } from '../../lib/content';
 // ย้ายเข้า LMS แล้ว (migrations/0014) → redirect 301 ไป URL ใหม่
@@ -30,6 +32,8 @@ const prevNav = prev ? { href: `/tutorials/${prev.slug}/`, label: prev.title } :
 const nextNav = next ? { href: `/tutorials/${next.slug}/`, label: next.title } : null;
 const faqJsonLd = buildFaqJsonLd(tutorial.faq_json);
 const faqItems = parseFaqItems(tutorial.faq_json);
+const acc = deviceAccent(tutorial.device);
+const minutes = Math.max(2, Math.round(tutorial.body_md.length / 900));
 const deviceLabel =
   tutorial.device === 'raspberry-pi5' ? 'Raspberry Pi 5' : tutorial.device === 'radxa-dragon-q6a' ? 'Radxa DRAGON Q6A' : 'Edge device';
 ---
@@ -43,10 +47,15 @@ const deviceLabel =
   learn={{ kind: 'tutorial', id: tutorial.id }}
   headings={headings}
   jsonLd={faqJsonLd}
+  accent={acc}
 >
   <div class="tutorial">
-    <header>
-      <p class="eyebrow">Device: {deviceLabel} · ระดับ: {tutorial.level}</p>
+    <header class="tut-head circuit-bg" style={`--accent:${acc.color};--accent-soft:${acc.soft}`}>
+      <p class="chips">
+        <span class="chip dev"><Icon name={acc.icon} size={15} /> {deviceLabel}</span>
+        <span class="chip"><Icon name="gauge" size={15} /> ระดับ {tutorial.level}</span>
+        <span class="chip"><Icon name="book" size={15} /> อ่านราว {minutes} นาที</span>
+      </p>
       <h1>{tutorial.title}</h1>
       {tutorial.description && <p class="summary">{tutorial.description}</p>}
     </header>
@@ -57,13 +66,10 @@ const deviceLabel =
 </ArticleLayout>
 
 <style>
-  .tutorial header { margin-bottom: 1.5rem; }
-  .eyebrow {
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--blue);
-    margin-bottom: 0.25rem;
-  }
+  .tut-head { margin-bottom: 1.75rem; padding: 1.1rem 1.25rem 1.2rem; border-radius: var(--radius-lg); border: 1px solid color-mix(in srgb, var(--accent) 25%, #fff); border-top: 4px solid var(--accent); background-color: var(--accent-soft); }
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .6rem; }
+  .chip { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .65rem; border-radius: 999px; background: #fff; border: 1px solid var(--border); color: var(--text-secondary); font-size: .8rem; font-weight: 600; }
+  .chip.dev { background: var(--accent); border-color: var(--accent); color: #fff; }
   .tutorial h1 { margin: 0 0 0.5rem; }
-  .summary { margin: 0; color: var(--muted); }
+  .summary { margin: 0; color: var(--text-secondary); }
 </style>

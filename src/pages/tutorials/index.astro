@@ -1,38 +1,38 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHead from '../../components/PageHead.astro';
+import SectionHead from '../../components/SectionHead.astro';
+import Icon from '../../components/Icon.astro';
 import { getDb } from '../../lib/db';
 import { listTutorials } from '../../lib/content';
+import { deviceAccent } from '../../lib/icons';
 import LearnMarks from '../../components/LearnMarks.astro';
 
 const db = getDb(Astro.locals);
 const tutorials = await listTutorials(db);
-const raspberryPi5 = tutorials.filter((t) => t.device === 'raspberry-pi5');
-const radxa = tutorials.filter((t) => t.device === 'radxa-dragon-q6a');
-const general = tutorials.filter((t) => t.device !== 'raspberry-pi5' && t.device !== 'radxa-dragon-q6a');
-const groups = [
-  { title: 'Raspberry Pi 5', items: raspberryPi5 },
-  { title: 'Radxa DRAGON Q6A', items: radxa },
-  { title: 'Software & General', items: general },
-];
+// กลุ่มตามอุปกรณ์ (สีประจำบอร์ดชุดเดียวกับแล็บ) — กลุ่มว่างไม่แสดง
+const groups = ['raspberry-pi5', 'radxa-dragon-q6a', 'general'].map((d) => ({
+  accent: deviceAccent(d),
+  items: tutorials.filter((t) => (d === 'general' ? t.device !== 'raspberry-pi5' && t.device !== 'radxa-dragon-q6a' : t.device === d)),
+}));
 ---
 <BaseLayout title="Tutorials" description="Edge Computing, Raspberry Pi 5 และ Radxa DRAGON Q6A สำหรับ Computer Vision">
-  <h1>Tutorials — Edge Computing & Devices</h1>
-  <p class="page-intro">
-    แนวทางปฏิบัติสำหรับตั้งค่าอุปกรณ์ Edge (Raspberry Pi 5 และ Radxa DRAGON Q6A) เพื่อประยุกต์ใช้ Computer Vision
-    ไปใช้งานจริงในภาคสนาม และเชื่อมต่อกับเว็บ <code>bs4u-tech.com</code>.
-  </p>
+  <PageHead icon="book" title="คู่มือ — Edge Computing & Devices" mascot>
+    <p class="page-head-intro">แนวทางตั้งค่าอุปกรณ์ Edge (Raspberry Pi 5 และ Radxa DRAGON Q6A) เพื่อใช้ Computer Vision งานจริงในภาคสนาม · อ่านจบแต่ละบทรับ XP ร่วมกับ <a href="/courses/">แล็บ</a></p>
+  </PageHead>
 
   {groups.filter((g) => g.items.length > 0).map((g) => (
-    <section class="group" data-learn-scope>
-      <h2>{g.title}</h2>
+    <section class="group" data-learn-scope style={`--accent:${g.accent.color};--accent-soft:${g.accent.soft}`}>
+      <SectionHead icon={g.accent.icon} title={g.accent.label} eyebrow={`${g.items.length} บท`} />
       <div class="learn-head"><p class="learn-progress" data-learn-progress hidden>อ่านแล้ว <span class="n"></span> <span class="bar"><span></span></span></p><a class="learn-next" data-learn-next hidden></a></div>
       <ol class="card-grid">
-        {g.items.map((item) => (
+        {g.items.map((item, i) => (
           <li>
-            <a href={`/tutorials/${item.slug}/`} class="link-card" data-learn-kind="tutorial" data-learn-id={item.id} data-learn-title={item.title}>
-              <span class="badge">{item.level}</span>
+            <a href={`/tutorials/${item.slug}/`} class="link-card tut-card" data-learn-kind="tutorial" data-learn-id={item.id} data-learn-title={item.title}>
+              <span class="tut-top"><span class="tut-no">{String(i + 1).padStart(2, '0')}</span><span class="badge">{item.level}</span></span>
               <strong class="card-title">{item.title}</strong>
               {item.description && <span class="card-desc">{item.description}</span>}
+              <span class="tut-go">อ่านคู่มือ <Icon name="arrow" size={15} /></span>
             </a>
           </li>
         ))}
@@ -44,5 +44,13 @@ const groups = [
 
 <style>
   .group { margin-bottom: 2.5rem; }
-  .group h2 { font-size: 1.25rem; margin: 0 0 1rem; }
+  .group :global(.section-head-icon) { color: var(--accent); background: var(--accent-soft); }
+  .group :global(.learn-progress .bar > span) { background: var(--accent); }
+  .tut-card { border-top: 4px solid var(--accent); }
+  a.tut-card:hover { border-color: var(--accent); box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--accent) 60%, transparent); }
+  a.tut-card:hover :global(.card-title) { color: var(--accent); }
+  .tut-top { display: flex; align-items: center; gap: .5rem; }
+  .tut-no { font-family: var(--font-data); font-size: .8rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: .05rem .4rem; }
+  .tut-card .badge { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, #fff); }
+  .tut-go { display: inline-flex; align-items: center; gap: .3rem; margin-top: auto; padding-top: .3rem; font-size: .88rem; font-weight: 700; color: var(--accent); }
 </style>

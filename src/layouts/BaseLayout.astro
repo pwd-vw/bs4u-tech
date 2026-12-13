@@ -90,6 +90,7 @@ gtag('config', '${GA_ID}');`}
     <script is:inline set:html={ECO_NAV_JS} />
     <script>
       import { renderEcoAccount, ECO_PROFILE_URL } from '../lib/ecoNav';
+      import { iconSvg } from '../lib/icons';
       const slot = document.querySelector('[data-eco-account]');
       if (slot) {
         fetch('https://auth.bs4u-tech.com/me', { credentials: 'include' })
@@ -126,12 +127,30 @@ gtag('config', '${GA_ID}');`}
                 chip.className = 'coin-chip';
                 chip.href = '/courses/';
                 chip.title = 'เหรียญจากแล็บ ใช้เป็นส่วนลดที่ pwdvisionworks.com (1 เหรียญ = 1 บาท)';
-                chip.textContent = `🪙 ${me.coins.toLocaleString('th-TH')}`;
-                slot.parentElement?.insertBefore(chip, slot);
+                chip.innerHTML = `${iconSvg('coins', 16, 2)}<span>${me.coins.toLocaleString('th-TH')}</span>`;
+                // วางในช่องบัญชี (flex) ข้างชื่อผู้ใช้ — ถ้าแทรกเป็นลูกของ .eco-nav (grid) จะตกไปแถวใหม่
+                slot.prepend(chip);
                 document.querySelectorAll<HTMLElement>('[data-coin-balance]').forEach((el) => {
                   el.textContent = me.coins.toLocaleString('th-TH');
                   el.closest<HTMLElement>('[data-coin-box]')?.removeAttribute('hidden');
                 });
+                // เลเวลอัป: เทียบกับเลเวลที่เห็นครั้งก่อนในเบราว์เซอร์นี้ (แยกตามบัญชี) — ครั้งแรกจดไว้เฉยๆ ไม่เด้ง
+                if (typeof me.level !== 'number') return;
+                let h = 5381;
+                for (const ch of String(user.email)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
+                const key = `bs4u_lvl_${h.toString(36)}`;
+                const prev = Number(localStorage.getItem(key) || 0);
+                localStorage.setItem(key, String(me.level));
+                if (prev && me.level > prev) {
+                  const t = document.createElement('div');
+                  t.className = 'lvl-toast';
+                  t.setAttribute('role', 'status');
+                  t.innerHTML = `<img src="/mascot/owl-cheer-160.webp" alt="" width="56" height="81"><div><strong>เลเวลอัป!</strong><span>ตอนนี้คุณเป็นเมกเกอร์เลเวล ${me.level}</span><a href="/me/">ดูบัตรเมกเกอร์ →</a></div><button type="button" aria-label="ปิด">×</button>`;
+                  t.querySelector('button')!.addEventListener('click', () => t.remove());
+                  document.body.appendChild(t);
+                  setTimeout(() => t.classList.add('out'), 7000);
+                  setTimeout(() => t.remove(), 7600);
+                }
               });
           })
           .catch(() => {});
@@ -156,6 +175,18 @@ gtag('config', '${GA_ID}');`}
   main { flex: 1; padding-top: 2rem; padding-bottom: 3rem; }
   .coin-chip { display: inline-flex; align-items: center; gap: .25rem; padding: .2rem .6rem; margin-right: .5rem; border-radius: 999px; background: #fff4d6; border: 1px solid #f0c75e; color: #7a5200; font-size: .85rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
   .coin-chip:hover { background: #ffe9a8; }
+  .coin-chip svg { color: #b45309; }
+  .lvl-toast { position: fixed; z-index: 70; right: 1rem; bottom: 1rem; display: flex; align-items: center; gap: .75rem; max-width: 22rem; padding: .8rem 2.2rem .8rem .9rem; border-radius: 16px; background: #fff; border: 2px solid #f0c75e; box-shadow: 0 18px 40px -16px rgba(30, 58, 110, .5); animation: lvl-in .5s cubic-bezier(.2, 1.4, .4, 1); }
+  .lvl-toast img { flex: none; width: 56px; height: auto; }
+  .lvl-toast div { display: grid; gap: .1rem; }
+  .lvl-toast strong { font-size: 1.15rem; color: #b45309; }
+  .lvl-toast span { font-size: .9rem; color: #374151; }
+  .lvl-toast a { font-size: .85rem; font-weight: 700; }
+  .lvl-toast button { position: absolute; top: .3rem; right: .5rem; border: 0; background: none; font-size: 1.3rem; line-height: 1; color: #6b7280; cursor: pointer; }
+  .lvl-toast.out { opacity: 0; transform: translateY(1rem); transition: opacity .5s, transform .5s; }
+  @keyframes lvl-in { from { opacity: 0; transform: translateY(2rem) scale(.9); } to { opacity: 1; transform: none; } }
+  @media (max-width: 720px) { .lvl-toast { left: .75rem; right: .75rem; max-width: none; bottom: calc(4.6rem + env(safe-area-inset-bottom)); } }
+  @media (prefers-reduced-motion: reduce) { .lvl-toast { animation: none; } .lvl-toast.out { transition: none; } }
   /* .site-footer replaced by <bs4u-footer> web component */
 
   /* Blueprint Lab: โลโก้นกฮูกหน้าชื่อแบรนด์ + เมนูทรงเม็ดยามีไอคอน + เส้นไล่สีใต้แถบเมนู */

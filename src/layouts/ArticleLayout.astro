@@ -26,12 +26,15 @@ interface Props {
   headings: Heading[];
   /** ติดตามความคืบหน้าแบบ LMS (ปุ่มอ่านจบ + ✓ ในสารบัญ) */
   learn?: { kind: LearnKind; id: number };
+  /** สีประจำบอร์ด/อุปกรณ์ (แถบอ่าน สารบัญ ปุ่มอ่านจบ) — ไม่ระบุใช้สีหลัก */
+  accent?: { color: string; soft: string };
 }
-const { seriesTitle, seriesHref, series, headings, learn, ...seo } = Astro.props;
+const { seriesTitle, seriesHref, series, headings, learn, accent, ...seo } = Astro.props;
 const hasToc = headings.length > 1;
 ---
 <BaseLayout {...seo} ogType="article">
-  <div class:list={['article-grid', { 'no-toc': !hasToc }]}>
+  <div class="read-bar" aria-hidden="true" style={accent ? `--accent:${accent.color}` : undefined}><span></span></div>
+  <div class:list={['article-grid', { 'no-toc': !hasToc }]} style={accent ? `--accent:${accent.color};--accent-soft:${accent.soft}` : undefined}>
     <aside class="series">
       <details class="side-panel" data-open-from="900" open>
         <summary>{seriesTitle}</summary>
@@ -71,8 +74,12 @@ const hasToc = headings.length > 1;
       <slot />
       {learn && (
         <section class="learn-mark" data-learn-mark data-kind={learn.kind} data-id={learn.id} data-xp={READ_XP} hidden>
+          <img class="learn-owl" src="/mascot/owl-160.webp" width="48" height="70" alt="" loading="lazy" />
+          <div class="learn-body">
+            <strong class="learn-title">อ่านถึงท้ายบทแล้ว</strong>
+            <span class="learn-note">เก็บความคืบหน้าและ XP ร่วมกับ <a href="/courses/">แล็บ</a></span>
+          </div>
           <button type="button">ทำเครื่องหมายว่าอ่านจบ (+{READ_XP} XP)</button>
-          <span class="learn-note">เก็บความคืบหน้าและ XP ร่วมกับ <a href="/courses/">แล็บ</a></span>
         </section>
       )}
     </article>
@@ -87,10 +94,42 @@ const hasToc = headings.length > 1;
       sync();
       mq.addEventListener('change', sync);
     });
+    // แถบความคืบหน้าการอ่าน (ใต้แถบเมนู) + ไฮไลต์หัวข้อที่กำลังอ่านในสารบัญ
+    (function () {
+      var bar = document.querySelector('.read-bar > span');
+      var main = document.querySelector('.article-main');
+      var links = Array.prototype.slice.call(document.querySelectorAll('.toc a[href^="#"]'));
+      var heads = links.map(function (a) { return document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1))); });
+      var ticking = false;
+      function update() {
+        ticking = false;
+        if (bar && main) {
+          var r = main.getBoundingClientRect();
+          var total = r.height - window.innerHeight;
+          var p = total > 0 ? Math.min(1, Math.max(0, -r.top / total)) : 1;
+          bar.style.transform = 'scaleX(' + p + ')';
+        }
+        var cur = -1;
+        for (var i = 0; i < heads.length; i++) if (heads[i] && heads[i].getBoundingClientRect().top < 140) cur = i;
+        links.forEach(function (a, i) { if (i === cur) a.setAttribute('data-active', ''); else a.removeAttribute('data-active'); });
+      }
+      window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+      update();
+    })();
   </script>
 </BaseLayout>
 
 <style>
+  .read-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 60; height: 3px; pointer-events: none; }
+  .read-bar > span { display: block; height: 100%; background: var(--accent, var(--blue)); transform: scaleX(0); transform-origin: 0 50%; }
+  .article-grid { --accent: var(--blue); --accent-soft: var(--blue-soft); }
+  .side-panel li a[aria-current='page'] { color: var(--accent) !important; border-left-color: var(--accent) !important; background: var(--accent-soft) !important; }
+  .side-panel li a[data-active] { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
+  .learn-mark { align-items: center; border-color: color-mix(in srgb, var(--accent) 35%, #fff) !important; background: var(--accent-soft) !important; }
+  .learn-owl { flex: none; width: 48px; height: auto; }
+  .learn-body { display: grid; gap: .1rem; flex: 1; min-width: 12rem; }
+  .learn-title { color: var(--heading); }
+  .learn-mark button:not(:disabled) { background: var(--accent) !important; }
   .article-grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'series' 'toc' 'main'; gap: 1rem; }
   .series { grid-area: series; min-width: 0; }
   .toc { grid-area: toc; min-width: 0; }
