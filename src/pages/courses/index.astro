@@ -7,6 +7,7 @@ import { getWalletBalance, syncRewards, type PiwdEnv } from '../../lib/piwd';
 import PageHead from '../../components/PageHead.astro';
 import Icon from '../../components/Icon.astro';
 import { accentFor } from '../../lib/icons';
+import SurveyInvite from '../../components/SurveyInvite.astro';
 export const prerender = false;
 
 const user = await getSessionUser(Astro.request, env);
@@ -46,6 +47,8 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
   ) : (
     <p class="login-hint">ด่าน 1 ของทุกแล็บเล่นฟรีสำหรับสมาชิก — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อเก็บความคืบหน้าและเหรียญ</p>
   )}
+
+  <SurveyInvite ref="www-labs" />
 
   <ol class="card-grid courses">
     {courses.map((c) => {

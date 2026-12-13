@@ -14,6 +14,7 @@ import { safeHttpsUrl } from '../../../lib/safeUrl';
 import Icon from '../../../components/Icon.astro';
 import SectionHead from '../../../components/SectionHead.astro';
 import { accentFor } from '../../../lib/icons';
+import { surveyHref } from '../../../lib/survey';
 export const prerender = false;
 
 const user = await getSessionUser(Astro.request, env);
@@ -96,7 +97,7 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
           {!pub ? (
             <p class="muted panel">เช็กพอยต์ของภารกิจนี้ยังไม่พร้อม</p>
           ) : (
-            <form id="cp-form" data-mission={mission.id} data-next={next ? `${courseHref}${next.slug}/` : courseHref} data-read={pub.type === 'read' ? '1' : undefined}>
+            <form id="cp-form" data-mission={mission.id} data-next={next ? `${courseHref}${next.slug}/` : courseHref} data-read={pub.type === 'read' ? '1' : undefined} data-boss={isBoss ? '1' : undefined}>
               <div class="lcd">
                 <span class="lcd-tag">{pub.type === 'read' ? 'READ' : pub.type === 'choice' ? 'SELECT' : pub.type === 'range' ? 'MEASURE' : 'VALUE'}</span>
                 <span class="lcd-state" id="cp-lcd" aria-hidden="true">{lcdIdle}</span>
@@ -133,6 +134,12 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
                   <button type="submit" class="btn btn-probe">{pub.type === 'read' ? `✓ อ่านจบแล้ว (+${mission.xp} XP)` : 'วัดผล · ส่งคำตอบ'}</button>
                 )}
                 <div id="cp-result" role="status" aria-live="polite"></div>
+                {isBoss && (
+                  <div id="cp-survey" class="cp-survey" hidden>
+                    <p><strong>โค่นบอสได้แล้ว!</strong> ช่วยบอกเราหน่อยว่าด่านนี้เป็นอย่างไร ยากไป ง่ายไป หรือติดตรงไหน — ใช้เวลาประมาณ 5 นาที</p>
+                    <a class="btn btn-survey" href={surveyHref('www-boss')} target="_blank" rel="noopener"><Icon name="message" size={16} /> ตอบแบบสอบถาม</a>
+                  </div>
+                )}
               </div>
               <img class="cheer" src="/mascot/owl-cheer-160.webp" width="130" height="160" alt="" loading="lazy" />
             </form>
@@ -144,6 +151,7 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
           <h2>{course.title}</h2>
           <p id="cp-win-text">ผ่านครบทุกภารกิจแล้ว</p>
           <p class="win-actions"><a class="btn" href="/me/">ดูบัตรเมกเกอร์</a> <a class="btn btn-ghost" href={courseHref}>กลับแผนที่ด่าน</a></p>
+          <p class="win-survey">พิชิตแล็บแล้วรู้สึกอย่างไร? <a href={surveyHref('www-lab-complete')} target="_blank" rel="noopener">ตอบแบบสอบถาม 5 นาที</a> ช่วยเราทำแล็บถัดไปให้ดีขึ้น</p>
           <form method="dialog"><button class="link-btn">ปิด</button></form>
         </dialog>
         <section class="mission-posts">
@@ -222,6 +230,8 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
           return;
         }
         confetti();
+        // ผ่านบอสท้ายด่านครั้งแรก → ชวนตอบแบบสอบถาม
+        if (form.dataset.boss && !data.already) document.getElementById('cp-survey')?.removeAttribute('hidden');
         out.textContent = '';
         const head = document.createElement('strong');
         head.textContent = data.already ? 'ผ่านแล้ว' : form.dataset.read ? 'บันทึกแล้ว!' : 'ถูกต้อง!';
@@ -340,6 +350,12 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
   .win-kicker { display: flex; justify-content: center; align-items: center; gap: .35rem; margin: .25rem 0 0; color: #92400e; font-weight: 700; }
   .win h2 { margin: .2rem 0 .4rem; font-size: 1.3rem; }
   .win-actions { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; }
+  .win-survey { margin: .9rem 0 0; font-size: .88rem; color: var(--text-secondary); }
+  .cp-survey { margin-top: .9rem; padding: .8rem 1rem; border: 1px solid #f0c75e; border-radius: 14px; background: #fffbeb; }
+  .cp-survey[hidden] { display: none; }
+  .cp-survey p { margin: 0 0 .6rem; font-size: .92rem; }
+  .btn-survey { background: #f59e0b; }
+  .btn-survey:hover { background: #d97706; }
   .link-btn { background: none; border: 0; padding: 0; color: var(--text-secondary); font: inherit; font-size: .85rem; cursor: pointer; text-decoration: underline; }
 
   .mission-posts { margin-top: 2.5rem; }

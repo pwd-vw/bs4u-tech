@@ -1,0 +1,45 @@
+---
+import Icon from './Icon.astro';
+import { SURVEY_DISMISS_KEY, surveyHref } from '../lib/survey';
+
+// ป้ายชวนตอบแบบสอบถามแล็บเมกเกอร์ — กด "ไว้ทีหลัง" หรือกดไปตอบแล้วจะซ่อนในเบราว์เซอร์นั้น
+interface Props { ref: string }
+const { ref } = Astro.props;
+---
+<aside class="sv-invite" data-key={SURVEY_DISMISS_KEY} hidden>
+  <img src="/mascot/owl-cheer-160.webp" width="56" height="69" alt="" loading="lazy" />
+  <div class="sv-text">
+    <strong><Icon name="message" size={16} /> ช่วยเราปรับปรุงแล็บเมกเกอร์</strong>
+    <span>ตอบแบบสอบถามสั้น ๆ ประมาณ 5 นาที — หน้าตาเว็บ ด่าน ภารกิจ และเหรียญ ใช้งานเป็นอย่างไรบ้าง</span>
+  </div>
+  <div class="sv-actions">
+    <a class="sv-go" href={surveyHref(ref)} target="_blank" rel="noopener">ตอบแบบสอบถาม</a>
+    <button type="button" class="sv-later">ไว้ทีหลัง</button>
+  </div>
+</aside>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.sv-invite').forEach((box) => {
+    const key = box.dataset.key!;
+    let off = false;
+    try { off = localStorage.getItem(key) === '1'; } catch {}
+    if (off) return;
+    box.hidden = false;
+    const hide = () => { try { localStorage.setItem(key, '1'); } catch {} };
+    box.querySelector('.sv-go')?.addEventListener('click', hide);
+    box.querySelector('.sv-later')?.addEventListener('click', () => { hide(); box.hidden = true; });
+  });
+</script>
+
+<style>
+  .sv-invite { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin: 0 0 1.5rem; padding: .85rem 1.1rem; border: 1px solid #f0c75e; border-radius: 16px; background: linear-gradient(135deg, #fffbeb, #fff); }
+  .sv-invite[hidden] { display: none; }
+  .sv-invite img { width: 48px; height: auto; flex: none; }
+  .sv-text { flex: 1 1 16rem; display: grid; gap: .15rem; font-size: .9rem; color: var(--text-secondary); }
+  .sv-text strong { display: inline-flex; align-items: center; gap: .35rem; color: var(--text-primary, #111827); font-size: 1rem; }
+  .sv-actions { display: flex; gap: .5rem; align-items: center; }
+  .sv-go { background: #f59e0b; color: #fff; font-weight: 700; padding: .5rem 1rem; border-radius: 999px; text-decoration: none; white-space: nowrap; }
+  .sv-go:hover { background: #d97706; color: #fff; text-decoration: none; }
+  .sv-later { background: none; border: 0; color: var(--text-secondary); font: inherit; font-size: .85rem; cursor: pointer; padding: .3rem; }
+  .sv-later:hover { text-decoration: underline; }
+</style>

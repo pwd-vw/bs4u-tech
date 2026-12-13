@@ -7,6 +7,7 @@ import { POST_KINDS } from '../../lib/ugc';
 import MakerCard from '../../components/MakerCard.astro';
 import SectionHead from '../../components/SectionHead.astro';
 import Icon from '../../components/Icon.astro';
+import SurveyInvite from '../../components/SurveyInvite.astro';
 export const prerender = false;
 
 // โปรไฟล์ผู้เรียนของฉัน — ตั้งชื่อที่แสดง แนะนำตัว เปิด/ซ่อนโปรไฟล์ และดูโพสต์ทั้งหมด (รวมที่ถูกระงับพร้อมเหตุผล)
@@ -36,6 +37,7 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
   </form>
     </div>
   </div>
+  <SurveyInvite ref="www-me" />
   <SectionHead icon="message" title="โพสต์ของฉัน" />
   {posts.length === 0 ? <p class="muted">ยังไม่มีโพสต์ — แชร์ผลการทดลองได้จากหน้าภารกิจ</p> : (
     <table class="mine">
