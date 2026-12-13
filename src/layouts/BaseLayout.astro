@@ -2,7 +2,7 @@
 import '../styles/theme.css';
 import { jsonForScript } from '../lib/escapeHtml';
 import { ECO_NAV_CSS, ECO_NAV_JS, ECO_PROFILE_URL, renderEcoNav } from '../lib/ecoNav';
-import { iconMask } from '../lib/icons';
+import { iconMask, iconSvg } from '../lib/icons';
 
 interface Props {
   title: string;
@@ -29,6 +29,8 @@ const NAV = [
   { href: '/tutorials/', label: 'คู่มือ', icon: 'book' },
 ] as const;
 // ไอคอนเมนู + ทรงเม็ดยา: CSS เฉพาะ www (ไม่แตะ ecoNav ที่ใช้ร่วม 3 ระบบ) — เลือกลิงก์ตาม href
+// แถบเมนูล่างบนมือถือ (≤720px) — 4 เมนูหลัก + บัตรเมกเกอร์ของฉัน
+const BOTTOM = [...NAV.map((n) => ({ href: n.href, label: n.label === 'ทำเนียบเมกเกอร์' ? 'ทำเนียบ' : n.label, icon: n.icon })), { href: '/me/', label: 'บัตรของฉัน', icon: 'user' as const }];
 const navIconCss = NAV.map((n) => `.eco-local a[href="${n.href}"]::before{-webkit-mask-image:${iconMask(n.icon)};mask-image:${iconMask(n.icon)}}`).join('');
 // สถานะผู้ใช้เติมฝั่ง client (บางหน้าเป็น prerender) — ค่าเริ่มต้นเป็นปุ่มเข้าสู่ระบบ ใช้ได้แม้ไม่มี JS
 const navHtml = renderEcoNav({
@@ -139,6 +141,14 @@ gtag('config', '${GA_ID}');`}
       <slot />
     </main>
     <bs4u-footer theme="light"></bs4u-footer>
+    <nav class="bottom-nav" aria-label="เมนูลัด">
+      {BOTTOM.map((b) => (
+        <a href={b.href} aria-current={`${Astro.url.pathname}/`.startsWith(b.href) ? 'page' : undefined}>
+          <span set:html={iconSvg(b.icon, 22, 1.8)} />
+          <span>{b.label}</span>
+        </a>
+      ))}
+    </nav>
   </body>
 </html>
 
@@ -160,4 +170,14 @@ gtag('config', '${GA_ID}');`}
   .eco-nav .eco-local a[aria-current=page] { background: var(--blue); color: #fff; border-bottom: 0; box-shadow: 0 3px 10px rgba(31, 111, 235, .28); }
   .eco-nav .eco-local a[aria-current=page]::before { opacity: 1; }
   @media (max-width: 1099px) { .eco-nav .eco-local a { padding: 10px 14px; } }
+
+  .bottom-nav { display: none; }
+  @media (max-width: 720px) {
+    body { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+    .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: grid; grid-template-columns: repeat(5, 1fr); padding: .3rem .25rem calc(.3rem + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, .96); backdrop-filter: blur(8px); border-top: 1px solid #e2e4e8; box-shadow: 0 -4px 16px rgba(17, 24, 39, .06); }
+    .bottom-nav a { display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .3rem 0; border-radius: 12px; color: #4b5563; font-size: .68rem; font-weight: 600; line-height: 1.2; text-decoration: none; }
+    .bottom-nav a > span:first-child { display: inline-flex; padding: .15rem .9rem; border-radius: 999px; line-height: 0; }
+    .bottom-nav a[aria-current=page] { color: var(--blue); }
+    .bottom-nav a[aria-current=page] > span:first-child { background: var(--blue-soft); }
+  }
 </style>

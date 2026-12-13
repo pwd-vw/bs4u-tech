@@ -4,6 +4,9 @@ import { env } from 'cloudflare:workers';
 import { getSessionUser } from '../../lib/adminAuth';
 import { ensureProfile, profileStats } from '../../lib/profile';
 import { POST_KINDS } from '../../lib/ugc';
+import MakerCard from '../../components/MakerCard.astro';
+import SectionHead from '../../components/SectionHead.astro';
+import Icon from '../../components/Icon.astro';
 export const prerender = false;
 
 // โปรไฟล์ผู้เรียนของฉัน — ตั้งชื่อที่แสดง แนะนำตัว เปิด/ซ่อนโปรไฟล์ และดูโพสต์ทั้งหมด (รวมที่ถูกระงับพร้อมเหตุผล)
@@ -18,11 +21,12 @@ const { results: posts } = await env.DB
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
 <BaseLayout title="บัตรเมกเกอร์ของฉัน" description="ตั้งค่าบัตรเมกเกอร์">
-  <h1>บัตรเมกเกอร์ของฉัน</h1>
-  <p class="page-intro">
-    เลเวล {stats.level} · {stats.xp.toLocaleString('th-TH')} XP · พิชิต {stats.completed.length} แล็บ · {stats.posts} ผลงาน ·
-    <a href={`/learners/${profile.handle}/`}>ดูบัตรเมกเกอร์สาธารณะ</a> · ยอดเหรียญและข้อมูลบัญชีอยู่ที่ <a href="https://auth.bs4u-tech.com/profile">auth.bs4u-tech.com</a>
-  </p>
+  <div class="me-grid">
+    <MakerCard name={profile.display_name} bio={profile.bio} stats={stats}>
+      <p class="me-links"><a href={`/learners/${profile.handle}/`}><Icon name="user" size={15} /> ดูบัตรเมกเกอร์สาธารณะ</a> · ยอดเหรียญและข้อมูลบัญชีอยู่ที่ <a href="https://auth.bs4u-tech.com/profile">auth.bs4u-tech.com</a></p>
+    </MakerCard>
+    <div class="me-edit">
+      <SectionHead icon="wrench" title="แก้ไขบัตรเมกเกอร์" />
   <form id="prof-form" class="pf">
     <label>ชื่อที่แสดง (แสดงในโพสต์และทำเนียบ — ไม่แสดงอีเมล) <input name="display_name" required minlength="2" maxlength="60" value={profile.display_name} /></label>
     <label>แนะนำตัว <textarea name="bio" rows="2" maxlength="300">{profile.bio ?? ''}</textarea></label>
@@ -30,7 +34,9 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
     <button type="submit">บันทึก</button>
     <p class="msg" role="status"></p>
   </form>
-  <h2>โพสต์ของฉัน</h2>
+    </div>
+  </div>
+  <SectionHead icon="message" title="โพสต์ของฉัน" />
   {posts.length === 0 ? <p class="muted">ยังไม่มีโพสต์ — แชร์ผลการทดลองได้จากหน้าภารกิจ</p> : (
     <table class="mine">
       <thead><tr><th>โพสต์</th><th>สถานะ</th><th>♥</th></tr></thead>
@@ -61,7 +67,11 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
 </script>
 
 <style>
-  .pf { display: grid; gap: .6rem; max-width: 36rem; margin: 1rem 0 2rem; }
+  .me-grid { display: grid; gap: 1.5rem; align-items: start; margin-bottom: 2rem; }
+  @media (min-width: 1000px) { .me-grid { grid-template-columns: minmax(0, 40rem) minmax(0, 1fr); } }
+  .me-links { margin: 1rem 0 0; font-size: .85rem; color: var(--text-secondary); }
+  .me-links a { display: inline-flex; align-items: center; gap: .25rem; }
+  .pf { display: grid; gap: .6rem; max-width: 36rem; margin: 0; }
   .pf label { display: grid; gap: .25rem; font-size: .9rem; color: var(--text-secondary); }
   .pf input:not([type=checkbox]), .pf textarea { font: inherit; padding: .45rem .6rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
   .pf .chk { display: flex; gap: .5rem; align-items: center; }

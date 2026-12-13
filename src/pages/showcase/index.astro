@@ -4,6 +4,9 @@ import PostGrid from '../../components/PostGrid.astro';
 import { env } from 'cloudflare:workers';
 import { listCourses } from '../../lib/courses';
 import { listPosts } from '../../lib/ugc';
+import PageHead from '../../components/PageHead.astro';
+import Icon from '../../components/Icon.astro';
+import { accentFor } from '../../lib/icons';
 export const prerender = false;
 
 // ผลงานผู้เรียน — รวมโพสต์จากทุกหลักสูตร (กรอง ?course=<slug> · หน้าถัดไป ?before=<id>)
@@ -20,26 +23,33 @@ const qs = (o: Record<string, string | undefined>) => { const p = new URLSearchP
 const more = posts.length === 24 ? `/showcase/${qs({ from: from ?? undefined, course: course?.slug, before: String(posts[posts.length - 1].id) })}` : null;
 ---
 <BaseLayout title={course ? `โชว์ผลงาน — ${course.title}` : 'โชว์ผลงาน'} description="ผลงาน คำถาม และเคล็ดลับจากเมกเกอร์ในแล็บบอร์ด Raspberry Pi, Pico, ESP32 และ Edge AI">
-  <h1>โชว์ผลงาน</h1>
-  <p class="page-intro">ผลการทดลอง คำถาม และเคล็ดลับจากเมกเกอร์ — แชร์ของคุณได้จากหน้าภารกิจหรือหน้าแล็บ (+10 XP · ได้รับเลือกเป็นผลงานเด่น +20 XP) · <a href="/learners/">ทำเนียบเมกเกอร์</a></p>
+  <PageHead icon="image" title="โชว์ผลงาน" mascot>
+    <p class="page-head-intro">ผลการทดลอง คำถาม และเคล็ดลับจากเมกเกอร์ — แชร์ของคุณได้จากหน้าภารกิจหรือหน้าแล็บ (+10 XP · ได้รับเลือกเป็นผลงานเด่น +20 XP) · <a href="/learners/">ทำเนียบเมกเกอร์</a></p>
+  </PageHead>
   <nav class="chips tabs" aria-label="แหล่งที่มา">
-    <a href={`/showcase/${qs({ course: course?.slug })}`} aria-current={team === undefined && !featured ? 'page' : undefined}>ทั้งหมด</a>
-    <a href={`/showcase/${qs({ from: 'featured', course: course?.slug })}`} aria-current={featured ? 'page' : undefined}>★ ผลงานเด่น</a>
-    <a href={`/showcase/${qs({ from: 'learners', course: course?.slug })}`} aria-current={team === false ? 'page' : undefined}>จากเมกเกอร์</a>
-    <a href={`/showcase/${qs({ from: 'team', course: course?.slug })}`} aria-current={team === true ? 'page' : undefined}>บันทึกหน้างาน (จากทีมงาน)</a>
+    <a href={`/showcase/${qs({ course: course?.slug })}`} aria-current={team === undefined && !featured ? 'page' : undefined}><Icon name="sparkles" size={15} /> ทั้งหมด</a>
+    <a href={`/showcase/${qs({ from: 'featured', course: course?.slug })}`} aria-current={featured ? 'page' : undefined}><Icon name="star" size={15} /> ผลงานเด่น</a>
+    <a href={`/showcase/${qs({ from: 'learners', course: course?.slug })}`} aria-current={team === false ? 'page' : undefined}><Icon name="user" size={15} /> จากเมกเกอร์</a>
+    <a href={`/showcase/${qs({ from: 'team', course: course?.slug })}`} aria-current={team === true ? 'page' : undefined}><Icon name="book" size={15} /> บันทึกหน้างาน (จากทีมงาน)</a>
   </nav>
-  <nav class="chips" aria-label="กรองตามแล็บ">
+  <nav class="chips labs" aria-label="กรองตามแล็บ">
     <a href={`/showcase/${qs({ from: from ?? undefined })}`} aria-current={!course ? 'page' : undefined}>ทุกแล็บ</a>
-    {courses.map((c) => <a href={`/showcase/${qs({ from: from ?? undefined, course: c.slug })}`} aria-current={course?.id === c.id ? 'page' : undefined}>{c.board}</a>)}
+    {courses.map((c) => { const a = accentFor(c.slug); return <a href={`/showcase/${qs({ from: from ?? undefined, course: c.slug })}`} aria-current={course?.id === c.id ? 'page' : undefined} style={`--accent:${a.color}`}><span class="dotc" aria-hidden="true"></span>{c.board}</a>; })}
   </nav>
-  <PostGrid posts={posts} showCourse={!course} empty="ยังไม่มีโพสต์ — เล่นภารกิจแล้วแชร์ผลการทดลองเป็นคนแรก" />
+  <PostGrid posts={posts} showCourse={!course} masonry empty="ยังไม่มีโพสต์ — เล่นภารกิจแล้วแชร์ผลการทดลองเป็นคนแรก" />
   {more && <p><a href={more}>ดูโพสต์ก่อนหน้า →</a></p>}
   {course && <p><a href={`/courses/${course.slug}/`}>← ไปที่แล็บ {course.title}</a></p>}
 </BaseLayout>
 
 <style>
   .chips { display: flex; gap: .4rem; flex-wrap: wrap; margin: 1rem 0; }
-  .chips a { padding: .25rem .75rem; border: 1px solid var(--border-strong); border-radius: 999px; font-size: .85rem; color: var(--text); }
-  .chips a[aria-current] { background: var(--blue); border-color: var(--blue); color: #fff; }
-  .tabs a { font-weight: 600; }
+  .chips a { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .8rem; border: 1px solid var(--border-strong); border-radius: 999px; font-size: .85rem; color: var(--text); background: #fff; }
+  .chips a:hover { border-color: var(--blue); text-decoration: none; }
+  .chips a[aria-current] { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 3px 10px rgba(31, 111, 235, .25); }
+  .tabs a { font-weight: 600; padding: .4rem .95rem; }
+  .labs { margin-top: -.25rem; }
+  .labs a { --accent: var(--blue); }
+  .dotc { width: .55rem; height: .55rem; border-radius: 50%; background: var(--accent); }
+  .labs a[aria-current] { background: var(--accent); border-color: var(--accent); box-shadow: none; }
+  .labs a[aria-current] .dotc { background: #fff; }
 </style>
