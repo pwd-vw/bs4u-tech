@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { getSessionUser } from '../../../lib/adminAuth';
 import { getLearnerStats } from '../../../lib/courses';
 import { getWalletBalance, type PiwdEnv } from '../../../lib/piwd';
+import { ensureProfile } from '../../../lib/profile';
 
 export const prerender = false;
 
@@ -18,6 +19,8 @@ export const GET: APIRoute = async ({ request }) => {
   const user = await getSessionUser(request, env);
   if (!user) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json', ...cors(request) } });
   const [stats, wallet] = await Promise.all([getLearnerStats(env.DB, user.id), getWalletBalance(env as PiwdEnv, user.id)]);
+  // มี XP แต่ยังไม่มีบัตรเมกเกอร์ (ได้ XP ก่อนมีระบบโปรไฟล์ / ยังไม่เคยเปิด /me/) → สร้างให้ เพื่อขึ้นทำเนียบ
+  if (stats.xp > 0 && user.email) await ensureProfile(env.DB, user).catch(() => null);
   return new Response(
     JSON.stringify({ coins: wallet ? wallet.balance : stats.coins, wallet: !!wallet, nextExpiry: wallet?.nextExpiry ?? null, xp: stats.xp, level: stats.level }),
     { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store', ...cors(request) } }

@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { getSessionUser, jsonError } from '../../../lib/adminAuth';
 import { submitAnswer } from '../../../lib/courses';
 import { syncRewards, type PiwdEnv } from '../../../lib/piwd';
+import { ensureProfile } from '../../../lib/profile';
 
 export const prerender = false;
 
@@ -15,7 +16,8 @@ export const POST: APIRoute = async ({ request }) => {
   const r = await submitAnswer(env.DB, user, body.mission_id as number, body.answer);
   if (!r.ok) return jsonError(r.error, r.status);
   // ผ่านและได้รางวัลใหม่ → ส่งเข้ากระเป๋าเหรียญ piwd-os ทันที (ไม่สำเร็จจะลองใหม่ภายหลัง ไม่กระทบผลตรวจ)
-  if (r.passed && !r.already) await syncRewards(env as PiwdEnv, env.DB, user.id).catch(() => 0);
+  // ได้ XP ครั้งแรก → สร้างบัตรเมกเกอร์ (ชื่อจากบัญชี) ให้ขึ้นทำเนียบทันที ไม่ต้องรอเปิด /me/
+  if (r.passed && !r.already) await Promise.all([syncRewards(env as PiwdEnv, env.DB, user.id).catch(() => 0), ensureProfile(env.DB, user).catch(() => null)]);
   const { ok: _ok, ...rest } = r;
   return new Response(JSON.stringify(rest), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 };
