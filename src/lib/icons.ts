@@ -42,6 +42,7 @@ export const BOARD_ACCENT: Record<string, { color: string; soft: string; icon: I
   'raspberry-pi-pico-2': { color: '#059669', soft: '#ecfdf5', icon: 'cpu' },
   'raspberry-pi-pico-2-w': { color: '#0891b2', soft: '#ecfeff', icon: 'zap' },
   esp32: { color: '#ea580c', soft: '#fff7ed', icon: 'zap' },
+  'esp32-s3-cam': { color: '#db2777', soft: '#fdf2f8', icon: 'image' },
   'raspberry-pi-5': { color: '#c51a4a', soft: '#fff1f4', icon: 'cpu' },
   'radxa-dragon-q6a': { color: '#7c3aed', soft: '#f5f3ff', icon: 'sparkles' },
   'computer-vision': { color: '#2563eb', soft: '#eff6ff', icon: 'image' },
