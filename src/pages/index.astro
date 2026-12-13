@@ -23,7 +23,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
     <div class="hero-text">
       <div class="status-row">
         <span class="pulse-dot"></span>
-        <span class="status-label">MAKER LAB · ด่าน 1 เล่นฟรีทุกแล็บ</span>
+        <span class="status-label">MAKER LAB · สมาชิกเล่นได้ทุกด่าน</span>
       </div>
       <h1>เล่นบอร์ดให้เป็น <span class="grad-text">ทีละด่าน</span></h1>
       <p class="lead">
@@ -56,7 +56,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
             <span class="lab-chip"><Icon name={a.icon} size={14} /> {soon ? 'เร็ว ๆ นี้' : c.board}</span>
             <h3>{c.title}</h3>
             {c.summary && <p>{c.summary}</p>}
-            {!soon && missions > 0 && <p class="meta"><Icon name="map" size={14} /> {levels} ด่าน · {missions} ภารกิจ · {c.kind === 'open' ? 'เล่นฟรีทุกด่าน (XP)' : 'ด่าน 1 เล่นฟรี'}</p>}
+            {!soon && missions > 0 && <p class="meta"><Icon name="map" size={14} /> {levels} ด่าน · {missions} ภารกิจ · {c.kind === 'open' ? 'เล่นฟรีทุกด่าน (XP)' : 'เล่นได้ทุกด่าน'}</p>}
             {!soon && <span class="lab-go">เข้าแล็บ →</span>}
           </>
         );
@@ -76,7 +76,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
   <section class="how">
     <SectionHead icon="gauge" eyebrow="How it works" title="เล่นอย่างไร" />
     <ol class="cards steps">
-      <li class="card step" style="--step:#1f6feb"><span class="step-icon"><Icon name="flask" size={22} /></span><h3>1. เลือกแล็บ</h3><p>ด่านแรกเล่นฟรีเมื่อเข้าสู่ระบบ ด่านถัดไปเปิดให้เมกเกอร์ที่ซื้ออุปกรณ์ของแล็บนั้น</p></li>
+      <li class="card step" style="--step:#1f6feb"><span class="step-icon"><Icon name="flask" size={22} /></span><h3>1. เลือกแล็บ</h3><p>สมัครสมาชิกฟรี แล้วเล่นได้ทุกด่านของทุกแล็บ</p></li>
       <li class="card step" style="--step:#0d9488"><span class="step-icon"><Icon name="wrench" size={22} /></span><h3>2. ลงมือทีละภารกิจ</h3><p>อ่าน ทำตาม แล้วผ่านเช็กพอยต์ด้วยค่าที่วัดได้จากบอร์ดจริง</p></li>
       <li class="card step" style="--step:#7c3aed"><span class="step-icon"><Icon name="zap" size={22} /></span><h3>3. รับ XP และเหรียญ</h3><p>ด่านยิ่งยากยิ่งได้เหรียญมาก พิชิตแล็บได้สูงสุด 300 เหรียญ</p></li>
       <li class="card step" style="--step:#b45309"><span class="step-icon"><Icon name="coins" size={22} /></span><h3>4. ใช้เหรียญเป็นส่วนลด</h3><p>ใช้ได้ตั้งแต่เหรียญแรกที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a></p></li>

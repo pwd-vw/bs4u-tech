@@ -73,9 +73,10 @@ let t = await r.text();
 check('/courses: แสดงหลักสูตรนำร่องและ "เร็ว ๆ นี้"', r.status === 200 && t.includes('Raspberry Pi Pico 2 ตั้งแต่ศูนย์') && t.includes('เร็ว ๆ นี้'));
 check('/courses: เมนูมีลิงก์หลักสูตร', t.includes('href="/courses/"'));
 r = await get(C);
-check('หน้าหลักสูตร 200 และแสดงด่านล็อก', r.status === 200 && (await r.text()).includes('สำหรับผู้ซื้อสินค้า'));
-check('หลักสูตร coming_soon: คนทั่วไปเข้าไม่ได้ (404)', (await get('/courses/esp32/')).status === 404);
-check('หลักสูตร coming_soon: แอดมินดูตัวอย่างได้', (await get('/courses/esp32/', admin)).status === 200);
+t = await r.text();
+check('หน้าหลักสูตร 200: เล่นได้ทุกด่าน ไม่มีป้ายล็อก + ชวนซื้อบอร์ดของแล็บรับรางวัลเต็ม', r.status === 200 && !t.includes('สำหรับผู้ซื้อสินค้า') && !t.includes('ปลดล็อก') && t.includes('เมื่อซื้อบอร์ดของแล็บนี้จากร้านของเรา') && t.includes('ทุกคนได้รางวัลเต็ม'));
+check('หลักสูตร coming_soon: คนทั่วไปเข้าไม่ได้ (404)', (await get('/courses/esp32-classic/')).status === 404);
+check('หลักสูตร coming_soon: แอดมินดูตัวอย่างได้', (await get('/courses/esp32-classic/', admin)).status === 200);
 check('/courses/rules: มีข้อความเพดานต่างกันรายสินค้าและเปลี่ยนได้โดยไม่แจ้งล่วงหน้า', await get('/courses/rules/').then((x) => x.text()).then((s) => s.includes('เพดานการใช้เหรียญของสินค้าแต่ละรายการไม่เท่ากัน') && s.includes('โดยไม่ต้องแจ้งให้ทราบล่วงหน้า')));
 
 // 2) เฉลยไม่หลุดไปหน้าเว็บ
@@ -87,11 +88,12 @@ check('หน้าภารกิจฟรีเปิดได้และม�
 const leak = pages.map((p) => p.match(/.{0,80}("answer"\s*:|"accept"\s*:|150000000|"min"\s*:|"max"\s*:).{0,40}/)?.[0]).filter(Boolean);
 check('ไม่มีเฉลยในหน้าเว็บ (answer/accept/min/max)', leak.length === 0, leak.join(' | '));
 
-// 3) ด่านล็อก
+// 3) ด่านที่ไม่ฟรี — เปิดให้ทุกคน (นโยบาย 14 ธ.ค. 2569) แต่ยังต้องผ่านตามลำดับ
 r = await get(`${C}locked-one/`, learner);
 t = await r.text();
-check('ภารกิจด่านล็อก: 403 และไม่แสดงเนื้อหา', r.status === 403 && !t.includes('SECRET-BODY'));
-check('ภารกิจด่านล็อก: ส่งคำตอบไม่ได้ (403)', (await answer(learner, 900, 0)).status === 403);
+check('ภารกิจด่านไม่ฟรี: ผู้ไม่ได้ซื้อเปิดได้ (200) เห็นเนื้อหา ไม่มีข้อความเงื่อนไขการซื้อ', r.status === 200 && t.includes('SECRET-BODY') && !t.includes('สำหรับผู้ซื้อสินค้า'));
+check('ภารกิจด่านไม่ฟรี: ส่งคำตอบได้แต่ต้องผ่านตามลำดับ (409 ไม่ใช่ 403)', (await answer(learner, 900, 0)).status === 409);
+const correct = (c) => (c.type === 'choice' ? c.answer : c.type === 'value' ? c.accept[0] : String((c.min + c.max) / 2));
 
 // 4) ส่งคำตอบ
 check('ไม่ล็อกอิน: 401', (await answer(null, 1, 1)).status === 401);
@@ -131,18 +133,36 @@ mock.down = false;
 t = await (await get('/courses/', learner2)).text();
 check('piwd-os กลับมา: เปิด /courses แล้วส่งเหรียญที่ค้าง', ledgerTotal('learner-2') === 3 && rows(`SELECT COUNT(*) n FROM lms_rewards WHERE user_sub='learner-2' AND synced_at IS NULL`)[0].n === 0 && t.includes('เหรียญในกระเป๋า'));
 
+// 4b2) ด่านที่ไม่ฟรี: ผู้ไม่ได้ซื้อได้รางวัลมาตรฐาน (XP 50% เหรียญ 25%) · ได้สิทธิ์ทีหลังได้ส่วนต่างย้อนหลัง
+const m6 = rows(`SELECT id, slug, xp, coins, check_json FROM lms_missions WHERE course_id = 1 AND level_id = 2 AND order_index = 1`)[0];
+t = await (await get(`${C}${m6.slug}/`, learner)).text();
+check('หน้าภารกิจด่าน 2 (ผู้ไม่ได้ซื้อ): แสดงรางวัลมาตรฐาน +10 XP +1 เหรียญ และชวนซื้อรับเต็ม +20 XP +5 เหรียญ', t.includes('+10 XP') && t.includes('+1 เหรียญ') && t.includes('รับรางวัลเต็ม +20 XP +5 เหรียญ'));
+a = await answer(learner, m6.id, correct(JSON.parse(m6.check_json)));
+check('ผ่านด่าน 2 โดยไม่ได้ซื้อ: ได้ 10 XP / 1 เหรียญ (จาก 20 / 5)', a.body.passed === true && a.body.xp === 10 && a.body.coins === 1, JSON.stringify(a.body));
+check('admin grant ให้ learner → 201', (await fetch(B + '/api/admin/courses', { method: 'POST', headers: H(admin), body: JSON.stringify({ entity: 'grant', course_id: 1, email: 'learner@example.invalid' }) })).status === 201);
+t = await (await get(C, learner)).text();
+const topup = rows(`SELECT xp, coins FROM lms_rewards WHERE user_sub='learner-1' AND source_ref='topup-mission:${m6.id}'`);
+check('ได้สิทธิ์ทีหลัง: เปิดหน้าแล็บแล้วได้ส่วนต่าง topup-mission (10 XP / 4 เหรียญ) ครั้งเดียว', topup.length === 1 && topup[0].xp === 10 && topup[0].coins === 4, JSON.stringify(topup));
+await get(C, learner);
+check('topup ไม่ซ้ำเมื่อเปิดหน้าอีกครั้ง', rows(`SELECT COUNT(*) n FROM lms_rewards WHERE user_sub='learner-1' AND source_ref LIKE 'topup-%'`)[0].n === 1);
+check('admin grant: ยกเลิกสิทธิ์ learner (204)', (await fetch(B + '/api/admin/courses?entity=grant&id=1&email=learner%40example.invalid', { method: 'DELETE', headers: H(admin) })).status === 204);
+
 // 4c) ระยะ 2 — สิทธิ์จากการซื้อ
 const buyer = jwtFor({ sub: 'buyer-1', email: 'Buyer@Example.invalid', name: 'B', role: 'free' });
 r = await get(`${C}locked-one/`, buyer);
-check('ผู้ซื้อ (อีเมลตรงกับออเดอร์ ไม่สนตัวพิมพ์): เปิดภารกิจด่านล็อกได้', r.status === 200 && (await r.text()).includes('SECRET-BODY'));
-check('ผู้ซื้อ: หน้าหลักสูตรแสดงด่าน "ปลดล็อกแล้ว"', (await (await get(C, buyer)).text()).includes('ปลดล็อกแล้ว'));
-check('ผู้ซื้อ: ส่งคำตอบด่านล็อกได้ แต่ยังต้องผ่านตามลำดับ (409 ไม่ใช่ 403)', (await answer(buyer, 900, 0)).status === 409);
-check('ผู้ไม่ได้ซื้อ: ยังล็อก (403)', (await get(`${C}locked-one/`, learner)).status === 403);
+check('ผู้ซื้อ (อีเมลตรงกับออเดอร์ ไม่สนตัวพิมพ์): เปิดภารกิจด่าน 2 ได้', r.status === 200 && (await r.text()).includes('SECRET-BODY'));
+t = await (await get(`${C}${m6.slug}/`, buyer)).text();
+check('ผู้ซื้อ: หน้าภารกิจด่าน 2 แสดงรางวัลเต็ม +20 XP +5 เหรียญ ไม่มีข้อความชวนซื้อ', t.includes('+20 XP') && t.includes('+5 เหรียญ') && !t.includes('class="upsell'));
+check('ผู้ซื้อ: หน้าแล็บแสดง "คุณมีบอร์ดของแล็บนี้แล้ว"', (await (await get(C, buyer)).text()).includes('คุณมีบอร์ดของแล็บนี้แล้ว'));
+// รางวัลเต็มนับเฉพาะบอร์ดของแล็บนั้น: ผู้ซื้อ Pico 2 เข้าแล็บ Pi 5 (ด่าน 2) ยังได้รางวัลมาตรฐาน
+const pi5m = rows(`SELECT m.slug FROM lms_missions m JOIN lms_levels l ON l.id = m.level_id WHERE m.course_id = 4 AND l.order_index = 2 AND m.order_index = 1`)[0];
+t = await (await get(`/courses/raspberry-pi-5/${pi5m.slug}/`, buyer)).text();
+check('ผู้ซื้อ Pico 2: แล็บ Pi 5 ด่าน 2 ยังเป็นรางวัลมาตรฐาน (+10 XP) และชวนซื้อบอร์ด Pi 5', t.includes('+10 XP') && t.includes('รับรางวัลเต็ม +20 XP') && t.includes('Raspberry Pi 5'));
+check('ผู้ซื้อ: ส่งคำตอบได้ แต่ยังต้องผ่านตามลำดับ (409)', (await answer(buyer, 900, 0)).status === 409);
 
 // 4d) ผู้ซื้อเล่นครบทุกภารกิจที่เผยแพร่ (ด่าน 1-4) → โบนัสจบหลักสูตร
 sql(`UPDATE lms_missions SET status = 'draft' WHERE id = 900`);
 const all = rows(`SELECT m.id, m.slug, m.check_json, m.coins FROM lms_missions m JOIN lms_levels l ON l.id = m.level_id WHERE m.course_id = 1 AND m.status = 'published' ORDER BY l.order_index, m.order_index`);
-const correct = (c) => (c.type === 'choice' ? c.answer : c.type === 'value' ? c.accept[0] : String((c.min + c.max) / 2));
 let walk = true, last = null, pagesOk = true;
 for (const m of all) {
   const page = await get(`${C}${m.slug}/`, buyer);
@@ -194,9 +214,9 @@ check('admin grant: อีเมลผิด → 400', (await post({ entity: 'gr
 check('admin grant: หลักสูตรไม่มี → 400', (await post({ entity: 'grant', course_id: 999, email: 'l2@example.invalid' })).status === 400);
 check('admin grant: ผู้เรียนทั่วไปให้สิทธิ์ไม่ได้ (401)', (await fetch(B + '/api/admin/courses', { method: 'POST', headers: H(learner), body: JSON.stringify({ entity: 'grant', course_id: 1, email: 'learner@example.invalid' }) })).status === 401);
 check('admin grant: ให้สิทธิ์ L2@Example.invalid → 201', (await post({ entity: 'grant', course_id: 1, email: 'L2@Example.invalid', note: 'Shopee #123' })).status === 201);
-check('admin grant: ผู้ได้รับสิทธิ์เปิดภารกิจด่านล็อกได้', (await get(`${C}locked-one/`, learner2)).status === 200);
+check('admin grant: ผู้ได้รับสิทธิ์เห็นรางวัลเต็มในด่าน 2', (await (await get(`${C}${m6.slug}/`, learner2)).text()).includes('+20 XP'));
 check('admin grant: GET แสดงรายการสิทธิ์', (await (await fetch(B + '/api/admin/courses', { headers: H(admin) })).json()).grants.some((g) => g.email === 'l2@example.invalid' && g.created_by === 'a@example.invalid'));
-check('admin grant: ยกเลิกสิทธิ์ (204) แล้วล็อกอีกครั้ง', (await fetch(B + '/api/admin/courses?entity=grant&id=1&email=l2%40example.invalid', { method: 'DELETE', headers: H(admin) })).status === 204 && (await get(`${C}locked-one/`, learner2)).status === 403);
+check('admin grant: ยกเลิกสิทธิ์ (204) แล้วกลับเป็นรางวัลมาตรฐาน', (await fetch(B + '/api/admin/courses?entity=grant&id=1&email=l2%40example.invalid', { method: 'DELETE', headers: H(admin) })).status === 204 && (await (await get(`${C}${m6.slug}/`, learner2)).text()).includes('+10 XP'));
 // งบเหรียญ 300 + สูตรอัตโนมัติ
 sql(`DELETE FROM lms_missions WHERE id = 900`);
 check('admin: เหรียญภารกิจทำให้เกินงบ 300 → 400', (await post({ entity: 'mission', id: 1, level_id: 1, order_index: 1, slug: 'meet-pico-2', title: 'x', body_md: 'x', check_json: '{"type":"value","question":"q","accept":["1"]}', status: 'published', coins: 10 })).status === 400);
@@ -233,7 +253,8 @@ r = await post({ entity: 'course', id: expId, slug: 'exp-course', title: 'หล
 check('เผยแพร่: ย้ายความคืบหน้าช่วงทดลองไปเก็บเป็นประวัติ', r.status === 200 && rows(`SELECT COUNT(*) n FROM lms_progress WHERE user_sub='tester-1'`)[0].n === 0 && rows(`SELECT COUNT(*) n FROM lms_progress_archive WHERE user_sub='tester-1'`)[0].n === 2);
 a = await answer(tester, mA, 1);
 check('เผยแพร่แล้ว: ผู้ทดสอบเรียนจริงได้เหรียญเต็ม (mission:) อีก 1 ครั้ง', a.body.coins === 10 && mock.ledger.get('tester-1')?.get(`mission:${mA}`) === 10);
-check('เผยแพร่แล้ว: ผู้ทดสอบไม่มีสิทธิ์ด่านไม่ฟรีอีกต่อไป (403)', (await get('/courses/exp-course/exp-b/', tester)).status === 403);
+a = await answer(tester, mB, 0);
+check('เผยแพร่แล้ว: ผู้ทดสอบเล่นด่านไม่ฟรีได้ รางวัลมาตรฐาน (20 → 5) และโบนัสจบมาตรฐาน (10 → 3)', (await get('/courses/exp-course/exp-b/', tester)).status === 200 && a.body.coins === 5 && a.body.courseCompleted === true && a.body.bonusCoins === 3, JSON.stringify(a.body));
 check('admin GET: มี testers และ archive', await fetch(B + '/api/admin/courses', { headers: H(admin) }).then((x) => x.json()).then((d) => d.testers.some((x) => x.email === 'tester@example.invalid') && d.archive.some((x) => x.mission_id === mA)));
 r = await fetch(B + '/api/courses/me', { headers: H(tester) });
 check('/api/courses/me: คืนยอดเหรียญจากกระเป๋า', r.status === 200 && (await r.json()).coins === ledgerTotal('tester-1'));
@@ -276,6 +297,8 @@ check('admin catalog: หมวดหมู่', (await (await fetch(B + '/api/a
   await browser.close();
 }
 // หลักสูตร Raspberry Pi 5 (migration 0012) — experiment เฉพาะผู้ทดสอบ เล่นครบ 19 ภารกิจ
+// migration 0021 เปิด Pi 5 แล้ว — ตั้งกลับเป็น experiment ในฐานข้อมูลทดสอบเพื่อทดสอบโหมดทดลองต่อ
+sql(`UPDATE lms_courses SET status = 'experiment' WHERE id = 4`);
 {
   const pi = jwtFor({ sub: 'pi-tester', email: 'admin@pwdvisionworks.com', name: 'T', role: 'free' });
   check('Pi 5: คนทั่วไปเข้าไม่ได้ (experiment)', (await get('/courses/raspberry-pi-5/', learner)).status === 404);

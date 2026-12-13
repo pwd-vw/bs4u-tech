@@ -45,7 +45,7 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
     {wallet?.nextExpiry && <p class="muted small">{wallet.nextExpiry.coins.toLocaleString('th-TH')} เหรียญจะหมดอายุ {fmtDate(wallet.nextExpiry.at)}</p>}
     </>
   ) : (
-    <p class="login-hint">ด่าน 1 ของทุกแล็บเล่นฟรีสำหรับสมาชิก — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อเก็บความคืบหน้าและเหรียญ</p>
+    <p class="login-hint">สมาชิกเล่นได้ทุกด่านของทุกแล็บ — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อเก็บความคืบหน้า XP และเหรียญ</p>
   )}
 
   <SurveyInvite ref="www-labs" />

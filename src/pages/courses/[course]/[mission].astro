@@ -3,7 +3,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { env } from 'cloudflare:workers';
 import { getSessionUser } from '../../../lib/adminAuth';
 import {
-  courseAccess, effectiveCoins, getCourse, isOpenLevel, getCourseTree, getPassedMissionIds, hasPaidAccess, parseCheck, parseJsonArray, productHref, publicCheck, type ProductRef,
+  allLevelsOpen, courseAccess, getCourse, getCourseTree, getPassedMissionIds, hasPaidAccess, isFullLevel, parseCheck, parseJsonArray, productHref, publicCheck, rewardFor, type ProductRef,
 } from '../../../lib/courses';
 import { renderArticle, buildFaqJsonLd, parseFaqItems } from '../../../lib/content';
 import FaqSection from '../../../components/FaqSection.astro';
@@ -27,8 +27,14 @@ const idx = missions.findIndex((m) => m.slug === Astro.params.mission);
 if (idx < 0) return new Response(null, { status: 404, statusText: 'Not found' });
 const mission = missions[idx];
 const level = levels.find((l) => l.id === mission.level_id)!;
-const open = isOpenLevel(course, level) || (await hasPaidAccess(env.DB, user, course));
-const coins = effectiveCoins(mission.coins, course);
+// เล่นได้ทุกด่าน · รางวัลที่แสดง = ของผู้ชมคนนี้ (ยังไม่ล็อกอิน = ค่าสูงสุด)
+const open = true;
+const fullAccess = !user || allLevelsOpen(course, levels) ? true : await hasPaidAccess(env.DB, user, course);
+const { xp: earnXp, coins } = rewardFor(course, mission.xp, mission.coins, isFullLevel(course, level, fullAccess));
+// ชวนซื้อบอร์ดของแล็บนี้ เมื่อภารกิจนี้ยังได้รางวัลมาตรฐาน (รางวัลเต็มนับเฉพาะบอร์ดของแล็บนี้)
+const fullEarn = rewardFor(course, mission.xp, mission.coins, true);
+const labProducts = parseJsonArray<ProductRef>(course.products_json).filter((p) => p && typeof p.slug === 'string' && typeof p.name === 'string');
+const upsell = !!user && !isFullLevel(course, level, fullAccess) && labProducts.length > 0 && (fullEarn.xp > earnXp || fullEarn.coins > coins);
 const links = parseJsonArray<{ label?: string; url?: string }>(mission.links_json).map((l) => ({ label: String(l?.label ?? 'ลิงก์').slice(0, 60), url: safeHttpsUrl(l?.url) })).filter((l): l is { label: string; url: string } => !!l.url);
 const faqItems = open ? parseFaqItems(mission.faq_json ?? null) : [];
 const faqJsonLd = open ? buildFaqJsonLd(mission.faq_json ?? null) : null;
@@ -46,7 +52,6 @@ const { html } = open ? renderArticle(mission.body_md, mission.title) : { html: 
 const courseHref = `/courses/${course.slug}/`;
 const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent(`https://www.bs4u-tech.com${courseHref}${mission.slug}/`)}`;
 if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
-if (!open) Astro.response.status = 403;
 const accent = accentFor(course.slug);
 const accentStyle = `--accent:${accent.color};--accent-soft:${accent.soft}`;
 // แถบความคืบหน้าของด่านนี้ (ช่องละภารกิจ) · ภารกิจสุดท้ายของด่าน = บอส (เหรียญ ×2)
@@ -61,23 +66,21 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
     <ul class="chips">
       <li class="c-step"><Icon name="map" size={14} /> ภารกิจ {idx + 1}/{missions.length}</li>
       {isBoss && <li class="c-boss"><Icon name="star" size={14} /> บอสท้ายด่าน</li>}
-      <li class="c-xp"><Icon name="zap" size={14} /> +{mission.xp} XP</li>
+      <li class="c-xp"><Icon name="zap" size={14} /> +{earnXp} XP</li>
       {coins > 0 && <li class="c-coin"><Icon name="coins" size={14} /> +{coins} เหรียญ{course.status === 'experiment' ? ' (เบต้า)' : ''}</li>}
       {mission.minutes ? <li><Icon name="gauge" size={14} /> ประมาณ {mission.minutes} นาที</li> : null}
       {isPassed && <li class="c-done"><Icon name="check" size={14} stroke={3} /> ผ่านแล้ว</li>}
     </ul>
+    {upsell && (
+      <p class="upsell"><Icon name="coins" size={15} /> ซื้อบอร์ดของแล็บนี้จากร้านของเรา รับรางวัลเต็ม +{fullEarn.xp} XP{fullEarn.coins > 0 ? ` +${fullEarn.coins} เหรียญ` : ''} — <a href={productHref(labProducts[0].slug)} rel="noopener">{labProducts[0].name}</a>{labProducts.length > 1 && <> หรือ <a href={courseHref}>ดูรุ่นอื่น</a></>} (ผ่านไปแล้วก็ได้ส่วนต่างย้อนหลัง)</p>
+    )}
     {levelMissions.length > 1 && (
       <ol class="seg" aria-label={`${level.title}: ผ่านแล้ว ${levelMissions.filter((m) => passed.has(m.id)).length} จาก ${levelMissions.length} ภารกิจ`}>
         {levelMissions.map((m) => <li class:list={{ on: passed.has(m.id), here: m.id === mission.id }} title={m.title}></li>)}
       </ol>
     )}
 
-    {!open ? (
-      <div class="locked">
-        <p><strong><Icon name="lock" size={16} /> ภารกิจนี้อยู่ในด่านสำหรับผู้ซื้อสินค้า</strong></p>
-        <p>ซื้ออุปกรณ์ของแล็บนี้ แล้วเข้าสู่ระบบด้วยอีเมลเดียวกับที่ใช้สั่งซื้อ — <a href={courseHref}>ดูรายการสินค้า</a></p>
-      </div>
-    ) : (
+    {open && (
       <>
         {kit.length > 0 && (
           <aside class="kit">
@@ -276,13 +279,13 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
   .chips .c-step { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
   .chips .c-xp { color: var(--xp); background: #f3efff; border-color: transparent; }
   .chips .c-coin { color: #92400e; background: #fff4d6; border-color: transparent; }
+  .upsell { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .25rem 0 1rem; padding: .5rem .8rem; border-radius: var(--radius-md); background: #fff8e6; border: 1px solid #f5d98a; color: #7a4b00; font-size: .9rem; }
   .chips .c-boss { color: #92400e; background: #fffbeb; border-color: #f0c75e; }
   .chips .c-done { color: #fff; background: var(--green); border-color: transparent; }
   .seg { list-style: none; padding: 0; margin: 0 0 1.5rem; display: flex; gap: 4px; max-width: 26rem; }
   .seg li { flex: 1; height: 7px; border-radius: 4px; background: #e5e9f0; }
   .seg li.on { background: var(--accent); }
   .seg li.here { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .locked { background: var(--surface-alt); border: 1px dashed var(--blue-border); border-radius: var(--radius-md); padding: 1rem 1.25rem; }
   .kit { float: right; margin: 0 0 1rem 1.5rem; max-width: 18rem; background: var(--blue-soft); border: 1px solid var(--blue-border); border-radius: var(--radius-md); padding: .75rem 1rem; font-size: .9rem; }
   .kit strong { display: inline-flex; align-items: center; gap: .3rem; }
   .kit ul { margin: .4rem 0 0; padding-left: 1.1rem; }

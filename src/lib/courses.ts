@@ -163,10 +163,61 @@ export function planCoins(
   return { completion, missions: result };
 }
 
-// ---------- สิทธิ์ ----------
+// ---------- สิทธิ์และระดับรางวัล ----------
+// นโยบายเจ้าของ 14 ธ.ค. 2569: สมาชิกเล่นได้ทุกด่านโดยไม่ต้องซื้อสินค้า
+// ด่านที่ is_free = 1 (และหลักสูตร open) ทุกคนได้รางวัลเต็ม · ด่านอื่นได้รางวัลเต็มเมื่อมีสิทธิ์ (ซื้อสินค้า/grant/แอดมิน/ผู้ทดสอบ)
+// ไม่มีสิทธิ์ = รางวัลมาตรฐาน (สัดส่วนด้านล่าง) · ซื้อทีหลังได้ส่วนต่างย้อนหลัง (topup-) — ห้ามอธิบายเงื่อนไขนี้บนหน้าสาธารณะ
 
-/** ด่านเปิดให้ทุกคน: ด่านฟรี หรือหลักสูตรแบบ open (ไม่ต้องซื้อ) */
+/** สัดส่วนรางวัลมาตรฐานเทียบกับรางวัลเต็ม */
+export const STANDARD_XP_RATE = 0.5;
+export const STANDARD_COIN_RATE = 0.25;
+
+/** ด่านรางวัลเต็มสำหรับทุกคน: ด่านที่ตั้ง is_free หรือหลักสูตรแบบ open */
 export const isOpenLevel = (course: Course, level: Pick<Level, 'is_free'>) => course.kind === 'open' || !!level.is_free;
+
+/** ทุกด่านของหลักสูตรเป็นด่านรางวัลเต็มสำหรับทุกคน (ไม่ต้องถามสิทธิ์) */
+export const allLevelsOpen = (course: Course, levels: Pick<Level, 'is_free'>[]) => levels.every((l) => isOpenLevel(course, l));
+
+const scaled = (n: number, rate: number) => (n > 0 ? Math.max(1, Math.round(n * rate)) : 0);
+
+/** XP/เหรียญที่ได้จริงจากค่าเต็ม · full = รางวัลเต็ม · เหรียญคูณอัตราโหมด (เบต้า/open) ด้วย */
+export function rewardFor(course: Course, xp: number, coins: number, full: boolean): { xp: number; coins: number } {
+  const c = effectiveCoins(coins, course);
+  return full ? { xp, coins: c } : { xp: scaled(xp, STANDARD_XP_RATE), coins: scaled(c, STANDARD_COIN_RATE) };
+}
+
+/** ภารกิจนี้ได้รางวัลเต็มไหม — fullAccess = ผลของ hasPaidAccess (ส่งมาเพื่อไม่ต้องถามซ้ำ) */
+export const isFullLevel = (course: Course, level: Pick<Level, 'is_free'>, fullAccess: boolean) => fullAccess || isOpenLevel(course, level);
+
+/**
+ * ผู้มีสิทธิ์รางวัลเต็ม (เช่น ซื้อสินค้าหลังเล่นไปแล้ว): เติมส่วนต่างของภารกิจ/โบนัสจบที่เคยได้รางวัลมาตรฐาน
+ * บันทึกเป็น source_ref `<prefix>topup-mission:<id>` / `<prefix>topup-course:<id>` (INSERT OR IGNORE — เติมครั้งเดียว)
+ */
+export async function grantFullTopUp(db: D1Database, user: SessionUser, course: Course, levels: Level[], missions: Mission[]): Promise<number> {
+  const { prefix } = rewardMode(course);
+  const lvOpen = new Map(levels.map((l) => [l.id, isOpenLevel(course, l)]));
+  const targets = missions.filter((m) => !lvOpen.get(m.level_id));
+  if (!targets.length && allLevelsOpen(course, levels)) return 0;
+  const refs = [...targets.flatMap((m) => [`${prefix}mission:${m.id}`, `${prefix}topup-mission:${m.id}`]), `${prefix}course:${course.id}`, `${prefix}topup-course:${course.id}`];
+  const { results } = await db
+    .prepare(`SELECT source_ref, xp, coins FROM lms_rewards WHERE user_sub = ? AND source_ref IN (${refs.map(() => '?').join(',')})`)
+    .bind(user.id, ...refs)
+    .all<{ source_ref: string; xp: number; coins: number }>();
+  const got = new Map(results.map((r) => [r.source_ref, r]));
+  const stmts: D1PreparedStatement[] = [];
+  const topUp = (base: string, fullXp: number, fullCoins: number) => {
+    const have = got.get(`${prefix}${base}`);
+    if (!have || got.has(`${prefix}topup-${base}`)) return;
+    const full = rewardFor(course, fullXp, fullCoins, true);
+    const dx = Math.max(0, full.xp - have.xp);
+    const dc = Math.max(0, full.coins - have.coins);
+    if (dx || dc) stmts.push(db.prepare(`INSERT OR IGNORE INTO lms_rewards (user_sub, email, source_ref, xp, coins) VALUES (?, ?, ?, ?, ?)`).bind(user.id, user.email, `${prefix}topup-${base}`, dx, dc));
+  };
+  for (const m of targets) topUp(`mission:${m.id}`, m.xp, m.coins);
+  topUp(`course:${course.id}`, course.completion_xp, course.completion_coins);
+  if (stmts.length) await db.batch(stmts);
+  return stmts.length;
+}
 
 /** URL เดิม (บทความพื้นฐาน / Tutorial ที่ย้ายเข้า LMS) → ปลายทางใหม่ — ใช้ redirect 301 */
 export async function legacyTarget(db: D1Database, pathname: string): Promise<string | null> {
@@ -301,9 +352,8 @@ export async function submitAnswer(
   const { levels, missions } = await getCourseTree(db, course.id, access.admin);
   const level = levels.find((l) => l.id === mission.level_id);
   if (!level) return { ok: false, status: 404, error: 'ไม่พบด่านของภารกิจนี้' };
-  if (!isOpenLevel(course, level) && !(await hasPaidAccess(db, user, course))) {
-    return { ok: false, status: 403, error: 'ด่านนี้สำหรับเมกเกอร์ที่ซื้ออุปกรณ์ของแล็บนี้' };
-  }
+  // เล่นได้ทุกด่าน — ถามสิทธิ์รางวัลเต็มเฉพาะเมื่อหลักสูตรมีด่านที่ไม่ใช่ด่านรางวัลเต็มสำหรับทุกคน
+  const fullAccess = allLevelsOpen(course, levels) ? true : await hasPaidAccess(db, user, course);
 
   const passed = await getPassedMissionIds(db, user.id, course.id);
   const idx = missions.findIndex((m) => m.id === mission.id);
@@ -319,6 +369,7 @@ export async function submitAnswer(
   if (prev && !passed.has(prev.id)) return { ok: false, status: 409, error: `ต้องผ่านภารกิจ "${prev.title}" ก่อน` };
 
   const { mode, prefix } = rewardMode(course);
+  if (fullAccess && !allLevelsOpen(course, levels)) await grantFullTopUp(db, user, course, levels, missions);
   const upsert = db
     .prepare(
       `INSERT INTO lms_progress (user_sub, mission_id, status, attempts, passed_at, mode) VALUES (?1, ?2, ?3, 1, ?4, ?5)
@@ -340,13 +391,14 @@ export async function submitAnswer(
     .bind(user.id, missionRef, courseRef)
     .all<{ source_ref: string }>();
   const hadRef = new Set(had.map((r) => r.source_ref));
-  const coins = hadRef.has(missionRef) ? 0 : effectiveCoins(mission.coins, course);
-  const xpGain = hadRef.has(missionRef) ? 0 : mission.xp;
+  const earn = rewardFor(course, mission.xp, mission.coins, isFullLevel(course, level, fullAccess));
+  const coins = hadRef.has(missionRef) ? 0 : earn.coins;
+  const xpGain = hadRef.has(missionRef) ? 0 : earn.xp;
   const reward = (ref: string, xp: number, c: number) =>
     db
       .prepare(`INSERT OR IGNORE INTO lms_rewards (user_sub, email, source_ref, xp, coins) VALUES (?, ?, ?, ?, ?)`)
       .bind(user.id, user.email, `${prefix}${ref}`, xp, c);
-  const stmts = [upsert, reward(`mission:${mission.id}`, mission.xp, coins)];
+  const stmts = [upsert, reward(`mission:${mission.id}`, earn.xp, earn.coins)];
   // จบหลักสูตร = ทุกด่านมีภารกิจที่เผยแพร่แล้ว และผ่านครบทุกภารกิจ (นับรวมภารกิจนี้)
   // ด่านที่ยังไม่มีเนื้อหา → ยังไม่นับว่าจบ (กันได้โบนัสจบหลักสูตรจากด่านฟรีด่านเดียว)
   const published = missions.filter((m) => m.status === 'published');
@@ -354,8 +406,9 @@ export async function submitAnswer(
     levels.length > 0 &&
     levels.every((l) => published.some((m) => m.level_id === l.id)) &&
     published.every((m) => m.id === mission.id || passed.has(m.id));
-  const bonus = courseCompleted && !hadRef.has(courseRef) ? effectiveCoins(course.completion_coins, course) : 0;
-  if (courseCompleted) stmts.push(reward(`course:${course.id}`, course.completion_xp, bonus));
+  const bonusEarn = rewardFor(course, course.completion_xp, course.completion_coins, fullAccess);
+  const bonus = courseCompleted && !hadRef.has(courseRef) ? bonusEarn.coins : 0;
+  if (courseCompleted) stmts.push(reward(`course:${course.id}`, bonusEarn.xp, bonusEarn.coins));
   await db.batch(stmts);
   return { ok: true, passed: true, xp: xpGain, coins, courseCompleted, bonusCoins: bonus, nextHref };
 }

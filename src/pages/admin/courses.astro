@@ -36,7 +36,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       <section class="panel">
         <div class="eyebrow">LMS</div>
         <h1>แล็บ (หลักสูตร)</h1>
-        <p class="hint">แล็บ → ด่าน → ภารกิจ · ด่านที่ติ๊ก "ฟรี" สมาชิกทุกคนเล่นได้ ด่านอื่นต้องซื้อสินค้าใน products_json · ภารกิจที่มีเมกเกอร์แล้วลบไม่ได้ ให้เปลี่ยนเป็น draft · <a href="/courses/rules/" target="_blank">กติกาเหรียญ</a></p>
+        <p class="hint">แล็บ → ด่าน → ภารกิจ · สมาชิกเล่นได้ทุกด่าน · ด่านที่ติ๊ก "รางวัลเต็มทุกคน" ทุกคนได้ XP/เหรียญเต็ม · ด่านอื่นผู้ซื้อสินค้าใน products_json ได้เต็ม คนอื่นได้รางวัลมาตรฐาน (XP 50% เหรียญ 25%) ซื้อทีหลังได้ส่วนต่างย้อนหลัง — ห้ามเขียนเงื่อนไขนี้ในเนื้อหาสาธารณะ · ภารกิจที่มีเมกเกอร์แล้วลบไม่ได้ ให้เปลี่ยนเป็น draft · <a href="/courses/rules/" target="_blank">กติกาเหรียญ</a></p>
         <p class="hint">สถานะ: <b>draft</b> แอดมินดูตัวอย่าง (ไม่ได้เหรียญ) → <b>experiment</b> เฉพาะอีเมลผู้ทดสอบ (ได้เหรียญตามอัตราทดลอง) → <b>published</b> ทุกคน (เปลี่ยนเป็น published แล้วความคืบหน้าช่วงทดลองถูกย้ายไปเก็บเป็นประวัติ) · <b>coming_soon</b> แสดงในรายการแต่ยังเข้าไม่ได้</p>
         <div class="row">
           <label>เลือกแล็บ <select id="course-select"></select></label>
@@ -53,7 +53,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           <label>ชื่อแล็บ <input name="title" required /></label>
           <label>บอร์ด <input name="board" required /></label>
           <label>สถานะ <select name="status"><option>draft</option><option>experiment</option><option>coming_soon</option><option>published</option></select></label>
-          <label>ชนิด <select name="kind"><option value="product">product — ด่าน 1 ฟรี ด่านถัดไปผู้ซื้อ + เหรียญ</option><option value="open">open — เรียนฟรีทุกด่าน ได้ XP อย่างเดียว</option></select></label>
+          <label>ชนิด <select name="kind"><option value="product">product — เล่นได้ทุกด่าน + เหรียญ (ผู้ซื้อได้รางวัลเต็ม)</option><option value="open">open — เรียนฟรีทุกด่าน ได้ XP อย่างเดียว</option></select></label>
           <label>อัตราเหรียญช่วงทดลอง (0–1) <input name="experiment_coin_rate" type="number" min="0" max="1" step="0.05" /></label>
           <label>ลำดับ <input name="sort_order" type="number" min="0" /></label>
           <label>เหรียญพิชิตแล็บ <input name="completion_coins" type="number" min="0" max="300" /></label>
@@ -80,7 +80,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
             <div class="md-preview" hidden></div>
           </div>
           <div class="wide">
-            <span class="lbl">สินค้าที่ปลดล็อกแล็บ (ผู้ซื้อสินค้าเหล่านี้เล่นด่านถัดไปได้)</span>
+            <span class="lbl">สินค้าของแล็บ (ผู้ซื้อได้รางวัลเต็มทุกด่าน · แสดงเป็น "บอร์ดของแล็บนี้")</span>
             <div class="picker" data-picker="products_json"></div>
             <details><summary class="hint">แก้ JSON โดยตรง</summary><textarea name="products_json" rows="3" class="mono"></textarea></details>
           </div>
@@ -95,7 +95,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           <input type="hidden" name="id" />
           <label>ลำดับ <input name="order_index" type="number" min="1" required /></label>
           <label>ชื่อด่าน <input name="title" required /></label>
-          <label><input name="is_free" type="checkbox" /> ฟรีสำหรับสมาชิก</label>
+          <label><input name="is_free" type="checkbox" /> รางวัลเต็มทุกคน</label>
           <label class="wide">สรุป <input name="summary" /></label>
           <div class="wide actions"><button type="submit">บันทึกด่าน</button><button type="button" id="new-level">ล้างฟอร์ม (ด่านใหม่)</button></div>
         </form>
@@ -164,7 +164,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
 
       <section class="panel" id="testers-panel">
         <h2>ผู้ทดสอบ (สถานะ experiment)</h2>
-        <p class="hint">เฉพาะอีเมลในรายการนี้เห็นแล็บที่อยู่ในสถานะ experiment และเล่นได้ทุกด่านโดยไม่ต้องซื้อ — เหรียญที่ได้ = เหรียญปกติ × อัตราเหรียญช่วงทดลอง</p>
+        <p class="hint">เฉพาะอีเมลในรายการนี้เห็นแล็บที่อยู่ในสถานะ experiment และได้รางวัลเต็มทุกด่าน — เหรียญที่ได้ = เหรียญปกติ × อัตราเหรียญช่วงทดลอง</p>
         <div class="table-wrap"><table id="testers"><thead><tr><th>อีเมล</th><th>หมายเหตุ</th><th>โดย</th><th>เมื่อ</th><th></th></tr></thead><tbody></tbody></table></div>
         <form id="tester-form" class="grid">
           <label>อีเมลผู้ทดสอบ <input name="email" type="email" required /></label>
@@ -175,7 +175,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
 
       <section class="panel" id="grants-panel">
         <h2>ให้สิทธิ์รายอีเมล</h2>
-        <p class="hint">ผู้ที่ซื้อทางเว็บ pwdvisionworks.com หรือมีใบเสร็จ/ออเดอร์ใน piwd-os ด้วยอีเมลเดียวกับที่ล็อกอิน ได้สิทธิ์อัตโนมัติ — ใช้ส่วนนี้สำหรับผู้ซื้อหน้าร้าน/Shopee/TikTok หรือผู้ที่ใช้อีเมลอื่นตอนสั่งซื้อ</p>
+        <p class="hint">ผู้ที่ซื้อทางเว็บ pwdvisionworks.com หรือมีใบเสร็จ/ออเดอร์ใน piwd-os ด้วยอีเมลเดียวกับที่ล็อกอิน ได้รางวัลเต็มอัตโนมัติ — ใช้ส่วนนี้สำหรับผู้ซื้อหน้าร้าน/Shopee/TikTok หรือผู้ที่ใช้อีเมลอื่นตอนสั่งซื้อ</p>
         <div class="table-wrap"><table id="grants"><thead><tr><th>อีเมล</th><th>หมายเหตุ</th><th>โดย</th><th>เมื่อ</th><th></th></tr></thead><tbody></tbody></table></div>
         <form id="grant-form" class="grid">
           <label>อีเมลที่ใช้ล็อกอิน <input name="email" type="email" required /></label>
@@ -270,7 +270,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         }));
         const levels = data.levels.filter((l) => l.course_id === courseId);
         $('#levels').replaceChildren(...levels.map((l) => {
-          const b = el('button', `${l.order_index}. ${l.title}${l.is_free ? ' · ฟรี' : ''}`) as HTMLButtonElement;
+          const b = el('button', `${l.order_index}. ${l.title}${l.is_free ? ' · รางวัลเต็มทุกคน' : ''}`) as HTMLButtonElement;
           b.type = 'button'; b.className = 'chip'; b.onclick = () => fill(levelForm, l);
           return b;
         }));

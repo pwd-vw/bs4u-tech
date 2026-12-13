@@ -3,7 +3,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { env } from 'cloudflare:workers';
 import { getSessionUser } from '../../../lib/adminAuth';
 import {
-  courseAccess, effectiveCoins, getCourse, isOpenLevel, getCourseTree, getPassedMissionIds, hasPaidAccess, parseJsonArray, productHref, rewardMode, type ProductRef,
+  allLevelsOpen, courseAccess, getCourse, getCourseTree, getPassedMissionIds, grantFullTopUp, hasPaidAccess, isFullLevel, parseJsonArray, productHref, rewardFor, rewardMode, type ProductRef,
 } from '../../../lib/courses';
 import { renderMarkdown } from '../../../lib/content';
 import PostGrid from '../../../components/PostGrid.astro';
@@ -22,15 +22,18 @@ const admin = access.admin;
 const { rate } = rewardMode(course);
 const { levels, missions } = await getCourseTree(env.DB, course.id, admin);
 const passed = user ? await getPassedMissionIds(env.DB, user.id, course.id) : new Set<number>();
-const paid = await hasPaidAccess(env.DB, user, course);
+// เล่นได้ทุกด่าน · รางวัลที่แสดง = ของผู้ชมคนนี้ (ยังไม่ล็อกอิน = ค่าสูงสุด)
+const allOpen = allLevelsOpen(course, levels);
+const paid = allOpen || !user ? true : await hasPaidAccess(env.DB, user, course);
+// รางวัลเต็มขึ้นกับบอร์ดของแล็บนี้เท่านั้น (products_json ของแล็บ) — ซื้อบอร์ดแล็บอื่นไม่นับ
+const owner = !!user && !allOpen && paid;
+if (user && paid && !allOpen) await grantFullTopUp(env.DB, user, course, levels, missions);
 const products = parseJsonArray<ProductRef>(course.products_json).filter((p) => p && typeof p.slug === 'string' && typeof p.name === 'string');
 if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
 const posts = await listPosts(env.DB, { courseId: course.id, limit: 6 });
 const needTerms = user ? !(await env.DB.prepare(`SELECT 1 ok FROM lms_ugc_terms WHERE user_sub = ?`).bind(user.id).first()) : false;
 // ภารกิจถัดไปที่ควรทำ = ภารกิจแรกที่ยังไม่ผ่าน
 const nextMission = missions.find((m) => !passed.has(m.id));
-// กล่อง "ปลดล็อก" แสดงครั้งเดียวที่ด่านล็อกด่านแรก
-const firstLockedId = paid ? null : levels.find((l) => !isOpenLevel(course, l))?.id ?? null;
 const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent(`https://www.bs4u-tech.com/courses/${course.slug}/`)}`;
 // แผนที่ด่าน: สีประจำบอร์ด · วงแหวนความคืบหน้า · ภารกิจสุดท้ายของแต่ละด่าน = บอส (เหรียญ ×2 ตาม planCoins)
 const accent = accentFor(course.slug);
@@ -40,8 +43,11 @@ const doneAll = missions.filter((m) => passed.has(m.id)).length;
 const pct = total ? doneAll / total : 0;
 const RING = 2 * Math.PI * 30;
 const completed = !!user && total > 0 && doneAll === total;
-const totalXp = missions.reduce((a, m) => a + m.xp, 0) + (course.completion_xp ?? 0);
-const totalCoins = course.kind === 'open' ? 0 : missions.reduce((a, m) => a + effectiveCoins(m.coins, course), 0) + effectiveCoins(course.completion_coins, course);
+const levelById = new Map(levels.map((l) => [l.id, l]));
+const earnOf = (m: (typeof missions)[number]) => rewardFor(course, m.xp, m.coins, isFullLevel(course, levelById.get(m.level_id)!, paid));
+const bonusEarn = rewardFor(course, course.completion_xp ?? 0, course.completion_coins, paid);
+const totalXp = missions.reduce((a, m) => a + earnOf(m).xp, 0) + bonusEarn.xp;
+const totalCoins = course.kind === 'open' ? 0 : missions.reduce((a, m) => a + earnOf(m).coins, 0) + bonusEarn.coins;
 const bossIds = new Set(levels.map((l) => missions.filter((m) => m.level_id === l.id).at(-1)?.id).filter((x): x is number => !!x));
 ---
 <BaseLayout title={course.title} description={course.summary ?? `แล็บ ${course.board}`}>
@@ -89,21 +95,36 @@ const bossIds = new Set(levels.map((l) => missions.filter((m) => m.level_id === 
 
   {course.description_md && <div class="prose" set:html={renderMarkdown(course.description_md)} />}
 
-  {!user && <p class="login-hint">ด่าน 1 เล่นฟรีสำหรับสมาชิก — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อผ่านเช็กพอยต์ เก็บความคืบหน้าและเหรียญ</p>}
+  {!user && <p class="login-hint">เล่นได้ทุกด่านสำหรับสมาชิก — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อผ่านเช็กพอยต์ เก็บความคืบหน้า XP และเหรียญ</p>}
+
+  {products.length > 0 && (
+    <aside class:list={['lab-kit', { owned: owner }]} style={accentStyle}>
+      {owner ? (
+        <strong><Icon name="check" size={16} stroke={3} /> คุณมีบอร์ดของแล็บนี้แล้ว — ได้รับ XP และเหรียญเต็มทุกด่าน</strong>
+      ) : allOpen ? (
+        <strong><Icon name="wrench" size={16} /> บอร์ดของแล็บนี้</strong>
+      ) : (
+        <strong><Icon name="coins" size={16} /> รับ XP และเหรียญเต็มทุกด่าน เมื่อซื้อบอร์ดของแล็บนี้จากร้านของเรา</strong>
+      )}
+      <ul>{products.map((p) => <li><a href={productHref(p.slug)} rel="noopener">{p.name}</a></li>)}</ul>
+      {!owner && !allOpen && (
+        <p class="muted small">ซื้อแล้วเข้าสู่ระบบด้วยอีเมลเดียวกับที่สั่งซื้อ ระบบปรับเป็นรางวัลเต็มให้อัตโนมัติ — รวมภารกิจที่ผ่านไปแล้วด้วย · ซื้อหน้าร้าน ทาง Shopee/TikTok หรือใช้อีเมลอื่นตอนสั่งซื้อ แจ้งเลขที่คำสั่งซื้อกับทีมงานได้</p>
+      )}
+    </aside>
+  )}
 
   <SectionHead icon="map" eyebrow="Quest map" title="แผนที่ด่าน" />
   <ol class="levels" style={accentStyle}>
     {levels.map((l, li) => {
       const items = missions.filter((m) => m.level_id === l.id);
-      const open = isOpenLevel(course, l) || paid;
       const done = items.filter((m) => passed.has(m.id)).length;
       const clear = items.length > 0 && done === items.length;
       return (
-        <li class:list={['level', { locked: !open, clear }]}>
+        <li class:list={['level', { clear }]}>
           <header>
-            <span class="medal" aria-hidden="true">{clear ? <Icon name="check" size={20} stroke={3} /> : !open ? <Icon name="lock" size={18} /> : li + 1}</span>
+            <span class="medal" aria-hidden="true">{clear ? <Icon name="check" size={20} stroke={3} /> : li + 1}</span>
             <h2>{l.title}</h2>
-            <span class="tag">{course.kind === 'open' ? 'เล่นฟรี' : l.is_free ? 'เล่นฟรีสำหรับสมาชิก' : open ? 'ปลดล็อกแล้ว' : 'สำหรับผู้ซื้อสินค้า'}</span>
+            {course.kind === 'open' ? <span class="tag">เล่นฟรี</span> : l.is_free && !allOpen ? <span class="tag">ทุกคนได้รางวัลเต็ม</span> : null}
             {items.length > 0 && user && <span class="count">{done}/{items.length}</span>}
           </header>
           {l.summary && <p class="muted lv-sum">{l.summary}</p>}
@@ -113,41 +134,30 @@ const bossIds = new Set(levels.map((l) => missions.filter((m) => m.level_id === 
             <ol class="trail">
               {items.map((m) => {
                 const ok = passed.has(m.id);
-                const cur = !!user && open && nextMission?.id === m.id;
+                const cur = !!user && nextMission?.id === m.id;
                 const boss = bossIds.has(m.id) && items.length > 1;
-                const c = effectiveCoins(m.coins, course);
+                const { xp: x, coins: c } = earnOf(m);
                 const inner = (
                   <>
-                    <span class="dot" aria-hidden="true">{ok ? <Icon name="check" size={16} stroke={3} /> : !open ? <Icon name="lock" size={14} /> : boss ? <Icon name="star" size={16} /> : <Icon name="play" size={12} />}</span>
+                    <span class="dot" aria-hidden="true">{ok ? <Icon name="check" size={16} stroke={3} /> : boss ? <Icon name="star" size={16} /> : <Icon name="play" size={12} />}</span>
                     <span class="node-text">
                       <span class="node-title">{m.title}{boss && <span class="boss-tag">บอส</span>}{m.status !== 'published' && <span class="tag">draft</span>}</span>
-                      <span class="reward"><span class="r-xp">+{m.xp} XP</span>{c > 0 && <span class="r-coin">+{c} เหรียญ</span>}{cur && <span class="r-cur">เล่นต่อที่นี่</span>}</span>
+                      <span class="reward"><span class="r-xp">+{x} XP</span>{c > 0 && <span class="r-coin">+{c} เหรียญ</span>}{cur && <span class="r-cur">เล่นต่อที่นี่</span>}</span>
                     </span>
                   </>
                 );
-                return <li class:list={['node', { passed: ok, current: cur, boss }]}>{open ? <a href={`/courses/${course.slug}/${m.slug}/`} aria-current={cur ? 'step' : undefined}>{inner}</a> : <span class="node-in">{inner}</span>}</li>;
+                return <li class:list={['node', { passed: ok, current: cur, boss }]}><a href={`/courses/${course.slug}/${m.slug}/`} aria-current={cur ? 'step' : undefined}>{inner}</a></li>;
               })}
             </ol>
-          )}
-          {l.id === firstLockedId && (
-            <div class="unlock">
-              <strong><Icon name="lock" size={16} /> ปลดล็อกด่านนี้:</strong> ซื้ออุปกรณ์ของแล็บนี้ แล้วเข้าสู่ระบบด้วยอีเมลเดียวกับที่ใช้สั่งซื้อ — ระบบตรวจจากประวัติการซื้อให้อัตโนมัติ
-              {products.length > 0 && (
-                <ul>
-                  {products.map((p) => <li><a href={productHref(p.slug)} rel="noopener">{p.name}</a></li>)}
-                </ul>
-              )}
-              <p class="muted small">ซื้อหน้าร้าน ทาง Shopee/TikTok หรือใช้อีเมลอื่นตอนสั่งซื้อ? แจ้งเลขที่คำสั่งซื้อและอีเมลที่ใช้ล็อกอินกับร้าน เราเปิดสิทธิ์ให้</p>
-            </div>
           )}
         </li>
       );
     })}
   </ol>
   {course.kind === 'open' ? (
-    <p class="muted small">แล็บนี้เล่นฟรีทุกด่าน ได้ XP เมื่ออ่านจบ/ผ่านเช็กพอยต์ (ไม่มีเหรียญ) · พิชิตแล็บรับ +{course.completion_xp} XP · เล่นซ้ำได้ตลอด</p>
+    <p class="muted small">แล็บนี้เล่นฟรีทุกด่าน ได้ XP เมื่ออ่านจบ/ผ่านเช็กพอยต์ (ไม่มีเหรียญ) · พิชิตแล็บรับ +{bonusEarn.xp} XP · เล่นซ้ำได้ตลอด</p>
   ) : (
-    <p class="muted small">พิชิตแล็บรับโบนัส +{effectiveCoins(course.completion_coins, course)} เหรียญ · ภารกิจบอสท้ายด่านได้เหรียญ 2 เท่า · <a href="/courses/rules/">กติกาเหรียญ</a> · เล่นซ้ำได้ตลอด แต่ได้เหรียญเฉพาะครั้งแรกที่ผ่าน</p>
+    <p class="muted small">พิชิตแล็บรับโบนัส +{bonusEarn.coins} เหรียญ · ภารกิจบอสท้ายด่านได้เหรียญ 2 เท่า · <a href="/courses/rules/">กติกาเหรียญ</a> · เล่นซ้ำได้ตลอด แต่ได้เหรียญเฉพาะครั้งแรกที่ผ่าน</p>
   )}
   <section class="showcase">
     <SectionHead icon="image" title="โชว์ผลงานจากเมกเกอร์" />
@@ -208,11 +218,9 @@ const bossIds = new Set(levels.map((l) => missions.filter((m) => m.level_id === 
 
   .levels { --accent: var(--blue); list-style: none; padding: 0; display: grid; gap: 1rem; max-width: 60rem; }
   .level { position: relative; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; background: #fff; }
-  .level.locked { background: var(--surface-alt); }
   .level.clear { border-color: color-mix(in srgb, var(--accent) 40%, #fff); }
   .level header { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
   .medal { display: inline-flex; align-items: center; justify-content: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; flex: none; background: var(--accent); color: #fff; font-weight: 700; font-size: 1.05rem; box-shadow: 0 0 0 4px var(--accent-soft); }
-  .level.locked .medal { background: #9aa4b2; box-shadow: 0 0 0 4px #eef0f3; }
   .level h2 { font-size: 1.15rem; margin: 0; }
   .tag { font-size: .75rem; border: 1px solid var(--border-strong); border-radius: 999px; padding: .1rem .5rem; color: var(--text-secondary); background: #fff; }
   .count { margin-left: auto; font-size: .85rem; font-weight: 700; color: var(--accent); }
@@ -225,7 +233,7 @@ const bossIds = new Set(levels.map((l) => missions.filter((m) => m.level_id === 
   .node:last-child::before { bottom: 50%; }
   .node:only-child::before { display: none; }
   .node.passed::before { border-left: 2px solid var(--accent); }
-  .node a, .node-in { display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem; margin-left: -1.95rem; border-radius: var(--radius-md); color: var(--text); }
+  .node a { display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem; margin-left: -1.95rem; border-radius: var(--radius-md); color: var(--text); }
   .node a:hover { background: var(--accent-soft); text-decoration: none; }
   .dot { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; flex: none; margin-left: -.9rem; border-radius: 50%; background: #fff; border: 2px solid #cdd5e0; color: #8a94a6; }
   .node.passed .dot { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -243,11 +251,12 @@ const bossIds = new Set(levels.map((l) => missions.filter((m) => m.level_id === 
   .r-xp { background: #f3efff; color: var(--xp); }
   .r-coin { background: #fff4d6; color: #92400e; }
   .r-cur { background: var(--accent); color: #fff; }
-  .level.locked .node-in { color: var(--text-secondary); }
 
-  .unlock { margin-top: .75rem; background: var(--white); border: 1px dashed var(--blue-border); border-radius: var(--radius-md); padding: .75rem 1rem; }
-  .unlock strong { display: inline-flex; align-items: center; gap: .3rem; }
-  .unlock ul { margin: .4rem 0; }
+  .lab-kit { margin: 0 0 1.25rem; padding: .75rem 1rem; border: 1px solid var(--blue-border); border-left: 4px solid var(--accent); border-radius: var(--radius-md); background: var(--white); }
+  .lab-kit strong { display: inline-flex; align-items: center; gap: .35rem; color: var(--accent); }
+  .lab-kit.owned strong { color: var(--green, #15803d); }
+  .lab-kit p { margin: .4rem 0 0; }
+  .lab-kit ul { margin: .35rem 0 0; padding-left: 1.25rem; display: flex; flex-wrap: wrap; gap: .2rem 1.75rem; }
   .muted { color: var(--text-secondary); }
   .small { font-size: .85rem; }
   .restart { margin-top: .5rem; }
