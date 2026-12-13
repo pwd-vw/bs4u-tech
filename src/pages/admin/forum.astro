@@ -1,0 +1,118 @@
+---
+import '../../styles/theme.css';
+import { getSessionUser, isCmsAdmin } from '../../lib/adminAuth';
+import { FORUM_CATEGORIES } from '../../lib/forum';
+import { env } from 'cloudflare:workers';
+export const prerender = false;
+
+const user = await getSessionUser(Astro.request, env);
+if (!user) return Astro.redirect('https://auth.bs4u-tech.com/login?redirect=' + encodeURIComponent(Astro.url.href));
+if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
+const cats = Object.fromEntries(Object.entries(FORUM_CATEGORIES).map(([k, c]) => [k, c.short]));
+---
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Forum Admin | BS4U Tech</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a href="/" class="brand">BS4U Tech <span class="admin-tag">ADMIN</span></a>
+      <nav class="admin-nav">
+        <a href="/admin/content/">Content</a>
+        <a href="/admin/courses/">Labs</a>
+        <a href="/admin/posts/">Posts</a>
+        <a href="/admin/forum/" aria-current="page">Forum</a>
+        <a href="/admin/stories/">Stories</a>
+        <a href="/admin/media/">Media</a>
+      </nav>
+      <span class="who">{user.name || user.email}</span>
+    </header>
+    <main class="container">
+      <section class="panel">
+        <h1>กระดานถาม-ตอบ</h1>
+        <p class="hint">"รอทีมงานตอบ" = กระทู้ที่ยังไม่มีทีมงานตอบและยังไม่ได้เลือกคำตอบ (เก่าสุดก่อน) — ตอบในหน้ากระทู้ด้วยบัญชีแอดมิน คำตอบจะมีป้าย "ทีมงาน" · ถูกรายงานครบ 3 คนระบบซ่อนอัตโนมัติ ตรวจที่แท็บ "ถูกระงับ" · คืนโพสต์แล้วล้างรายงาน · ปักหมุด/ปิดรับคำตอบทำได้ที่หน้ากระทู้หรือที่นี่</p>
+        <div class="row">
+          <button type="button" data-filter="waiting">รอทีมงานตอบ</button>
+          <button type="button" data-filter="reported">ถูกรายงาน</button>
+          <button type="button" data-filter="hidden">ถูกระงับ</button>
+          <button type="button" data-filter="all">ทั้งหมด</button>
+          <a href="/forum/" target="_blank" class="open">เปิดกระดาน ↗</a>
+        </div>
+        <div id="list"></div>
+      </section>
+    </main>
+    <script define:vars={{ cats }}>
+      const list = document.getElementById('list');
+      const el = (tag, text = '', cls = '') => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
+      let filter = new URLSearchParams(location.search).get('filter') || 'waiting';
+      const call = async (body) => {
+        const r = await fetch('/api/admin/forum', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (!r.ok) { alert((await r.json().catch(() => ({}))).error || 'ไม่สำเร็จ'); return false; }
+        return true;
+      };
+      const btn = (text, fn) => { const b = el('button', text); b.type = 'button'; b.onclick = fn; return b; };
+      function card(p, target) {
+        const c = el('article', '', `post ${p.status}`);
+        const a = document.createElement('a');
+        a.href = target === 'topic' ? `/forum/${p.id}/` : `/forum/${p.topic_id}/#r${p.id}`;
+        a.target = '_blank';
+        a.textContent = target === 'topic' ? `#${p.id} ${p.title}` : `คำตอบ #${p.id} ใน “${p.topic_title}”`;
+        const flags = target === 'topic' ? [cats[p.category] || p.category, `${p.reply_count} คำตอบ`, p.team_replied ? 'ทีมงานตอบแล้ว' : 'ทีมงานยังไม่ตอบ', p.solved_reply_id ? 'แก้แล้ว' : '', p.is_pinned ? 'ปักหมุด' : '', p.is_locked ? 'ปิดรับคำตอบ' : ''].filter(Boolean).join(' · ') : '';
+        c.append(a, el('p', `${p.author_name} · ${p.created_at} UTC · รายงาน ${p.report_count}${flags ? ' · ' + flags : ''}`, 'meta'));
+        if (p.reasons) c.append(el('p', `เหตุผลที่ถูกรายงาน: ${p.reasons}`, 'reasons'));
+        if (p.status === 'hidden') c.append(el('p', `ระงับโดย ${p.hidden_by}: ${p.hidden_reason ?? ''}`, 'reasons'));
+        c.append(el('p', p.body, 'body'));
+        const act = el('div', '', 'act');
+        const run = (action, reason) => async () => { if (await call({ target, id: p.id, action, reason })) load(); };
+        if (p.status === 'hidden') act.append(btn('คืนโพสต์', run('restore')));
+        else act.append(btn('ระงับ', async () => { const r = prompt('เหตุผลที่ระงับ (เจ้าของโพสต์จะเห็น)'); if (r !== null) await run('hide', r)(); }));
+        if (target === 'topic') {
+          act.append(btn(p.is_pinned ? 'เลิกปักหมุด' : 'ปักหมุด', run(p.is_pinned ? 'unpin' : 'pin')));
+          act.append(btn(p.is_locked ? 'เปิดรับคำตอบ' : 'ปิดรับคำตอบ', run(p.is_locked ? 'unlock' : 'lock')));
+        }
+        c.append(act);
+        return c;
+      }
+      async function load() {
+        document.querySelectorAll('[data-filter]').forEach((b) => b.classList.toggle('on', b.dataset.filter === filter));
+        const res = await fetch(`/api/admin/forum?filter=${filter}`);
+        if (res.status === 401) { location.href = 'https://auth.bs4u-tech.com/login?redirect=' + encodeURIComponent(location.href); return; }
+        const { topics, replies } = await res.json();
+        const nodes = [...topics.map((p) => card(p, 'topic')), ...replies.map((p) => card(p, 'reply'))];
+        list.replaceChildren(...nodes);
+        if (!nodes.length) list.append(el('p', 'ไม่มีรายการ', 'hint'));
+      }
+      document.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.filter; load(); }));
+      load();
+    </script>
+    <style is:global>
+      body { margin: 0; background: var(--surface-alt); color: var(--text); font-family: var(--font-ui); line-height: 1.6; }
+      .topbar { display: flex; align-items: center; gap: 1.5rem; padding: .9rem 1.5rem; background: var(--white); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+      .brand { font-weight: 700; color: inherit; text-decoration: none; }
+      .admin-tag { font-size: .8rem; color: var(--amber); border: 1px solid var(--amber); border-radius: var(--radius-sm); padding: 0 .4rem; }
+      .admin-nav { display: flex; gap: 1rem; }
+      .admin-nav a { color: var(--text-secondary); font-size: .9rem; }
+      .admin-nav a[aria-current] { color: var(--blue); font-weight: 600; }
+      .who { margin-left: auto; font-size: .85rem; color: var(--text-secondary); }
+      .container { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+      .panel { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem 1.5rem; }
+      .hint { font-size: .85rem; color: var(--text-secondary); }
+      .row { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; align-items: center; }
+      .open { margin-left: auto; font-size: .85rem; }
+      button { font: inherit; font-size: .85rem; padding: .4rem .9rem; border-radius: var(--radius-sm); border: 1px solid var(--blue-border); background: var(--blue-soft); color: var(--blue); cursor: pointer; }
+      button.on { background: var(--blue); color: #fff; }
+      .post { border: 1px solid var(--border); border-radius: var(--radius-md); padding: .75rem 1rem; margin-bottom: .75rem; }
+      .post a { font-weight: 600; }
+      .post.hidden { background: #fff7f7; border-color: #f3b3ae; }
+      .meta, .reasons { font-size: .8rem; color: var(--text-secondary); margin: .2rem 0; }
+      .reasons { color: var(--red); }
+      .body { white-space: pre-wrap; font-size: .9rem; margin: .4rem 0; }
+      .act { margin-top: .5rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+    </style>
+  </body>
+</html>

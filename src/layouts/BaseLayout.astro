@@ -26,11 +26,12 @@ const NAV = [
   { href: '/courses/', label: 'แล็บ', icon: 'flask' },
   { href: '/showcase/', label: 'โชว์ผลงาน', icon: 'image' },
   { href: '/learners/', label: 'ทำเนียบเมกเกอร์', icon: 'trophy' },
+  { href: '/forum/', label: 'ถาม-ตอบ', icon: 'message' },
   { href: '/tutorials/', label: 'คู่มือ', icon: 'book' },
 ] as const;
 // ไอคอนเมนู + ทรงเม็ดยา: CSS เฉพาะ www (ไม่แตะ ecoNav ที่ใช้ร่วม 3 ระบบ) — เลือกลิงก์ตาม href
-// แถบเมนูล่างบนมือถือ (≤720px) — 4 เมนูหลัก + บัตรเมกเกอร์ของฉัน
-const BOTTOM = [...NAV.map((n) => ({ href: n.href, label: n.label === 'ทำเนียบเมกเกอร์' ? 'ทำเนียบ' : n.label, icon: n.icon })), { href: '/me/', label: 'บัตรของฉัน', icon: 'user' as const }];
+// แถบเมนูล่างบนมือถือ (≤720px) — 4 เมนูหลัก (ไม่รวมคู่มือ ซึ่งยังอยู่ในเมนูบน) + บัตรเมกเกอร์ของฉัน
+const BOTTOM = [...NAV.filter((n) => n.href !== '/tutorials/').map((n) => ({ href: n.href, label: n.label === 'ทำเนียบเมกเกอร์' ? 'ทำเนียบ' : n.label, icon: n.icon })), { href: '/me/', label: 'บัตรของฉัน', icon: 'user' as const }];
 const navIconCss = NAV.map((n) => `.eco-local a[href="${n.href}"]::before{-webkit-mask-image:${iconMask(n.icon)};mask-image:${iconMask(n.icon)}}`).join('');
 // สถานะผู้ใช้เติมฝั่ง client (บางหน้าเป็น prerender) — ค่าเริ่มต้นเป็นปุ่มเข้าสู่ระบบ ใช้ได้แม้ไม่มี JS
 const navHtml = renderEcoNav({

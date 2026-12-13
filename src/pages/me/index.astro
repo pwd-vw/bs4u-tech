@@ -8,6 +8,7 @@ import MakerCard from '../../components/MakerCard.astro';
 import SectionHead from '../../components/SectionHead.astro';
 import Icon from '../../components/Icon.astro';
 import SurveyInvite from '../../components/SurveyInvite.astro';
+import { unreadCount } from '../../lib/forum';
 export const prerender = false;
 
 // โปรไฟล์ผู้เรียนของฉัน — ตั้งชื่อที่แสดง แนะนำตัว เปิด/ซ่อนโปรไฟล์ และดูโพสต์ทั้งหมด (รวมที่ถูกระงับพร้อมเหตุผล)
@@ -19,6 +20,7 @@ const { results: posts } = await env.DB
   .prepare(`SELECT id, title, kind, status, hidden_reason, is_featured, like_count, created_at FROM lms_posts WHERE user_sub = ? AND status != 'deleted' ORDER BY id DESC LIMIT 100`)
   .bind(user.id)
   .all<{ id: number; title: string; kind: keyof typeof POST_KINDS; status: string; hidden_reason: string | null; is_featured: number; like_count: number; created_at: string }>();
+const forumUnread = await unreadCount(env.DB, user.id);
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
 <BaseLayout title="บัตรเมกเกอร์ของฉัน" description="ตั้งค่าบัตรเมกเกอร์">
@@ -37,6 +39,7 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
   </form>
     </div>
   </div>
+  {forumUnread > 0 && <p class="forum-new"><Icon name="message" size={16} /> มีคำตอบใหม่ใน {forumUnread} กระทู้ที่คุณตั้งหรือเคยตอบ — <a href="/forum/?f=mine">ดูในกระดานถาม-ตอบ</a></p>}
   <SurveyInvite ref="www-me" />
   <SectionHead icon="message" title="โพสต์ของฉัน" />
   {posts.length === 0 ? <p class="muted">ยังไม่มีโพสต์ — แชร์ผลการทดลองได้จากหน้าภารกิจ</p> : (
@@ -84,4 +87,6 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
   .mine th, .mine td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border); }
   .muted { color: var(--text-secondary); }
   .warn { color: var(--red); }
+  .forum-new { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0 0 1.25rem; padding: .7rem 1rem; border-radius: var(--radius-md); background: var(--blue-soft); border: 1px solid var(--blue-border); font-weight: 600; }
+  .forum-new :global(svg) { color: var(--blue); }
 </style>

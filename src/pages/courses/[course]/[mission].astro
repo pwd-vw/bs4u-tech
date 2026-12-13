@@ -162,6 +162,7 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
       </>
     )}
 
+    <p class="ask"><Icon name="message" size={15} /> ติดภารกิจนี้หรือสงสัยเรื่อง XP/เหรียญ? <a href="/forum/new/?c=game">ถามในกระดานถาม-ตอบ</a> · <a href="/forum/?c=game">ดูคำถามที่มีคนถามแล้ว</a></p>
     <nav class="pn">
       {prev ? <a href={`${courseHref}${prev.slug}/`}>← {prev.title}</a> : <span></span>}
       <a href={courseHref} class="pn-map"><Icon name="map" size={16} /> แผนที่ด่าน</a>
@@ -350,6 +351,8 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
   .win-kicker { display: flex; justify-content: center; align-items: center; gap: .35rem; margin: .25rem 0 0; color: #92400e; font-weight: 700; }
   .win h2 { margin: .2rem 0 .4rem; font-size: 1.3rem; }
   .win-actions { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; }
+  .ask { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: 1.5rem 0 0; font-size: .88rem; color: var(--text-secondary); }
+  .ask :global(svg) { color: var(--blue); }
   .win-survey { margin: .9rem 0 0; font-size: .88rem; color: var(--text-secondary); }
   .cp-survey { margin-top: .9rem; padding: .8rem 1rem; border: 1px solid #f0c75e; border-radius: 14px; background: #fffbeb; }
   .cp-survey[hidden] { display: none; }

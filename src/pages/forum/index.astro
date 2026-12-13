@@ -1,0 +1,152 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { getSessionUser } from '../../lib/adminAuth';
+import { FORUM_CATEGORIES, fmtWhen, forumLogin, isCategory, listTopics, unreadCount, type TopicFilter } from '../../lib/forum';
+import PageHead from '../../components/PageHead.astro';
+import Icon from '../../components/Icon.astro';
+export const prerender = false;
+
+// กระดานถาม-ตอบสมาชิก — ?c=<หมวด> ?f=unanswered|solved|mine ?q=<คำค้น> ?page=
+const user = await getSessionUser(Astro.request, env);
+const sp = Astro.url.searchParams;
+const category = isCategory(sp.get('c')) ? (sp.get('c') as keyof typeof FORUM_CATEGORIES) : undefined;
+const filter = (['unanswered', 'solved', 'mine'] as const).find((f) => f === sp.get('f')) as TopicFilter | undefined;
+const q = (sp.get('q') ?? '').trim().slice(0, 80);
+const page = Math.max(1, Number(sp.get('page')) || 1);
+const { topics, hasMore } = user ? await listTopics(env.DB, user, { category, filter, q, page }) : { topics: [], hasMore: false };
+const unread = user ? await unreadCount(env.DB, user.id) : 0;
+const qs = (o: Record<string, string | number | undefined>) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(o)) if (v) p.set(k, String(v));
+  const s = p.toString();
+  return `/forum/${s ? `?${s}` : ''}`;
+};
+const cur = { c: category, f: filter, q: q || undefined };
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+---
+<BaseLayout title="กระดานถาม-ตอบ" description="กระดานถาม-ตอบสำหรับสมาชิกแล็บเมกเกอร์ — เกม ด่าน เหรียญ XP และการสั่งซื้อ">
+  <PageHead icon="message" title="กระดานถาม-ตอบ" mascot>
+    <p class="page-head-intro">ถาม แลกเปลี่ยน และช่วยกันตอบ เรื่องการเล่นด่าน เหรียญ XP และการสั่งซื้อ — ทีมงานแวะตอบเป็นประจำ (ป้าย <span class="team-badge">ทีมงาน</span>)</p>
+  </PageHead>
+
+  {!user ? (
+    <section class="gate">
+      <p><strong><Icon name="lock" size={16} /> กระดานนี้สำหรับสมาชิก</strong></p>
+      <p>เข้าสู่ระบบเพื่ออ่านและตั้งคำถาม หัวข้อที่คุยกันบ่อย:</p>
+      <ul class="cat-list">
+        {Object.entries(FORUM_CATEGORIES).map(([, c]) => <li><Icon name={c.icon} size={16} /> <strong>{c.label}</strong> — {c.hint}</li>)}
+      </ul>
+      <p><a class="btn" href={forumLogin('/forum/')}>เข้าสู่ระบบ</a></p>
+    </section>
+  ) : (
+    <>
+      <div class="bar">
+        <form class="search" method="get" action="/forum/" role="search">
+          {category && <input type="hidden" name="c" value={category} />}
+          <input type="search" name="q" value={q} placeholder="ค้นหากระทู้ เช่น เหรียญหมดอายุ" maxlength="80" aria-label="ค้นหากระทู้" />
+          <button type="submit" class="btn btn-ghost">ค้นหา</button>
+        </form>
+        <a class="btn" href={`/forum/new/${category ? `?c=${category}` : ''}`}><Icon name="message" size={16} /> ตั้งคำถาม</a>
+      </div>
+
+      <nav class="chips" aria-label="หมวด">
+        <a href={qs({ f: filter, q: q || undefined })} aria-current={!category ? 'page' : undefined}>ทุกหมวด</a>
+        {Object.entries(FORUM_CATEGORIES).map(([k, c]) => (
+          <a href={qs({ ...cur, c: k, page: undefined })} aria-current={category === k ? 'page' : undefined}><Icon name={c.icon} size={14} /> {c.short}</a>
+        ))}
+      </nav>
+      <nav class="chips sub" aria-label="ตัวกรอง">
+        <a href={qs({ c: category, q: q || undefined })} aria-current={!filter ? 'page' : undefined}>ล่าสุด</a>
+        <a href={qs({ c: category, f: 'unanswered', q: q || undefined })} aria-current={filter === 'unanswered' ? 'page' : undefined}>ยังไม่มีคนตอบ</a>
+        <a href={qs({ c: category, f: 'solved', q: q || undefined })} aria-current={filter === 'solved' ? 'page' : undefined}>แก้ปัญหาแล้ว</a>
+        <a href={qs({ c: category, f: 'mine', q: q || undefined })} aria-current={filter === 'mine' ? 'page' : undefined}>
+          กระทู้ของฉัน{unread > 0 && <span class="new-count">{unread} ใหม่</span>}
+        </a>
+      </nav>
+      {category && <p class="muted small">{FORUM_CATEGORIES[category].hint}</p>}
+      {category === 'orders' && (
+        <p class="note"><Icon name="shield" size={15} /> ห้ามโพสต์เลขคำสั่งซื้อ ที่อยู่ เบอร์โทร หรืออีเมล — เรื่องเฉพาะคำสั่งซื้อของคุณ ดูได้ที่ <a href="https://pwdvisionworks.com/account/orders" rel="noopener">คำสั่งซื้อของฉัน</a> หรือทัก LINE OA @104emsoo</p>
+      )}
+
+      {topics.length === 0 ? (
+        <p class="empty">{q ? `ไม่พบกระทู้ที่ตรงกับ “${q}”` : filter === 'mine' ? 'คุณยังไม่ได้ตั้งหรือตอบกระทู้' : 'ยังไม่มีกระทู้ในหมวดนี้ — ตั้งคำถามเป็นคนแรกได้เลย'}</p>
+      ) : (
+        <ol class="topics">
+          {topics.map((t) => (
+            <li class:list={['topic', { pinned: t.is_pinned, unread: t.unread }]}>
+              <a href={`/forum/${t.id}/`}>
+                <span class="t-main">
+                  <span class="t-title">
+                    {t.is_pinned ? <span class="tag pin">ปักหมุด</span> : null}
+                    {t.solved_reply_id ? <span class="tag solved"><Icon name="check" size={12} stroke={3} /> แก้แล้ว</span> : null}
+                    {t.is_locked ? <span class="tag lock"><Icon name="lock" size={11} /> ปิด</span> : null}
+                    {t.title}
+                    {t.unread ? <span class="tag new">มีคำตอบใหม่</span> : null}
+                  </span>
+                  <span class="t-meta">
+                    <span class="cat"><Icon name={FORUM_CATEGORIES[t.category]?.icon ?? 'message'} size={12} /> {FORUM_CATEGORIES[t.category]?.short ?? t.category}</span>
+                    · {t.author_name}{t.is_team ? <span class="team-badge">ทีมงาน</span> : null} · {fmtWhen(t.last_activity_at)}
+                    {t.team_replied ? <span class="team-answered">ทีมงานตอบแล้ว</span> : null}
+                  </span>
+                </span>
+                <span class:list={['t-count', { zero: !t.reply_count }]} aria-label={`${t.reply_count} คำตอบ`}>{t.reply_count}<small>คำตอบ</small></span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p class="pager">
+        {page > 1 && <a href={qs({ ...cur, page: page - 1 })}>← ใหม่กว่า</a>}
+        {hasMore && <a href={qs({ ...cur, page: page + 1 })}>เก่ากว่า →</a>}
+      </p>
+      <p class="muted small">กติกา: สุภาพ ไม่สแปม ไม่โพสต์ข้อมูลส่วนบุคคล (เบอร์โทร อีเมล ที่อยู่ เลขคำสั่งซื้อ) โพสต์ที่ผิดกฎจะถูกระงับ · ดู<a href="/courses/rules/">กติกาเหรียญและ XP</a></p>
+    </>
+  )}
+</BaseLayout>
+
+<style>
+  .gate { padding: 1.25rem 1.4rem; border: 1px solid var(--blue-border); border-radius: var(--radius-lg); background: #fff; max-width: 44rem; }
+  .gate p { margin: 0 0 .6rem; }
+  .cat-list { margin: 0 0 1rem; padding-left: 1.1rem; display: grid; gap: .35rem; color: var(--text-secondary); }
+  .cat-list :global(svg) { color: var(--blue); vertical-align: -2px; }
+  .btn { display: inline-flex; align-items: center; gap: .4rem; background: var(--blue); color: #fff; padding: .55rem 1.1rem; border-radius: var(--radius-md); border: 0; text-decoration: none; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .btn:hover { color: #fff; text-decoration: none; background: var(--blue-hover); }
+  .btn-ghost { background: var(--white); color: var(--blue); border: 1px solid var(--blue-border); }
+  .btn-ghost:hover { background: var(--blue-soft); color: var(--blue); }
+  .bar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; margin: 0 0 1rem; }
+  .search { display: flex; gap: .4rem; flex: 1 1 18rem; max-width: 30rem; }
+  .search input { flex: 1; min-width: 0; font: inherit; padding: .5rem .75rem; border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .6rem; }
+  .chips a { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .8rem; border-radius: 999px; border: 1px solid var(--border-strong); background: #fff; color: var(--text-secondary); font-size: .88rem; font-weight: 600; text-decoration: none; }
+  .chips a[aria-current=page] { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .chips.sub a { font-size: .8rem; padding: .2rem .7rem; }
+  .new-count { margin-left: .3rem; padding: 0 .4rem; border-radius: 999px; background: #ef4444; color: #fff; font-size: .7rem; }
+  .note { font-size: .85rem; background: #fff7e0; border: 1px solid #f0c75e; border-radius: var(--radius-sm); padding: .5rem .75rem; }
+  .note :global(svg) { vertical-align: -2px; color: #b45309; }
+  .topics { list-style: none; margin: .75rem 0 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: #fff; overflow: hidden; }
+  .topic + .topic { border-top: 1px solid var(--border); }
+  .topic a { display: flex; gap: .9rem; align-items: center; padding: .8rem 1rem; color: inherit; text-decoration: none; }
+  .topic a:hover { background: var(--blue-soft); }
+  .topic.pinned { background: #fffdf5; }
+  .t-main { flex: 1; min-width: 0; display: grid; gap: .2rem; }
+  .t-title { font-weight: 700; color: var(--heading); overflow-wrap: anywhere; }
+  .topic.unread .t-title { color: var(--blue); }
+  .t-meta { font-size: .78rem; color: var(--text-secondary); display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+  .cat { display: inline-flex; align-items: center; gap: .2rem; }
+  .t-count { flex: none; display: grid; justify-items: center; min-width: 3.2rem; padding: .3rem .4rem; border-radius: 12px; background: var(--blue-soft); color: var(--blue); font-weight: 800; font-size: 1.05rem; line-height: 1.1; }
+  .t-count small { font-size: .62rem; font-weight: 600; }
+  .t-count.zero { background: #fff4d6; color: #92400e; }
+  .tag { display: inline-flex; align-items: center; gap: .15rem; margin-right: .3rem; padding: 0 .45rem; border-radius: 999px; font-size: .68rem; font-weight: 700; vertical-align: 2px; }
+  .tag.pin { background: #fff4d6; color: #92400e; border: 1px solid #f0c75e; }
+  .tag.solved { background: #e6f6ec; color: #1e7a34; }
+  .tag.lock { background: #eef0f3; color: #555; }
+  .tag.new { margin: 0 0 0 .35rem; background: #ef4444; color: #fff; }
+  .team-badge { display: inline-block; margin-left: .25rem; padding: 0 .4rem; border-radius: 999px; background: var(--navy, #172c55); color: #fff; font-size: .66rem; font-weight: 700; vertical-align: 1px; }
+  .team-answered { padding: 0 .4rem; border-radius: 999px; background: #e8f0fe; color: var(--blue); font-weight: 700; font-size: .68rem; }
+  .pager { display: flex; justify-content: space-between; margin: 1rem 0; font-weight: 600; }
+  .empty { padding: 1.5rem; text-align: center; color: var(--text-secondary); border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); }
+  .muted { color: var(--text-secondary); }
+  .small { font-size: .82rem; }
+</style>

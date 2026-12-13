@@ -1,0 +1,227 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { getSessionUser, isCmsAdmin } from '../../lib/adminAuth';
+import { FORUM_CATEGORIES, fmtWhen, forumLogin, getTopic, listReplies, markRead, type Reply } from '../../lib/forum';
+import { renderPostBody } from '../../lib/ugc';
+import Icon from '../../components/Icon.astro';
+export const prerender = false;
+
+const id = Number(Astro.params.id);
+const user = await getSessionUser(Astro.request, env);
+if (!user) return Astro.redirect(forumLogin(`/forum/${Astro.params.id}/`));
+const topic = Number.isInteger(id) && id > 0 ? await getTopic(env.DB, id) : null;
+const admin = isCmsAdmin(user);
+const own = topic?.user_sub === user.id;
+// ระงับ: เจ้าของและแอดมินยังเห็น (พร้อมเหตุผล) · ลบแล้ว = 404
+if (!topic || topic.status === 'deleted' || (topic.status !== 'published' && !own && !admin)) return new Response(null, { status: 404, statusText: 'Not found' });
+const replies = await listReplies(env.DB, topic.id, user);
+await markRead(env.DB, topic.id, user.id);
+const solved = replies.find((r) => r.id === topic.solved_reply_id && r.status === 'published') ?? null;
+const canSolve = own || admin;
+const needTerms = !(await env.DB.prepare(`SELECT 1 ok FROM lms_ugc_terms WHERE user_sub = ?`).bind(user.id).first());
+const cat = FORUM_CATEGORIES[topic.category];
+const author = (p: { author_name: string; author_handle?: string | null; author_public?: number | null; is_team: number }) => ({
+  name: p.author_name,
+  href: !p.is_team && p.author_handle && p.author_public ? `/learners/${p.author_handle}/` : null,
+  initial: ([...p.author_name][0] ?? '?').toUpperCase(),
+});
+const ta = author(topic);
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+---
+<BaseLayout title={`${topic.title} — กระดานถาม-ตอบ`}>
+  <article class="topic" data-topic={topic.id}>
+    <p class="crumb"><a href="/forum/">กระดานถาม-ตอบ</a> · <a href={`/forum/?c=${topic.category}`}><Icon name={cat?.icon ?? 'message'} size={13} /> {cat?.label ?? topic.category}</a></p>
+    {topic.status === 'hidden' && <p class="notice">กระทู้นี้ถูกระงับ — {topic.hidden_reason ?? 'อยู่ระหว่างตรวจสอบ'} (เห็นเฉพาะเจ้าของกระทู้และแอดมิน)</p>}
+    <h1>
+      {topic.is_pinned ? <span class="tag pin">ปักหมุด</span> : null}
+      {solved ? <span class="tag solved"><Icon name="check" size={13} stroke={3} /> แก้ปัญหาแล้ว</span> : null}
+      {topic.title}
+    </h1>
+    <div class="post op">
+      <header class="who">
+        <span class:list={['av', { team: topic.is_team }]} aria-hidden="true">{topic.is_team ? <Icon name="flask" size={18} /> : ta.initial}</span>
+        {ta.href ? <a href={ta.href} class="name">{ta.name}</a> : <strong class="name">{ta.name}</strong>}
+        {topic.is_team ? <span class="team-badge">ทีมงาน</span> : null}
+        <span class="when">{fmtWhen(topic.created_at)}</span>
+      </header>
+      <div class="prose" set:html={renderPostBody(topic.body_md)} />
+      <div class="acts" data-target="topic" data-id={topic.id}>
+        {own && <button type="button" data-act="delete">ลบกระทู้</button>}
+        {!own && !topic.is_team && <button type="button" data-act="report">รายงาน</button>}
+        {admin && (
+          <>
+            <button type="button" data-act="mod" data-mod={topic.is_pinned ? 'unpin' : 'pin'}>{topic.is_pinned ? 'เลิกปักหมุด' : 'ปักหมุด'}</button>
+            <button type="button" data-act="mod" data-mod={topic.is_locked ? 'unlock' : 'lock'}>{topic.is_locked ? 'เปิดรับคำตอบ' : 'ปิดรับคำตอบ'}</button>
+            <button type="button" data-act="mod" data-mod={topic.status === 'hidden' ? 'restore' : 'hide'} class="danger">{topic.status === 'hidden' ? 'คืนกระทู้' : 'ระงับกระทู้'}</button>
+          </>
+        )}
+        <span class="msg" role="status"></span>
+      </div>
+    </div>
+
+    {solved && (
+      <aside class="solved-box">
+        <p class="solved-h"><Icon name="check" size={16} stroke={3} /> คำตอบที่แก้ปัญหาได้ — โดย {solved.author_name}{solved.is_team ? <span class="team-badge">ทีมงาน</span> : null}</p>
+        <div class="prose" set:html={renderPostBody(solved.body_md)} />
+        <a href={`#r${solved.id}`} class="small">ดูในลำดับคำตอบ ↓</a>
+      </aside>
+    )}
+
+    <h2 class="rh">{topic.reply_count} คำตอบ</h2>
+    {replies.length === 0 && <p class="muted">ยังไม่มีคำตอบ — ถ้ารู้ ช่วยตอบได้เลย ทีมงานจะแวะมาตอบด้วย</p>}
+    <ol class="replies">
+      {replies.map((r: Reply) => {
+        const a = author(r);
+        const mine = r.user_sub === user.id;
+        return (
+          <li id={`r${r.id}`} class:list={['post', { solved: r.id === topic.solved_reply_id, team: r.is_team, hidden: r.status === 'hidden' }]}>
+            <header class="who">
+              <span class:list={['av', { team: r.is_team }]} aria-hidden="true">{r.is_team ? <Icon name="flask" size={18} /> : a.initial}</span>
+              {a.href ? <a href={a.href} class="name">{a.name}</a> : <strong class="name">{a.name}</strong>}
+              {r.is_team ? <span class="team-badge">ทีมงาน</span> : null}
+              {r.user_sub === topic.user_sub && !r.is_team ? <span class="op-badge">เจ้าของกระทู้</span> : null}
+              <span class="when">{fmtWhen(r.created_at)}</span>
+              {r.id === topic.solved_reply_id && <span class="tag solved"><Icon name="check" size={12} stroke={3} /> คำตอบที่เลือก</span>}
+            </header>
+            {r.status === 'hidden' && <p class="notice">คำตอบนี้ถูกระงับ — {r.hidden_reason ?? 'อยู่ระหว่างตรวจสอบ'}</p>}
+            <div class="prose" set:html={renderPostBody(r.body_md)} />
+            <div class="acts" data-target="reply" data-id={r.id}>
+              {r.status === 'published' && (
+                mine
+                  ? <span class="helpful-n">มีประโยชน์ {r.helpful_count}</span>
+                  : <button type="button" data-act="helpful" aria-pressed={r.helped ? 'true' : 'false'} class:list={{ on: r.helped }}><Icon name="heart" size={14} /> มีประโยชน์ <span class="n">{r.helpful_count}</span></button>
+              )}
+              {canSolve && r.status === 'published' && (
+                r.id === topic.solved_reply_id
+                  ? <button type="button" data-act="unsolve">ยกเลิกคำตอบที่เลือก</button>
+                  : <button type="button" data-act="solve"><Icon name="check" size={14} /> เลือกเป็นคำตอบที่แก้ปัญหาได้</button>
+              )}
+              {mine && <button type="button" data-act="delete">ลบ</button>}
+              {!mine && !r.is_team && r.status === 'published' && <button type="button" data-act="report">รายงาน</button>}
+              {admin && <button type="button" data-act="mod" data-mod={r.status === 'hidden' ? 'restore' : 'hide'} class="danger">{r.status === 'hidden' ? 'คืนคำตอบ' : 'ระงับ'}</button>}
+              <span class="msg" role="status"></span>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+
+    {topic.status !== 'published' ? null : topic.is_locked && !admin ? (
+      <p class="notice"><Icon name="lock" size={15} /> กระทู้นี้ปิดรับคำตอบแล้ว — มีคำถามใหม่ <a href={`/forum/new/?c=${topic.category}`}>ตั้งกระทู้ใหม่</a></p>
+    ) : (
+      <form id="reply-form" class="rf" data-topic={topic.id}>
+        <h2>ตอบกระทู้</h2>
+        {topic.is_locked ? <p class="muted small">กระทู้ปิดรับคำตอบ — ตอบได้เฉพาะทีมงาน</p> : null}
+        <textarea name="body_md" rows="5" required maxlength="5000" placeholder="ช่วยตอบ แชร์วิธีแก้ หรือถามรายละเอียดเพิ่ม (Markdown — โค้ดใส่ ``` ได้)"></textarea>
+        {needTerms && <label class="terms"><input type="checkbox" name="accept_terms" required /> ฉันยอมรับกติกาการโพสต์: สุภาพ ไม่สแปม ไม่โพสต์ข้อมูลส่วนบุคคลของตัวเองหรือผู้อื่น และยอมรับว่าแอดมินอาจระงับโพสต์ที่ผิดกฎ</label>}
+        <button type="submit" class="btn">ส่งคำตอบ</button>
+        <p class="result" role="status"></p>
+      </form>
+    )}
+    <p class="muted small rules">ห้ามโพสต์เบอร์โทร อีเมล ที่อยู่ หรือเลขคำสั่งซื้อ — เรื่องเฉพาะตัวทัก LINE OA @104emsoo · โพสต์ที่ผิดกฎ กด "รายงาน" ได้ ครบ 3 คนระบบซ่อนอัตโนมัติ</p>
+  </article>
+</BaseLayout>
+
+<script>
+  const topicId = Number(document.querySelector<HTMLElement>('[data-topic]')?.dataset.topic);
+  const post = (url: string, body: unknown) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const done = async (res: Response, msg: HTMLElement, reload = true) => {
+    if (res.ok) { if (reload) location.reload(); return true; }
+    msg.textContent = (await res.json().catch(() => ({}))).error || 'ทำรายการไม่สำเร็จ';
+    return false;
+  };
+  document.querySelectorAll<HTMLElement>('.acts').forEach((box) => {
+    const target = box.dataset.target as 'topic' | 'reply';
+    const id = Number(box.dataset.id);
+    const msg = box.querySelector('.msg') as HTMLElement;
+    box.addEventListener('click', async (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === 'helpful') {
+        const res = await post('/api/forum/action', { action: 'helpful', reply_id: id });
+        if (!res.ok) return done(res, msg, false);
+        const d = await res.json();
+        b.classList.toggle('on', d.helped);
+        b.setAttribute('aria-pressed', d.helped ? 'true' : 'false');
+        (b.querySelector('.n') as HTMLElement).textContent = String(d.count);
+      } else if (act === 'solve' || act === 'unsolve') {
+        await done(await post('/api/forum/action', { action: 'solve', topic_id: topicId, reply_id: act === 'solve' ? id : null }), msg);
+      } else if (act === 'report') {
+        const reason = prompt('เหตุผลที่รายงาน (เช่น สแปม ข้อมูลส่วนบุคคล ไม่สุภาพ)');
+        if (!reason) return;
+        const res = await post('/api/forum/action', { action: 'report', target, id, reason });
+        if (res.ok) msg.textContent = 'ขอบคุณ — แอดมินจะตรวจสอบ'; else await done(res, msg, false);
+      } else if (act === 'delete') {
+        if (!confirm(target === 'topic' ? 'ลบกระทู้นี้ทั้งกระทู้?' : 'ลบคำตอบนี้?')) return;
+        const res = await fetch(`/api/forum/${target === 'topic' ? 'topics' : 'replies'}?id=${id}`, { method: 'DELETE' });
+        if (res.ok) { if (target === 'topic') location.href = '/forum/'; else location.reload(); } else await done(res, msg, false);
+      } else if (act === 'mod') {
+        const action = b.dataset.mod;
+        const reason = action === 'hide' ? prompt('เหตุผลที่ระงับ (เจ้าของโพสต์จะเห็น)') : undefined;
+        if (action === 'hide' && reason === null) return;
+        await done(await post('/api/admin/forum', { target, id, action, reason }), msg);
+      }
+    });
+  });
+  const rf = document.getElementById('reply-form') as HTMLFormElement | null;
+  rf?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(rf);
+    const out = rf.querySelector('.result') as HTMLElement;
+    const btn = rf.querySelector('button[type=submit]') as HTMLButtonElement;
+    btn.disabled = true;
+    const res = await post('/api/forum/replies', { topic_id: topicId, body_md: fd.get('body_md'), accept_terms: fd.get('accept_terms') === 'on' || undefined });
+    if (res.ok) { const d = await res.json(); location.hash = `r${d.id}`; location.reload(); return; }
+    out.textContent = (await res.json().catch(() => ({}))).error || 'ส่งไม่สำเร็จ';
+    btn.disabled = false;
+  });
+</script>
+
+<style>
+  .topic { max-width: var(--measure); }
+  .crumb { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: 0; font-size: .85rem; font-weight: 600; }
+  .topic h1 { margin: .35rem 0 .9rem; overflow-wrap: anywhere; }
+  .post { padding: .9rem 1.1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: #fff; }
+  .post.op { border-top: 4px solid var(--blue); }
+  .post.team { border-color: #c7d6f7; background: #f7faff; }
+  .post.solved { border-color: #9fd6b0; box-shadow: 0 0 0 2px #e6f6ec; }
+  .post.hidden { opacity: .7; border-style: dashed; }
+  .who { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-bottom: .4rem; font-size: .9rem; }
+  .av { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 10px; background: var(--navy, #172c55); color: #fff; font-weight: 700; flex: none; }
+  .av.team { background: var(--blue); }
+  .name { font-weight: 700; color: var(--heading); }
+  .when { color: var(--text-secondary); font-size: .8rem; }
+  .team-badge { padding: 0 .45rem; border-radius: 999px; background: var(--navy, #172c55); color: #fff; font-size: .7rem; font-weight: 700; }
+  .op-badge { padding: 0 .45rem; border-radius: 999px; background: var(--blue-soft); color: var(--blue); font-size: .7rem; font-weight: 700; }
+  .prose { overflow-wrap: anywhere; }
+  .prose :global(p:first-child) { margin-top: 0; }
+  .prose :global(p:last-child) { margin-bottom: 0; }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .7rem; }
+  .acts button { display: inline-flex; align-items: center; gap: .3rem; font: inherit; font-size: .8rem; padding: .25rem .7rem; border-radius: 999px; border: 1px solid var(--border-strong); background: #fff; color: var(--text-secondary); cursor: pointer; }
+  .acts button:hover { border-color: var(--blue); color: var(--blue); }
+  .acts button.on { color: #c2185b; border-color: #f2a7c3; background: #fff0f5; }
+  .acts button.danger { color: #b3261e; }
+  .helpful-n { font-size: .8rem; color: var(--text-secondary); }
+  .msg { font-size: .82rem; color: var(--text-secondary); }
+  .solved-box { margin: 1rem 0 0; padding: .9rem 1.1rem; border: 1px solid #9fd6b0; border-radius: var(--radius-lg); background: #f2fbf5; }
+  .solved-h { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0 0 .4rem; font-weight: 700; color: #1e7a34; }
+  .rh { font-size: 1.1rem; margin: 1.6rem 0 .6rem; }
+  .replies { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }
+  .tag { display: inline-flex; align-items: center; gap: .2rem; margin-right: .35rem; padding: .05rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 700; vertical-align: 4px; }
+  .tag.pin { background: #fff4d6; color: #92400e; border: 1px solid #f0c75e; }
+  .tag.solved { background: #e6f6ec; color: #1e7a34; }
+  .notice { background: #fff7e0; border: 1px solid #f0c75e; padding: .5rem .75rem; border-radius: var(--radius-sm); font-size: .9rem; }
+  .rf { display: grid; gap: .6rem; margin-top: 1.5rem; padding: 1rem 1.1rem; border: 1px solid var(--blue-border); border-radius: var(--radius-lg); background: #fff; }
+  .rf h2 { margin: 0; font-size: 1.05rem; }
+  .rf textarea { font: inherit; padding: .55rem .75rem; border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+  .terms { display: flex; gap: .5rem; align-items: flex-start; font-size: .85rem; color: var(--text-secondary); }
+  .btn { justify-self: start; background: var(--blue); color: #fff; padding: .55rem 1.2rem; border-radius: var(--radius-md); border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  .result { margin: 0; color: var(--red); }
+  .muted { color: var(--text-secondary); }
+  .small { font-size: .82rem; }
+  .rules { margin-top: 1.25rem; }
+</style>

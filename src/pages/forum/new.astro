@@ -1,0 +1,94 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { getSessionUser } from '../../lib/adminAuth';
+import { FORUM_CATEGORIES, forumLogin, isCategory } from '../../lib/forum';
+import Icon from '../../components/Icon.astro';
+export const prerender = false;
+
+const user = await getSessionUser(Astro.request, env);
+if (!user) return Astro.redirect(forumLogin('/forum/new/'));
+const pre = Astro.url.searchParams.get('c');
+const needTerms = !(await env.DB.prepare(`SELECT 1 ok FROM lms_ugc_terms WHERE user_sub = ?`).bind(user.id).first());
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+---
+<BaseLayout title="ตั้งคำถาม — กระดานถาม-ตอบ">
+  <p class="crumb"><a href="/forum/">กระดานถาม-ตอบ</a></p>
+  <h1>ตั้งคำถาม</h1>
+  <form id="topic-form" class="tf">
+    <fieldset>
+      <legend>หมวด</legend>
+      <div class="cats">
+        {Object.entries(FORUM_CATEGORIES).map(([k, c]) => (
+          <label class="cat">
+            <input type="radio" name="category" value={k} required checked={isCategory(pre) ? pre === k : false} />
+            <span><Icon name={c.icon} size={16} /> <strong>{c.label}</strong><small>{c.hint}</small></span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+    <p class="note" id="orders-note" hidden><Icon name="shield" size={15} /> ห้ามใส่เลขคำสั่งซื้อ ที่อยู่ เบอร์โทร หรืออีเมล — สมาชิกคนอื่นเห็นข้อความนี้ เรื่องเฉพาะคำสั่งซื้อของคุณ ทัก LINE OA @104emsoo</p>
+    <label>หัวข้อ <input name="title" required minlength="5" maxlength="140" placeholder="เช่น ผ่านบอสด่าน 2 แล้วเหรียญไม่ขึ้น" /></label>
+    <label>รายละเอียด (Markdown — ใส่โค้ดด้วย ``` ได้)
+      <textarea name="body_md" rows="8" required minlength="10" maxlength="5000" placeholder="เล่าว่าทำอะไร เจออะไร ลองแก้อย่างไรไปแล้ว ใช้บอร์ด/แล็บไหน"></textarea>
+    </label>
+    {needTerms && (
+      <label class="terms"><input type="checkbox" name="accept_terms" required /> ฉันยอมรับกติกาการโพสต์: สุภาพ ไม่สแปม ไม่โพสต์ข้อมูลส่วนบุคคลของตัวเองหรือผู้อื่น และยอมรับว่าแอดมินอาจระงับโพสต์ที่ผิดกฎ</label>
+    )}
+    <div class="row">
+      <button type="submit" class="btn">โพสต์คำถาม</button>
+      <a href="/forum/">ยกเลิก</a>
+    </div>
+    <p class="result" role="status"></p>
+  </form>
+</BaseLayout>
+
+<script>
+  const f = document.getElementById('topic-form') as HTMLFormElement;
+  const out = f.querySelector('.result') as HTMLElement;
+  const note = document.getElementById('orders-note') as HTMLElement;
+  const sync = () => { note.hidden = (f.querySelector('input[name=category]:checked') as HTMLInputElement | null)?.value !== 'orders'; };
+  f.addEventListener('change', sync);
+  sync();
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(f);
+    const btn = f.querySelector('button[type=submit]') as HTMLButtonElement;
+    btn.disabled = true;
+    out.textContent = 'กำลังโพสต์…';
+    const res = await fetch('/api/forum/topics', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ category: fd.get('category'), title: fd.get('title'), body_md: fd.get('body_md'), accept_terms: fd.get('accept_terms') === 'on' || undefined }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (res.ok) { location.href = d.url; return; }
+    out.textContent = d.error || 'โพสต์ไม่สำเร็จ';
+    btn.disabled = false;
+  });
+</script>
+
+<style>
+  .crumb { margin: 0; font-size: .85rem; font-weight: 600; }
+  .tf { display: grid; gap: .9rem; max-width: 44rem; }
+  .tf fieldset { border: 0; padding: 0; margin: 0; }
+  .tf legend { font-weight: 700; margin-bottom: .4rem; }
+  .tf label { display: grid; gap: .3rem; font-weight: 600; color: var(--heading); }
+  .tf input:not([type=radio]):not([type=checkbox]), .tf textarea { font: inherit; font-weight: 400; padding: .55rem .75rem; border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+  .cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .5rem; }
+  .cat { position: relative; display: block !important; }
+  .cat input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .cat span { display: grid; gap: .1rem; height: 100%; padding: .6rem .8rem; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: #fff; font-weight: 400; }
+  .cat span :global(svg) { color: var(--blue); }
+  .cat small { color: var(--text-secondary); font-size: .78rem; }
+  .cat input:checked + span { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-soft); background: var(--blue-soft); }
+  .cat input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .terms { display: flex !important; gap: .5rem; align-items: flex-start; font-weight: 400 !important; font-size: .88rem; color: var(--text-secondary) !important; }
+  .note { margin: 0; font-size: .85rem; background: #fff7e0; border: 1px solid #f0c75e; border-radius: var(--radius-sm); padding: .5rem .75rem; }
+  .note[hidden] { display: none; }
+  .row { display: flex; gap: 1rem; align-items: center; }
+  .btn { background: var(--blue); color: #fff; padding: .6rem 1.3rem; border-radius: var(--radius-md); border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  .result { margin: 0; color: var(--red); }
+</style>
