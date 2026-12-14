@@ -213,7 +213,7 @@ check('admin: ลบภารกิจที่ยังไม่มีผู้
 check('admin grant: อีเมลผิด → 400', (await post({ entity: 'grant', course_id: 1, email: 'not-an-email' })).status === 400);
 check('admin grant: หลักสูตรไม่มี → 400', (await post({ entity: 'grant', course_id: 999, email: 'l2@example.invalid' })).status === 400);
 check('admin grant: ผู้เรียนทั่วไปให้สิทธิ์ไม่ได้ (401)', (await fetch(B + '/api/admin/courses', { method: 'POST', headers: H(learner), body: JSON.stringify({ entity: 'grant', course_id: 1, email: 'learner@example.invalid' }) })).status === 401);
-check('admin grant: ให้สิทธิ์ L2@Example.invalid → 201', (await post({ entity: 'grant', course_id: 1, email: 'L2@Example.invalid', note: 'Shopee #123' })).status === 201);
+check('admin grant: ให้สิทธิ์ L2@Example.invalid → 201', (await post({ entity: 'grant', course_id: 1, email: 'L2@Example.invalid', note: 'ออเดอร์หน้าร้าน #123' })).status === 201);
 check('admin grant: ผู้ได้รับสิทธิ์เห็นรางวัลเต็มในด่าน 2', (await (await get(`${C}${m6.slug}/`, learner2)).text()).includes('+20 XP'));
 check('admin grant: GET แสดงรายการสิทธิ์', (await (await fetch(B + '/api/admin/courses', { headers: H(admin) })).json()).grants.some((g) => g.email === 'l2@example.invalid' && g.created_by === 'a@example.invalid'));
 check('admin grant: ยกเลิกสิทธิ์ (204) แล้วกลับเป็นรางวัลมาตรฐาน', (await fetch(B + '/api/admin/courses?entity=grant&id=1&email=l2%40example.invalid', { method: 'DELETE', headers: H(admin) })).status === 204 && (await (await get(`${C}${m6.slug}/`, learner2)).text()).includes('+10 XP'));

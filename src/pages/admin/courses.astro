@@ -149,15 +149,21 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           <label>SEO title <input name="seo_title" maxlength="120" /></label>
           <label>SEO description <input name="seo_description" maxlength="300" /></label>
           <label>แท็ก (คั่นด้วย ,) <input name="tags" maxlength="200" /></label>
-          <label class="wide">ลิงก์ (links_json) — เช่น GitHub / Colab <textarea name="links_json" rows="2" class="mono" placeholder='[{"label":"ดูโค้ดบน GitHub","url":"https://github.com/…"}]'></textarea></label>
-          <label class="wide">FAQ (faq_json — แสดงท้ายภารกิจ + JSON-LD) <textarea name="faq_json" rows="3" class="mono" placeholder='[{"q":"คำถาม","a":"คำตอบ"}]'></textarea></label>
-          <label class="wide">จุดตรวจ (check_json — เฉลยไม่ถูกส่งไปหน้าเว็บ) <textarea name="check_json" rows="4" class="mono" required></textarea></label>
-          <p class="wide hint">
-            ตัวอย่าง: <code>{'{"type":"choice","question":"…","options":["ก","ข","ค"],"answer":1}'}</code> (answer = ลำดับเริ่ม 0) ·
-            <code>{'{"type":"value","question":"…","accept":["150000000","150mhz"]}'}</code> ·
-            <code>{'{"type":"range","question":"…","unit":"°C","min":5,"max":70}'}</code> ·
-            <code>{'{"type":"read"}'}</code> (อ่านจบ — กดยืนยัน)
-          </p>
+          <div class="wide">
+            <span class="lbl">ลิงก์ประกอบภารกิจ (เช่น โค้ดบน GitHub / Google Colab) — ไม่เกิน 6 ลิงก์ ต้องขึ้นต้นด้วย https://</span>
+            <div class="editor" data-editor="links_json"></div>
+            <details><summary class="hint">ดู/แก้เป็น JSON (links_json)</summary><textarea name="links_json" rows="2" class="mono"></textarea></details>
+          </div>
+          <div class="wide">
+            <span class="lbl">คำถามที่พบบ่อย (FAQ) — แสดงท้ายภารกิจ และสร้าง JSON-LD ให้ Google/AI อ่านได้ (ไม่เกิน 20 ข้อ)</span>
+            <div class="editor" data-editor="faq_json"></div>
+            <details><summary class="hint">ดู/แก้เป็น JSON (faq_json)</summary><textarea name="faq_json" rows="3" class="mono"></textarea></details>
+          </div>
+          <div class="wide">
+            <span class="lbl">จุดตรวจ (เช็กพอยต์) — เฉลยเก็บฝั่งเซิร์ฟเวอร์ ไม่ถูกส่งไปหน้าเว็บ</span>
+            <div class="editor" data-editor="check_json"></div>
+            <details><summary class="hint">ดู/แก้เป็น JSON (check_json)</summary><textarea name="check_json" rows="4" class="mono"></textarea></details>
+          </div>
           <div class="wide actions"><button type="submit">บันทึกภารกิจ</button><button type="button" class="danger" id="del-mission">ลบภารกิจ</button></div>
         </form>
       </section>
@@ -175,11 +181,11 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
 
       <section class="panel" id="grants-panel">
         <h2>ให้สิทธิ์รายอีเมล</h2>
-        <p class="hint">ผู้ที่ซื้อทางเว็บ pwdvisionworks.com หรือมีใบเสร็จ/ออเดอร์ใน piwd-os ด้วยอีเมลเดียวกับที่ล็อกอิน ได้รางวัลเต็มอัตโนมัติ — ใช้ส่วนนี้สำหรับผู้ซื้อหน้าร้าน/Shopee/TikTok หรือผู้ที่ใช้อีเมลอื่นตอนสั่งซื้อ</p>
+        <p class="hint">ผู้ที่ซื้อทางเว็บ pwdvisionworks.com หรือมีใบเสร็จ/ออเดอร์ใน piwd-os ด้วยอีเมลเดียวกับที่ล็อกอิน ได้รางวัลเต็มอัตโนมัติ — ใช้ส่วนนี้สำหรับผู้ซื้อหน้าร้านหรือช่องทางอื่น หรือผู้ที่ใช้อีเมลอื่นตอนสั่งซื้อ</p>
         <div class="table-wrap"><table id="grants"><thead><tr><th>อีเมล</th><th>หมายเหตุ</th><th>โดย</th><th>เมื่อ</th><th></th></tr></thead><tbody></tbody></table></div>
         <form id="grant-form" class="grid">
           <label>อีเมลที่ใช้ล็อกอิน <input name="email" type="email" required /></label>
-          <label class="wide">หมายเหตุ (เช่น เลขที่คำสั่งซื้อ Shopee) <input name="note" maxlength="200" /></label>
+          <label class="wide">หมายเหตุ (เช่น เลขที่คำสั่งซื้อ/ช่องทางที่ซื้อ) <input name="note" maxlength="200" /></label>
           <div class="wide actions"><button type="submit">ให้สิทธิ์แล็บนี้</button></div>
         </form>
       </section>
@@ -302,7 +308,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       levelForm.addEventListener('submit', async (e) => { e.preventDefault(); await api('POST', { entity: 'level', course_id: courseId, ...read(levelForm) }); load(); });
       $('#new-mission').addEventListener('click', () => {
         missionForm.reset(); (missionForm.elements.namedItem('id') as HTMLInputElement).value = '';
-        fill(missionForm, { xp: 10, coins: 5, status: 'draft', kit_json: '[]', check_json: '{"type":"choice","question":"","options":["",""],"answer":0}' });
+        fill(missionForm, { xp: 10, coins: 5, status: 'draft', kit_json: '[]', links_json: '[]', faq_json: '[]', check_json: '{"type":"choice","question":"","options":["",""],"answer":0}' });
         missionForm.hidden = false; missionForm.scrollIntoView();
       });
       missionForm.addEventListener('submit', async (e) => { e.preventDefault(); const r = await api('POST', { entity: 'mission', ...read(missionForm) }); await load(); fill(missionForm, data.missions.find((m) => m.id === r.id) ?? {}); alert('บันทึกแล้ว'); });
@@ -465,6 +471,167 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         }, { once: true });
         render();
       });
+
+      // ---------- ตัวกรอกแบบข้อความธรรมดา (ลิงก์ / FAQ / จุดตรวจ) — textarea JSON ยังเป็นที่เก็บค่าจริง (ซิงก์สองทาง) ----------
+      function field(label: string, control: HTMLElement, hint = '') {
+        const l = document.createElement('label'); l.className = 'ed-field';
+        l.append(el('span', label), control);
+        if (hint) l.append(el('small', hint));
+        return l;
+      }
+      function inp(value: string, ph = '', type = 'text'): HTMLInputElement {
+        const i = document.createElement('input'); i.type = type; i.value = value; i.placeholder = ph; return i;
+      }
+      function txt(value: string, rows = 2, ph = ''): HTMLTextAreaElement {
+        const t = document.createElement('textarea'); t.rows = rows; t.value = value; t.placeholder = ph; return t;
+      }
+      function btn(label: string, onclick: () => void, cls = ''): HTMLButtonElement {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.onclick = onclick; return b;
+      }
+      document.querySelectorAll<HTMLElement>('[data-editor]').forEach((box) => {
+        const name = box.dataset.editor!;
+        const form = box.closest('form') as HTMLFormElement;
+        const ta = form.querySelector(`textarea[name=${name}]`) as HTMLTextAreaElement;
+        const commit = (v: unknown) => { ta.value = JSON.stringify(v); };   // เขียนค่ากลับโดยไม่วาดตัวกรอกใหม่ (ไม่ให้เคอร์เซอร์หลุด)
+        const parse = (): unknown => { try { return JSON.parse(ta.value || 'null'); } catch { return null; } };
+        // ค่าที่กำลังแก้ถือไว้ในหน่วยความจำ (แถวว่างที่เพิ่งกด "เพิ่ม" ยังไม่ถูกเขียนลง JSON จึงต้องไม่อ่านกลับจาก textarea ทุกครั้งที่วาดใหม่)
+        const loadState = (): unknown => {
+          const v = parse();
+          if (name === 'check_json') return v && typeof v === 'object' && !Array.isArray(v) ? v : { type: 'choice', question: '', options: ['', ''], answer: 0 };
+          return Array.isArray(v) ? v : [];
+        };
+        let state: unknown = loadState();
+        const redraw = () => { box.replaceChildren(); draw(); };
+        const jsonBad = () => ta.value.trim() !== '' && parse() === null;
+        const warn = el('p', 'JSON ที่แก้เองอ่านไม่ได้ — แก้ให้ถูกรูปแบบก่อน หรือล้างช่องแล้วกรอกด้านบน');
+        warn.className = 'ed-warn'; warn.hidden = true;
+        ta.addEventListener('input', () => { warn.hidden = !jsonBad(); state = loadState(); redraw(); });   // แก้ JSON ตรง ๆ หรือโหลดภารกิจเข้าฟอร์ม
+        form.addEventListener('reset', () => setTimeout(() => { state = loadState(); redraw(); }));
+
+        function draw() {
+          if (name === 'links_json') drawLinks(); else if (name === 'faq_json') drawFaq(); else drawCheck();
+          box.append(warn);
+        }
+
+        // ----- ลิงก์ -----
+        function drawLinks() {
+          const rows = state as Row[];
+          const wrap = el('div'); wrap.className = 'ed-list';
+          const sync = () => commit(rows.filter((r) => r.label || r.url));
+          rows.forEach((r, i) => {
+            const line = el('div'); line.className = 'ed-item ed-row';
+            const a = inp(String(r.label ?? ''), 'ชื่อปุ่ม เช่น ดูโค้ดบน GitHub'); a.oninput = () => { r.label = a.value; sync(); };
+            const u = inp(String(r.url ?? ''), 'https://github.com/…', 'url'); u.oninput = () => { r.url = u.value; sync(); };
+            line.append(a, u, btn('ลบ', () => { rows.splice(i, 1); sync(); redraw(); }, 'danger'));
+            wrap.append(line);
+          });
+          if (!rows.length) wrap.append(el('p', 'ยังไม่มีลิงก์'));
+          box.append(wrap);
+          const add = btn('+ เพิ่มลิงก์', () => { rows.push({ label: '', url: '' }); sync(); redraw(); });
+          add.disabled = rows.length >= 6;
+          box.append(add);
+        }
+
+        // ----- FAQ -----
+        function drawFaq() {
+          const rows = state as Row[];
+          const wrap = el('div'); wrap.className = 'ed-list';
+          const sync = () => commit(rows.filter((r) => r.q || r.a));
+          rows.forEach((r, i) => {
+            const item = el('div'); item.className = 'ed-item';
+            const q = inp(String(r.q ?? ''), 'คำถาม เช่น ทำไมไฟไม่ติด?'); q.oninput = () => { r.q = q.value; sync(); };
+            const a = txt(String(r.a ?? ''), 3, 'คำตอบ — เขียนสั้น ตรงประเด็น'); a.oninput = () => { r.a = a.value; sync(); };
+            const head = el('div'); head.className = 'ed-head';
+            head.append(el('b', `ข้อ ${i + 1}`), btn('ลบข้อนี้', () => { rows.splice(i, 1); sync(); redraw(); }, 'danger'));
+            item.append(head, q, a);
+            wrap.append(item);
+          });
+          if (!rows.length) wrap.append(el('p', 'ยังไม่มีคำถาม'));
+          box.append(wrap);
+          const add = btn('+ เพิ่มคำถาม', () => { rows.push({ q: '', a: '' }); sync(); redraw(); });
+          add.disabled = rows.length >= 20;
+          box.append(add);
+        }
+
+        // ----- จุดตรวจ -----
+        type Chk = { type: string; question?: string; options?: string[]; answer?: number; accept?: string[]; placeholder?: string; unit?: string; min?: number; max?: number };
+        function drawCheck() {
+          const c = state as Chk;
+          const sync = () => {
+            const o: Chk = { type: c.type };
+            if (c.type === 'read') { if (c.question) o.question = c.question; }
+            else {
+              o.question = c.question ?? '';
+              if (c.type === 'choice') { o.options = c.options ?? []; o.answer = c.answer ?? 0; }
+              if (c.type === 'value') { o.accept = (c.accept ?? []).filter((x) => x.trim()); if (c.placeholder) o.placeholder = c.placeholder; }
+              if (c.type === 'range') { o.min = c.min; o.max = c.max; if (c.unit) o.unit = c.unit; if (c.placeholder) o.placeholder = c.placeholder; }
+            }
+            commit(o);
+          };
+          const typeSel = document.createElement('select');
+          for (const [v, t] of [['choice', 'เลือกคำตอบ (ตัวเลือกหลายข้อ มี 1 ข้อที่ถูก)'], ['value', 'พิมพ์คำตอบ (ตรงกับคำตอบที่กำหนดไว้)'], ['range', 'ใส่ตัวเลขที่วัดได้ (อยู่ในช่วงที่กำหนด)'], ['read', 'อ่านจบแล้ว (กดปุ่มยืนยัน)']]) typeSel.append(new Option(t, v));
+          typeSel.value = c.type;
+          typeSel.onchange = () => {
+            c.type = typeSel.value;
+            if (c.type === 'choice' && !c.options?.length) { c.options = ['', '']; c.answer = 0; }
+            if (c.type === 'value' && !c.accept?.length) c.accept = [''];
+            sync(); redraw();
+          };
+          box.append(field('รูปแบบจุดตรวจ', typeSel));
+          if (c.type === 'read') {
+            const q = inp(c.question ?? '', 'อ่านบทนี้จบแล้ว (ไม่กรอกก็ได้)'); q.oninput = () => { c.question = q.value; sync(); };
+            box.append(field('ข้อความบนปุ่ม/โจทย์ (ไม่บังคับ)', q));
+            sync(); return;
+          }
+          const q = inp(c.question ?? '', 'เช่น Raspberry Pi Pico 2 ใช้ชิปรุ่นใด'); q.oninput = () => { c.question = q.value; sync(); };
+          box.append(field('โจทย์ / คำถาม', q));
+
+          if (c.type === 'choice') {
+            const opts = (c.options ??= ['', '']);
+            const list = el('div'); list.className = 'ed-list';
+            const gname = `ans-${name}-${Math.random().toString(36).slice(2, 7)}`;
+            opts.forEach((o, i) => {
+              const line = el('div'); line.className = 'ed-item ed-row ed-opt';
+              const radio = document.createElement('input'); radio.type = 'radio'; radio.name = gname; radio.checked = (c.answer ?? 0) === i; radio.title = 'ข้อนี้คือคำตอบที่ถูก';
+              radio.onchange = () => { c.answer = i; sync(); };
+              const t = inp(o, `ตัวเลือกที่ ${i + 1}`); t.oninput = () => { opts[i] = t.value; sync(); };
+              const lab = el('label'); lab.className = 'ed-correct'; lab.append(radio, el('span', 'ถูก'));
+              line.append(lab, t, btn('ลบ', () => {
+                if (opts.length <= 2) return alert('ต้องมีอย่างน้อย 2 ตัวเลือก');
+                opts.splice(i, 1);
+                if ((c.answer ?? 0) === i) c.answer = 0; else if ((c.answer ?? 0) > i) c.answer = (c.answer ?? 0) - 1;
+                sync(); redraw();
+              }, 'danger'));
+              list.append(line);
+            });
+            box.append(list, btn('+ เพิ่มตัวเลือก', () => { opts.push(''); sync(); redraw(); }));
+            box.append(el('p', 'ติ๊กวงกลมหน้าตัวเลือกที่เป็นคำตอบที่ถูก (ผู้เล่นไม่เห็นเครื่องหมายนี้)'));
+          }
+
+          if (c.type === 'value') {
+            const t = txt((c.accept ?? []).join('\n'), 3, 'พิมพ์คำตอบที่ยอมรับ บรรทัดละ 1 แบบ\nเช่น\n150000000\n150mhz');
+            t.oninput = () => { c.accept = t.value.split('\n'); sync(); };
+            box.append(field('คำตอบที่ยอมรับ (บรรทัดละ 1 คำตอบ)', t, 'ไม่สนตัวพิมพ์เล็ก-ใหญ่ ช่องว่างและจุลภาค (150,000,000 = 150000000) — ใส่หลายรูปแบบได้ เช่น 0x76 และ 118'));
+            const ph = inp(c.placeholder ?? '', 'เช่น 150 MHz'); ph.oninput = () => { c.placeholder = ph.value; sync(); };
+            box.append(field('ตัวอย่างในช่องกรอก (ไม่บังคับ)', ph));
+          }
+
+          if (c.type === 'range') {
+            const row = el('div'); row.className = 'ed-row3';
+            const mn = inp(c.min === undefined ? '' : String(c.min), 'ต่ำสุด', 'number'); mn.step = 'any';
+            const mx = inp(c.max === undefined ? '' : String(c.max), 'สูงสุด', 'number'); mx.step = 'any';
+            const un = inp(c.unit ?? '', '°C, mA, cm'); const ph = inp(c.placeholder ?? '', 'เช่น 31.5');
+            mn.oninput = () => { c.min = mn.value === '' ? undefined : Number(mn.value); sync(); };
+            mx.oninput = () => { c.max = mx.value === '' ? undefined : Number(mx.value); sync(); };
+            un.oninput = () => { c.unit = un.value; sync(); };
+            ph.oninput = () => { c.placeholder = ph.value; sync(); };
+            row.append(field('ค่าต่ำสุดที่ยอมรับ', mn), field('ค่าสูงสุดที่ยอมรับ', mx), field('หน่วย', un), field('ตัวอย่างในช่องกรอก', ph));
+            box.append(row, el('p', 'ผ่านเมื่อผู้เล่นกรอกตัวเลขที่อยู่ระหว่างค่าต่ำสุดและสูงสุด (รวมทั้งสองค่า) เหมาะกับค่าที่วัดได้จริงจากบอร์ด'));
+          }
+          sync();
+        }
+        draw();
+      });
       load();
     </script>
 
@@ -503,6 +670,22 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       .md-toolbar button { padding: .25rem .55rem; font-size: .8rem; background: var(--white); color: var(--text); border-color: var(--border-strong); }
       .md-preview { border: 1px dashed var(--blue-border); border-radius: var(--radius-sm); padding: .75rem 1rem; margin-top: .5rem; background: var(--white); max-height: 32rem; overflow: auto; }
       .md-preview img { max-width: 100%; }
+      .editor { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .6rem; background: var(--surface-alt); display: grid; gap: .5rem; }
+      .editor p { margin: 0; font-size: .8rem; color: var(--text-secondary); }
+      .editor .ed-warn { color: var(--red); }
+      .editor input, .editor textarea, .editor select { width: 100%; }
+      .ed-list { display: grid; gap: .5rem; }
+      .ed-item { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .5rem .6rem; display: grid; gap: .4rem; }
+      .ed-row { grid-template-columns: 1fr 1.6fr auto; align-items: center; }
+      .ed-opt { grid-template-columns: auto 1fr auto; }
+      .ed-correct { display: inline-flex; align-items: center; gap: .25rem; font-size: .8rem; color: var(--green, #15803d); white-space: nowrap; }
+      .ed-correct input { width: auto; }
+      .ed-head { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; }
+      .ed-field { display: grid; gap: .15rem; font-size: .85rem; color: var(--text-secondary); }
+      .ed-field small { font-size: .75rem; }
+      .ed-row3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .5rem; }
+      .editor > button { justify-self: start; }
+      @media (max-width: 640px) { .ed-row { grid-template-columns: 1fr; } }
       .picker { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .6rem; background: var(--surface-alt); }
       .chips { display: flex; gap: .35rem; flex-wrap: wrap; margin-bottom: .5rem; font-size: .85rem; color: var(--text-secondary); }
       .chip-item { display: inline-flex; align-items: center; gap: .3rem; background: var(--white); border: 1px solid var(--blue-border); border-radius: 999px; padding: .1rem .2rem .1rem .6rem; color: var(--text); }
