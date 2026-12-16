@@ -22,25 +22,24 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
   <article class="hero circuit-bg">
     <div class="hero-text">
       <div class="status-row">
-        <span class="status-brand">MAKER LAB</span>
-        <span class="status-label"><span class="pulse-dot"></span>สมาชิกเล่นได้ทุกด่าน</span>
+        <span class="pulse-dot"></span>
+        <span class="status-label">MAKER LAB · สมาชิกเล่นได้ทุกด่าน</span>
       </div>
-      <h1 aria-label="Play Learn Build">Play <span class="learn">Learn</span><br /><span class="build">Build</span></h1>
-      <p class="tagline">สนุกกับบอร์ด ต่อยอดสู่โลกจริง</p>
+      <h1>เล่นบอร์ดให้เป็น <span class="grad-text">ทีละด่าน</span></h1>
       <p class="lead">
-        <strong>ภารกิจแห่งการเรียนรู้ สู่การสร้างนวัตกรรม</strong> — เรียนไมโครคอนโทรลเลอร์และคอมพิวเตอร์บอร์ดเดียว ตั้งแต่ไฟกะพริบดวงแรกจนถึง Edge AI
-        ผ่านภารกิจสั้น ๆ เก็บ XP และเหรียญ ใช้เป็นส่วนลดซื้ออุปกรณ์ที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a>
+        แล็บลงมือจริงสำหรับเมกเกอร์ — ไมโครคอนโทรลเลอร์และคอมพิวเตอร์บอร์ดเดียว ตั้งแต่ไฟกะพริบดวงแรกจนถึง Edge AI
+        ผ่านด่านเก็บ XP และเหรียญ ใช้เป็นส่วนลดซื้ออุปกรณ์ที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a>
       </p>
       <div class="cta">
-        <a href="/courses/" class="btn btn-primary btn-lg"><Icon name="play" size={18} /> เข้าแล็บ</a>
-        <a href="/courses/rules/" class="btn btn-secondary btn-lg"><Icon name="coins" size={18} /> กติกาเหรียญ</a>
+        <a href="/courses/" class="btn btn-primary"><Icon name="play" size={16} /> เข้าแล็บ</a>
+        <a href="/courses/rules/" class="btn btn-secondary"><Icon name="coins" size={16} /> กติกาเหรียญ</a>
       </div>
       <p class="coin-box" data-coin-box hidden><Icon name="coins" size={16} /> เหรียญของคุณ: <b data-coin-balance>0</b> เหรียญ (1 เหรียญ = ส่วนลด 1 บาท)</p>
     </div>
-    <figure class="hero-mascot">
-      <img src="https://asset.bs4u-tech.com/mascot/Piwd_mascot-2.jpg" width="280" height="420" alt="พิวดี้ นกฮูกผู้ช่วยประจำแล็บ กางปีกต้อนรับ" fetchpriority="high" />
-      <figcaption>พิวดี้ · ผู้ช่วยประจำแล็บ</figcaption>
-    </figure>
+    <picture class="hero-mascot">
+      <source srcset="/mascot/owl-320.webp" media="(min-width: 720px)" />
+      <img src="/mascot/owl-160.webp" width="220" height="320" alt="นกฮูกผู้ช่วยประจำแล็บ" fetchpriority="high" />
+    </picture>
   </article>
 
   <section class="courses-home">
@@ -86,45 +85,40 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
 </BaseLayout>
 
 <style>
-  .hero { display: flex; align-items: center; justify-content: space-between; gap: 2.5rem; padding: clamp(2rem, 5vw, 3.5rem) clamp(1.25rem, 4vw, 3.5rem); border-radius: 26px; border: var(--ink-line); box-shadow: var(--ink-shadow-lg); position: relative; overflow: hidden; }
+  .hero { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: clamp(2rem, 5vw, 3.5rem) clamp(1.25rem, 4vw, 3rem); border-radius: var(--radius-lg); border: 1px solid var(--blue-border); position: relative; overflow: hidden; }
   .hero-text { flex: 1; min-width: 0; }
-  .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 1rem; }
-  .status-brand { padding: .3rem .9rem; border-radius: 999px; background: var(--ink); color: #fff; font-family: var(--font-data); font-size: .8rem; font-weight: 700; letter-spacing: .14em; }
-  .status-label { display: inline-flex; align-items: center; gap: 8px; padding: .2rem .8rem .2rem .65rem; border-radius: 999px; background: #fff; border: 2px solid var(--ink); font-size: .875rem; font-weight: 600; color: var(--ink); }
-  .pulse-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: #16a34a; animation: pulseDot 1.6s ease-out infinite; }
-  @keyframes pulseDot { 0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, .55); } 100% { box-shadow: 0 0 0 10px rgba(22, 163, 74, 0); } }
-  .hero h1 { font-family: var(--font-head); font-size: clamp(3rem, 7vw, 5.25rem); margin: 0; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
-  .hero h1 .learn { color: var(--blue); }
-  .hero h1 .build { display: inline-block; margin-top: .6rem; padding: 0 .35em .05em; background: var(--sun-yellow); border: 2.5px solid var(--ink); border-radius: 16px; box-shadow: 5px 5px 0 var(--ink); transform: rotate(-1.5deg); }
-  .tagline { margin: 1.1rem 0 0; font-family: var(--font-head); font-size: clamp(1.4rem, 2.4vw, 2rem); line-height: 1.3; font-weight: 700; color: var(--ink); }
-  .lead { font-size: 1.1rem; color: #374151; max-width: 36em; margin: .9rem 0 0; text-wrap: pretty; }
-  .lead strong { color: var(--ink); }
-  .cta { display: flex; gap: 0.9rem; flex-wrap: wrap; margin-top: 1.5rem; }
-  .btn-lg { min-height: 56px; padding: 0 1.6rem; font-size: 1.15rem; }
-  .coin-box { display: inline-flex; align-items: center; gap: .35rem; margin: 1.1rem 0 0; padding: .3rem .8rem; border-radius: 999px; background: #fffbeb; border: 2px solid var(--ink); color: #92400e; font-weight: 700; }
+  .status-row { display: flex; align-items: center; gap: 8px; margin-bottom: 0.75rem; }
+  .pulse-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--mint); animation: pulseDot 2s infinite; }
+  .status-label { display: inline-block; padding: .15rem .65rem; border-radius: 999px; background: #fff; border: 1px solid var(--blue-border); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.03em; color: var(--blue); }
+  @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.85); } }
+  .hero h1 { font-size: clamp(2rem, 5vw, 3rem); margin: 0 0 0.5rem; line-height: 1.25; }
+  .grad-text { white-space: nowrap; background: var(--grad-blue); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 1.1rem; color: var(--text-secondary); max-width: 58ch; margin: 0; }
+  .cta { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.25rem; }
+  .cta .btn { display: inline-flex; align-items: center; gap: .4rem; }
+  .coin-box { display: inline-flex; align-items: center; gap: .35rem; margin: 1rem 0 0; padding: .3rem .8rem; border-radius: 999px; background: #fff4d6; border: 1px solid #f0c75e; color: #7a5200; font-weight: 600; }
   .coin-box[hidden] { display: none; }
-  .hero-mascot { flex: none; margin: 0; display: flex; flex-direction: column; align-items: center; gap: .6rem; }
-  .hero-mascot img { width: clamp(150px, 22vw, 280px); height: auto; background: #fff; border: var(--ink-line); border-radius: 26px; box-shadow: var(--ink-shadow-lg); padding: .5rem; }
-  .hero-mascot figcaption { padding: .2rem .8rem; border-radius: 999px; background: var(--ink); color: #fff; font-size: .8125rem; font-weight: 600; }
+  .hero-mascot { flex: none; }
+  .hero-mascot img { width: clamp(120px, 18vw, 220px); height: auto; filter: drop-shadow(0 12px 22px rgba(30, 58, 110, .22)); }
   @media (prefers-reduced-motion: no-preference) {
-    .hero-mascot img { animation: owlFloat 3.4s ease-in-out infinite; }
-    @keyframes owlFloat { 0%, 100% { transform: translateY(0) rotate(1.5deg); } 50% { transform: translateY(-8px) rotate(1.5deg); } }
+    .hero-mascot img { animation: owlFloat 4s ease-in-out infinite; }
+    @keyframes owlFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
   }
   @media (prefers-reduced-motion: reduce) { .pulse-dot { animation: none; } }
-  @media (max-width: 720px) { .hero { flex-direction: column-reverse; gap: 1.5rem; box-shadow: 5px 5px 0 var(--ink); } .hero-mascot img { width: 150px; } }
+  @media (max-width: 640px) { .hero { flex-direction: column-reverse; text-align: center; gap: 1rem; } .status-row, .cta { justify-content: center; } .lead { margin: 0 auto; } .hero-mascot img { width: 104px; } }
 
   .courses-home, .how, .featured-home { margin-top: 3rem; }
 
   .cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
   @media (min-width: 640px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (min-width: 1024px) { .course-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  .card { display: block; height: 100%; border: var(--ink-line); border-radius: var(--radius-lg); box-shadow: var(--ink-shadow); padding: 1.5rem; color: var(--text); background: #fff; }
-  a.card:hover { color: var(--text); text-decoration: none; }
+  .card { display: block; height: 100%; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.5rem; color: var(--text); background: #fff; }
+  a.card:hover { border-color: var(--accent, var(--blue)); color: var(--text); text-decoration: none; }
   a.card:hover h3 { color: var(--accent, var(--blue)); }
   .card h3 { margin: 0.6rem 0 0.35rem; font-size: 1.15rem; }
   .card p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.95rem; }
   .card .meta { display: flex; align-items: center; gap: .3rem; margin-top: .75rem; font-size: .85rem; color: var(--accent, var(--blue)); font-weight: 600; }
-  .card.soon { opacity: .7; box-shadow: none; border-style: dashed; }
-  .step { border-top: 10px solid var(--step); }
-  .step-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; color: var(--step); background: color-mix(in srgb, var(--step) 14%, #fff); border: 2px solid var(--ink); }
+  .card.soon { opacity: .65; }
+  .step { border-top: 4px solid var(--step); }
+  .step-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; color: var(--step); background: color-mix(in srgb, var(--step) 12%, #fff); }
 </style>

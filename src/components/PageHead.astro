@@ -11,5 +11,5 @@ const { icon, title, intro, mascot = false } = Astro.props;
     {intro && <p class="page-head-intro">{intro}</p>}
     <slot />
   </div>
-  {mascot && <img class="page-head-mascot" src="https://asset.bs4u-tech.com/mascot/piwd_mascot.png" width="110" height="160" alt="" loading="lazy" />}
+  {mascot && <img class="page-head-mascot" src="/mascot/owl-160.webp" width="110" height="160" alt="" loading="lazy" />}
 </header>
