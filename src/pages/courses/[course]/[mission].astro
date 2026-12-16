@@ -3,7 +3,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { env } from 'cloudflare:workers';
 import { getSessionUser } from '../../../lib/adminAuth';
 import {
-  allLevelsOpen, courseAccess, getCourse, getCourseTree, getPassedMissionIds, hasPaidAccess, isFullLevel, parseCheck, parseJsonArray, productHref, publicCheck, rewardFor, type ProductRef,
+  allLevelsOpen, courseAccess, getCourse, getCourseTree, getPassedMissionIds, hasPaidAccess, isFullLevel, getDrawnCheck, publicDrawn, parseJsonArray, productHref, rewardFor, type ProductRef,
 } from '../../../lib/courses';
 import { renderArticle, buildFaqJsonLd, parseFaqItems } from '../../../lib/content';
 import FaqSection from '../../../components/FaqSection.astro';
@@ -45,8 +45,8 @@ const prev = idx > 0 ? missions[idx - 1] : null;
 const next = missions[idx + 1] ?? null;
 const prevDone = !prev || passed.has(prev.id);
 const isPassed = passed.has(mission.id);
-const check = parseCheck(mission.check_json);
-const pub = check ? publicCheck(check) : null;
+const drawn = await getDrawnCheck(env.DB, user?.id ?? null, mission);   // คลังคำถามสุ่ม: ผู้เรียนแต่ละคนได้ข้อไม่เหมือนกัน (จำข้อเดิมไว้จนกว่าจะตอบ)
+const pub = drawn ? publicDrawn(drawn) : null;
 const kit = parseJsonArray<ProductRef>(mission.kit_json).filter((k) => k && typeof k.slug === 'string' && typeof k.name === 'string');
 const { html } = open ? renderArticle(mission.body_md, mission.title) : { html: '' };
 const courseHref = `/courses/${course.slug}/`;
@@ -178,14 +178,42 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
   const form = document.getElementById('cp-form') as HTMLFormElement | null;
   const out = document.getElementById('cp-result');
   const box = form?.closest<HTMLElement>('.checkpoint');
-  const lcd = document.getElementById('cp-lcd');
-  const big = document.getElementById('cp-big');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // หน้าจอมัลติมิเตอร์: READY → CHECK… → PASS / FAIL
+  // หน้าจอมัลติมิเตอร์: READY → CHECK… → PASS / FAIL (โจทย์สลับได้ จึงหา element ใหม่ทุกครั้ง)
   const setState = (state: string, text: string) => {
     if (box) { box.dataset.state = state; void box.offsetWidth; }
-    if (lcd) lcd.textContent = text;
-    if (big) big.textContent = text;
+    const l = document.getElementById('cp-lcd'); if (l) l.textContent = text;
+    const b = document.getElementById('cp-big'); if (b) b.textContent = text;
+  };
+  type Q = { type: 'choice' | 'value' | 'range' | 'read'; question: string; options?: string[]; placeholder?: string; unit?: string };
+  // คลังคำถามสุ่ม: เซิร์ฟเวอร์ส่งโจทย์ข้อใหม่มาหลังตอบ — วาดฟอร์มใหม่ในที่เดิม (ไม่ต้องโหลดหน้า)
+  const applyQuestion = (q: Q) => {
+    if (!form || q.type === 'read') return;
+    const tag = form.querySelector('.lcd-tag'); if (tag) tag.textContent = q.type === 'choice' ? 'SELECT' : q.type === 'range' ? 'MEASURE' : 'VALUE';
+    const lcdEl = form.querySelector('.lcd')!;
+    lcdEl.querySelector('.value')?.remove(); lcdEl.querySelector('#cp-big')?.remove();
+    if (q.type === 'choice') {
+      const bigEl = document.createElement('span'); bigEl.className = 'lcd-big'; bigEl.id = 'cp-big'; bigEl.setAttribute('aria-hidden', 'true'); lcdEl.append(bigEl);
+    } else {
+      const lab = document.createElement('label'); lab.className = 'value';
+      const sr = document.createElement('span'); sr.className = 'sr-only'; sr.textContent = 'คำตอบ';
+      const inp = document.createElement('input'); inp.type = 'text'; inp.name = 'answer'; inp.maxLength = 200; inp.required = true; inp.placeholder = q.placeholder ?? '----'; inp.autocomplete = 'off';
+      if (q.type === 'range') inp.inputMode = 'decimal';
+      lab.append(sr, inp);
+      if (q.unit) { const u = document.createElement('span'); u.className = 'unit'; u.textContent = q.unit; lab.append(u); }
+      lcdEl.append(lab);
+    }
+    const qEl = form.querySelector('.q'); if (qEl) qEl.textContent = q.question;
+    form.querySelector('.options')?.remove();
+    if (q.type === 'choice' && qEl) {
+      const wrap = document.createElement('div'); wrap.className = 'options';
+      (q.options ?? []).forEach((o, i) => {
+        const l = document.createElement('label'); const r = document.createElement('input'); r.type = 'radio'; r.name = 'answer'; r.value = String(i); r.required = true;
+        const sp = document.createElement('span'); sp.textContent = o; l.append(r, ' ', sp); wrap.append(l);
+      });
+      qEl.after(wrap);
+    }
+    setState('idle', 'READY');
   };
   const chip = (cls: string, text: string) => { const s = document.createElement('span'); s.className = `gain ${cls}`; s.textContent = text; return s; };
   const confetti = () => {
@@ -229,7 +257,8 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
         setState('pass', 'PASS');
         out.className = 'ok';
         if (data.review) {
-          out.textContent = 'ถูกต้อง! (เล่นซ้ำ — ไม่ได้รับเหรียญเพิ่ม)';
+          out.textContent = data.question ? 'ถูกต้อง! (เล่นซ้ำ — ไม่ได้รับเหรียญเพิ่ม) — สุ่มโจทย์ข้อใหม่ให้แล้ว ลองต่อได้เลย' : 'ถูกต้อง! (เล่นซ้ำ — ไม่ได้รับเหรียญเพิ่ม)';
+          if (data.question) setTimeout(() => applyQuestion(data.question), calm ? 0 : 1100);
           if (btn) btn.disabled = false;
           return;
         }
@@ -259,7 +288,8 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
       } else {
         setState('fail', 'FAIL');
         out.className = 'warn';
-        out.textContent = 'ยังไม่ถูก ลองทบทวนเนื้อหาแล้วตอบใหม่';
+        out.textContent = data.question ? 'ยังไม่ถูก ลองทบทวนเนื้อหา — สุ่มโจทย์ข้อใหม่ให้แล้ว ลองอีกครั้ง' : 'ยังไม่ถูก ลองทบทวนเนื้อหาแล้วตอบใหม่';
+        if (data.question) setTimeout(() => applyQuestion(data.question), calm ? 0 : 1100);
       }
     } catch {
       setState('fail', 'ERR');

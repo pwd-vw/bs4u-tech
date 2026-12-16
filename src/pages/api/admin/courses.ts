@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { getSessionUser, isCmsAdmin, unauthorized, json, jsonError, d1ErrorResponse } from '../../../lib/adminAuth';
 import { renderArticle } from '../../../lib/content';
-import { archiveExperimentProgress, COURSE_COIN_BUDGET, parseCheck, planCoins } from '../../../lib/courses';
+import { archiveExperimentProgress, COURSE_COIN_BUDGET, parseCheckSpec, planCoins } from '../../../lib/courses';
 
 export const prerender = false;
 
@@ -134,7 +134,7 @@ export const POST: APIRoute = async ({ request }) => {
       if (!MISSION_STATUS.includes(status)) return jsonError('status ต้องเป็น draft / published');
       if (xp === null || coins === null || (b.minutes !== '' && b.minutes != null && minutes === null)) return jsonError(`ตัวเลขไม่ถูกต้อง (เหรียญต่อภารกิจ 0–${COURSE_COIN_BUDGET})`);
       if (kit === null) return jsonError('kit_json ต้องเป็น [{"name":"…","slug":"…"}]');
-      if (!parseCheck(checkRaw)) return jsonError('check_json ไม่ถูกต้อง — ดูตัวอย่างในหน้าแอดมิน');
+      if (!parseCheckSpec(checkRaw)) return jsonError('check_json ไม่ถูกต้อง — ดูตัวอย่างในหน้าแอดมิน (คลังคำถามต้องมี 1–100 ข้อ ไม่ซ้ำกัน และไม่ใช้แบบ read)');
       const links = linkList(b.links_json);
       if (links === null) return jsonError('ลิงก์ต้องเป็น [{"label":"…","url":"https://…"}] ไม่เกิน 6 รายการ');
       const faq = faqList(b.faq_json);

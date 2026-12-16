@@ -96,6 +96,81 @@ export function gradeAnswer(c: Check, answer: unknown): boolean {
   return Number.isFinite(n) && n >= c.min && n <= c.max;
 }
 
+// ---------- คลังคำถามสุ่ม (check_json แบบ pool) ----------
+// รูปแบบ: {"type":"pool","questions":[{type:"choice"|"value"|"range",...}, ...]} — ผู้เรียนแต่ละคนได้ 1 ข้อที่สุ่มจากคลัง
+// ข้อใหม่ไม่ซ้ำข้อที่เคยได้จนกว่าจะครบคลัง · ตัวเลือก (choice) สลับลำดับทุกครั้ง · เฉลยอยู่ฝั่งเซิร์ฟเวอร์เท่านั้น
+export type PoolQuestion = Exclude<Check, { type: 'read' }> & { id: string };
+export type CheckSpec = { kind: 'single'; check: Check } | { kind: 'pool'; questions: PoolQuestion[] };
+export type DrawnCheck = { qid: string | null; check: Check; perm: number[] | null };
+
+/** id โจทย์คงที่จากเนื้อหา (แก้ข้อความ = เป็นข้อใหม่) — FNV-1a สั้น ๆ ไม่ใช่เรื่องความลับ */
+export function questionId(q: { type: string; question: string }): string {
+  let h = 0x811c9dc5;
+  for (const ch of `${q.type}|${q.question.trim()}`) { h ^= ch.codePointAt(0)!; h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}
+
+export function parseCheckSpec(raw: string): CheckSpec | null {
+  let c: Record<string, unknown>;
+  try { c = JSON.parse(raw); } catch { return null; }
+  if (c && typeof c === 'object' && c.type === 'pool') {
+    if (!Array.isArray(c.questions) || c.questions.length < 1 || c.questions.length > 100) return null;
+    const out: PoolQuestion[] = [];
+    for (const q of c.questions) {
+      const parsed = q && typeof q === 'object' && (q as { type?: unknown }).type !== 'read' ? parseCheck(JSON.stringify(q)) : null;
+      if (!parsed || parsed.type === 'read') return null;
+      out.push({ ...parsed, id: questionId(parsed) });
+    }
+    if (new Set(out.map((q) => q.id)).size !== out.length) return null; // โจทย์ซ้ำกันในคลัง
+    return { kind: 'pool', questions: out };
+  }
+  const single = parseCheck(raw);
+  return single ? { kind: 'single', check: single } : null;
+}
+
+const shuffled = (n: number): number[] => {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+const parseIds = (s: string | null | undefined): string[] => { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+
+function materialize(q: PoolQuestion, perm: number[] | null): Check {
+  const { id: _id, ...rest } = q;
+  return rest as Check;
+}
+
+/** ข้อที่ผู้เรียนเห็นอยู่ตอนนี้ (ใช้ซ้ำข้อเดิมถ้ายังไม่ตอบ) หรือสุ่มข้อใหม่ — fresh=true บังคับสุ่มข้อใหม่ (หลังตอบ) */
+export async function getDrawnCheck(db: D1Database, userSub: string | null, mission: Pick<Mission, 'id' | 'check_json'>, fresh = false): Promise<DrawnCheck | null> {
+  const spec = parseCheckSpec(mission.check_json);
+  if (!spec) return null;
+  if (spec.kind === 'single') return { qid: null, check: spec.check, perm: null };
+  const pool = spec.questions;
+  const row = userSub ? await db.prepare(`SELECT q_id, perm, seen FROM lms_check_draws WHERE user_sub = ? AND mission_id = ?`).bind(userSub, mission.id).first<{ q_id: string; perm: string | null; seen: string }>() : null;
+  const cur = row ? pool.find((q) => q.id === row.q_id) : undefined;
+  if (row && cur && !fresh) {
+    const perm = cur.type === 'choice' ? (JSON.parse(row.perm || 'null') as number[] | null) : null;
+    if (cur.type !== 'choice' || (perm && perm.length === cur.options.length)) return { qid: cur.id, check: materialize(cur, perm), perm };
+  }
+  let seen = parseIds(row?.seen).filter((id) => pool.some((q) => q.id === id));
+  let fresher = pool.filter((q) => !seen.includes(q.id) && q.id !== row?.q_id);
+  if (!fresher.length) { seen = []; fresher = pool.length > 1 ? pool.filter((q) => q.id !== row?.q_id) : pool; }  // ครบคลังแล้ว วนรอบใหม่ (ไม่ซ้ำข้อที่เพิ่งตอบ)
+  const pick = fresher[Math.floor(Math.random() * fresher.length)];
+  const perm = pick.type === 'choice' ? shuffled(pick.options.length) : null;
+  if (userSub) {
+    await db.prepare(`INSERT INTO lms_check_draws (user_sub, mission_id, q_id, perm, seen) VALUES (?1, ?2, ?3, ?4, ?5)
+      ON CONFLICT(user_sub, mission_id) DO UPDATE SET q_id = excluded.q_id, perm = excluded.perm, seen = excluded.seen, drawn_at = datetime('now')`)
+      .bind(userSub, mission.id, pick.id, perm ? JSON.stringify(perm) : null, JSON.stringify([...seen, pick.id].slice(-100))).run();
+  }
+  return { qid: pick.id, check: materialize(pick, perm), perm };
+}
+
+/** รูปที่ส่งไปหน้าเว็บ: ตัวเลือกเรียงตามลำดับที่สุ่ม ไม่มีเฉลย */
+export function publicDrawn(d: DrawnCheck): PublicCheck {
+  if (d.check.type === 'choice' && d.perm) return { type: 'choice', question: d.check.question, options: d.perm.map((i) => (d.check as Extract<Check, { type: 'choice' }>).options[i]) };
+  return publicCheck(d.check);
+}
+
 /** ผู้เรียนเลเวลเท่าไรจาก XP รวม — 100 XP ต่อเลเวล */
 export const learnerLevel = (xp: number) => 1 + Math.floor(xp / 100);
 
@@ -334,7 +409,7 @@ export async function publishedMissionCounts(db: D1Database): Promise<Map<number
 // ---------- ส่งคำตอบ ----------
 
 export type SubmitResult =
-  | { ok: true; passed: boolean; already?: boolean; review?: boolean; xp: number; coins: number; courseCompleted: boolean; bonusCoins: number; nextHref: string | null }
+  | { ok: true; question?: PublicCheck; passed: boolean; already?: boolean; review?: boolean; xp: number; coins: number; courseCompleted: boolean; bonusCoins: number; nextHref: string | null }
   | { ok: false; status: number; error: string };
 
 export async function submitAnswer(
@@ -359,12 +434,26 @@ export async function submitAnswer(
   const idx = missions.findIndex((m) => m.id === mission.id);
   const next = idx >= 0 ? missions[idx + 1] ?? null : null;
   const nextHref = next ? `/courses/${course.slug}/${next.slug}/` : null;
-  const check = parseCheck(mission.check_json);
-  if (!check) return { ok: false, status: 500, error: 'เช็กพอยต์ของภารกิจนี้ตั้งค่าไม่ถูกต้อง แจ้งผู้ดูแล' };
-  const ok = gradeAnswer(check, answer);
+  const spec = parseCheckSpec(mission.check_json);
+  if (!spec) return { ok: false, status: 500, error: 'เช็กพอยต์ของภารกิจนี้ตั้งค่าไม่ถูกต้อง แจ้งผู้ดูแล' };
+  let ok: boolean;
+  let nextQuestion: PublicCheck | undefined;
+  if (spec.kind === 'pool') {
+    // ตรวจตามโจทย์ที่เซิร์ฟเวอร์สุ่มให้ผู้เรียนคนนี้ — ไม่รับ id โจทย์จากหน้าเว็บ
+    const drawn = await getDrawnCheck(db, user.id, mission);
+    if (!drawn || drawn.check.type === 'read') return { ok: false, status: 409, error: 'โจทย์ถูกอัปเดต โหลดหน้านี้ใหม่เพื่อรับโจทย์ข้อใหม่' };
+    let real: unknown = answer;
+    if (drawn.check.type === 'choice') real = Number.isInteger(answer) && drawn.perm && (answer as number) >= 0 && (answer as number) < drawn.perm.length ? drawn.perm[answer as number] : -1;
+    ok = gradeAnswer(drawn.check, real);
+    // ตอบแล้ว (ถูกหรือผิด) สุ่มข้อใหม่ให้ทันที — ตอบผิดได้ลองข้อใหม่ ตอบถูกแล้วเล่นซ้ำจะไม่เจอข้อเดิม
+    const again = await getDrawnCheck(db, user.id, mission, true);
+    if (again) nextQuestion = publicDrawn(again);
+  } else {
+    ok = gradeAnswer(spec.check, answer);
+  }
 
   // โหมดทบทวน: ภารกิจที่ผ่านแล้วตอบซ้ำได้ ตรวจถูก/ผิดตามปกติ แต่ไม่ได้เหรียญ/XP เพิ่ม
-  if (passed.has(mission.id)) return { ok: true, passed: ok, already: true, review: true, xp: 0, coins: 0, courseCompleted: false, bonusCoins: 0, nextHref };
+  if (passed.has(mission.id)) return { ok: true, question: nextQuestion, passed: ok, already: true, review: true, xp: 0, coins: 0, courseCompleted: false, bonusCoins: 0, nextHref };
   const prev = idx > 0 ? missions[idx - 1] : null;
   if (prev && !passed.has(prev.id)) return { ok: false, status: 409, error: `ต้องผ่านภารกิจ "${prev.title}" ก่อน` };
 
@@ -380,7 +469,7 @@ export async function submitAnswer(
     .bind(user.id, mission.id, ok ? 'passed' : 'started', ok ? new Date().toISOString() : null, mode);
   if (!ok) {
     await upsert.run();
-    return { ok: true, passed: false, xp: 0, coins: 0, courseCompleted: false, bonusCoins: 0, nextHref: null };
+    return { ok: true, question: nextQuestion, passed: false, xp: 0, coins: 0, courseCompleted: false, bonusCoins: 0, nextHref: null };
   }
 
   // เคยได้รางวัลแล้ว (เช่น เริ่มหลักสูตรใหม่แล้วผ่านซ้ำ) → ไม่ได้เพิ่ม และไม่แสดงว่าได้

@@ -191,16 +191,25 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       </section>
     </main>
 
-    <dialog id="media-dialog">
-      <form method="dialog" class="dlg-head"><strong>แทรกรูปภาพ (asset.bs4u-tech.com)</strong><button value="close">ปิด</button></form>
+    <dialog id="media-dialog" aria-labelledby="media-title">
+      <form method="dialog" class="dlg-head"><strong id="media-title">เลือกรูปจากคลังสื่อ (asset.bs4u-tech.com)</strong><button value="close">ปิด</button></form>
       <div class="row">
-        <label>โฟลเดอร์ <select id="media-track"><option value="courses">courses</option><option value="">ทั้งหมด</option><option value="tutorials">tutorials</option><option value="foundations">foundations</option><option value="blog">blog</option><option value="tools">tools</option></select></label>
-        <label>อัปโหลดรูปใหม่ (เก็บใน courses/&lt;slug แล็บ&gt;/) <input type="file" id="media-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" /></label>
-        <label>คำอธิบายรูป (alt) <input id="media-alt" placeholder="เช่น ผังต่อสาย DHT22" /></label>
+        <label>โฟลเดอร์ <select id="media-track"></select></label>
+        <label>ค้นหาชื่อไฟล์ <input id="media-search" type="search" placeholder="เช่น wiring, dht22" /></label>
+        <label class="upload-btn">⬆ อัปโหลดรูปใหม่ <input type="file" id="media-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" /></label>
       </div>
-      <p class="hint">คลิกรูปเพื่อแทรกที่ตำแหน่งเคอร์เซอร์ · JPEG/PNG แปลงเป็น WebP อัตโนมัติ · สูงสุด 8MB</p>
-      <div id="media-grid" class="media-grid"></div>
+      <p class="hint" id="media-hint">คลิกรูปเพื่อเลือก แล้วตรวจคำอธิบาย (alt) ก่อนกด "แทรกรูปนี้" · ไม่มีรูปที่ต้องการ? อัปโหลดใหม่ได้ (เก็บในโฟลเดอร์ที่เลือก) · JPEG/PNG แปลงเป็น WebP อัตโนมัติ · สูงสุด 8MB</p>
+      <div id="media-grid" class="media-grid" role="listbox" aria-label="รูปภาพ"></div>
+      <p class="hint" id="media-empty" hidden>ยังไม่มีรูปในโฟลเดอร์นี้ — อัปโหลดรูปใหม่ด้านบนได้เลย</p>
       <button type="button" id="media-more" hidden>โหลดเพิ่ม</button>
+      <div class="media-pick" id="media-pick" hidden>
+        <img id="media-prev" alt="" />
+        <div class="media-pick-form">
+          <b id="media-name"></b>
+          <label>คำอธิบายรูป (alt text — เพื่อ SEO และผู้ใช้โปรแกรมอ่านจอ) <input id="media-alt" placeholder="เช่น ผังต่อสาย DHT22 กับ Pico 2" /></label>
+          <div class="actions"><button type="button" id="media-insert" class="primary">แทรกรูปนี้ในบทความ</button></div>
+        </div>
+      </div>
     </dialog>
 
     <script>
@@ -372,45 +381,81 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
 
       const dlg = $<HTMLDialogElement>('#media-dialog');
       const grid = $('#media-grid');
+      const trackSel = $<HTMLSelectElement>('#media-track');
+      const searchBox = $<HTMLInputElement>('#media-search');
+      const pickBox = $('#media-pick');
       let mediaCursor: string | null = null;
+      let picked: { url: string; key: string } | null = null;
+      const curSlug = () => data.courses.find((c) => c.id === courseId)?.slug || '';
+      function fillFolders() {
+        const slug = curSlug();
+        const opts: [string, string][] = [];
+        if (slug) opts.push([`courses/${slug}`, `แล็บนี้ (courses/${slug})`]);
+        opts.push(['courses', 'ทุกแล็บ (courses)'], ['', 'ทั้งหมดทุกโฟลเดอร์'], ['tutorials', 'tutorials'], ['foundations', 'foundations'], ['blog', 'blog'], ['tools', 'tools'], ['stories', 'stories']);
+        trackSel.replaceChildren(...opts.map(([v, t]) => new Option(t, v)));
+      }
+      function selectMedia(url: string, key: string) {
+        picked = { url, key };
+        grid.querySelectorAll<HTMLElement>('.media-item').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.key === key)));
+        ($<HTMLImageElement>('#media-prev')).src = url;
+        $('#media-name').textContent = key;
+        $<HTMLInputElement>('#media-alt').value = key.split('/').pop()!.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ');
+        pickBox.hidden = false;
+        $<HTMLInputElement>('#media-alt').focus();
+        $('#media-alt').scrollIntoView({ block: 'nearest' });
+      }
+      function addMediaItem(it: Row, prepend = false) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'media-item'; b.title = it.key; b.dataset.key = it.key; b.setAttribute('role', 'option');
+        const img = document.createElement('img'); img.src = it.url; img.alt = ''; img.loading = 'lazy';
+        b.append(img, el('span', it.key.split('/').slice(1).join('/')));
+        b.onclick = () => selectMedia(it.url, it.key);
+        if (prepend) grid.prepend(b); else grid.append(b);
+      }
+      function applySearch() {
+        const q = searchBox.value.trim().toLowerCase();
+        let shown = 0;
+        grid.querySelectorAll<HTMLElement>('.media-item').forEach((b) => { const ok = !q || (b.dataset.key || '').toLowerCase().includes(q); b.hidden = !ok; if (ok) shown++; });
+        $('#media-empty').hidden = shown > 0 || !!mediaCursor;
+      }
       async function loadMedia(reset: boolean) {
-        const track = $<HTMLSelectElement>('#media-track').value;
-        const res = await fetch(`/api/admin/media?track=${encodeURIComponent(track)}${!reset && mediaCursor ? `&cursor=${encodeURIComponent(mediaCursor)}` : ''}`);
+        const res = await fetch(`/api/admin/media?track=${encodeURIComponent(trackSel.value)}${!reset && mediaCursor ? `&cursor=${encodeURIComponent(mediaCursor)}` : ''}`);
         if (!res.ok) return alert('โหลดรายการรูปไม่สำเร็จ');
         const d = await res.json();
-        if (reset) grid.replaceChildren();
-        for (const it of d.items as Row[]) {
-          if (!/\.(webp|png|jpe?g|gif|svg)$/i.test(it.key)) continue;
-          const b = document.createElement('button'); b.type = 'button'; b.className = 'media-item'; b.title = it.key;
-          const img = document.createElement('img'); img.src = it.url; img.alt = ''; img.loading = 'lazy';
-          b.append(img, el('span', it.key.split('/').slice(1).join('/')));
-          b.onclick = () => pickMedia(it.url, it.key);
-          grid.append(b);
-        }
+        if (reset) { grid.replaceChildren(); picked = null; pickBox.hidden = true; }
+        for (const it of d.items as Row[]) if (/\.(webp|png|jpe?g|gif|svg)$/i.test(it.key)) addMediaItem(it);
         mediaCursor = d.cursor;
         $('#media-more').hidden = !mediaCursor;
+        applySearch();
       }
-      function pickMedia(url: string, key: string) {
-        if (!mdTarget) return;
-        const alt = ($<HTMLInputElement>('#media-alt').value || key.split('/').pop()!.replace(/\.[a-z]+$/i, '')).replace(/[\[\]]/g, '');
-        dlg.close();
-        insertAt(mdTarget, `\n![${alt}](${url})\n`, '', '');
-      }
-      function openMedia() { dlg.showModal(); loadMedia(true); }
-      $('#media-track').addEventListener('change', () => loadMedia(true));
+      function openMedia() { fillFolders(); searchBox.value = ''; dlg.showModal(); loadMedia(true); }
+      trackSel.addEventListener('change', () => loadMedia(true));
+      searchBox.addEventListener('input', applySearch);
       $('#media-more').addEventListener('click', () => loadMedia(false));
+      $('#media-insert').addEventListener('click', () => {
+        if (!picked || !mdTarget) return;
+        const alt = ($<HTMLInputElement>('#media-alt').value.trim() || 'รูปประกอบ').replace(/[\[\]]/g, '');
+        dlg.close();
+        insertAt(mdTarget, `\n![${alt}](${picked.url})\n`, '', '');
+      });
       $<HTMLInputElement>('#media-file').addEventListener('change', async (e) => {
         const input = e.target as HTMLInputElement;
         const file = input.files?.[0];
         if (!file) return;
-        const course = data.courses.find((c) => c.id === courseId);
+        // อัปโหลดเข้าโฟลเดอร์ที่เลือก: courses/<slug> → track courses, slug นั้น · โฟลเดอร์อื่น/ทั้งหมด → ใช้ slug ของแล็บนี้
+        const v = trackSel.value;
+        const track = ['tutorials', 'foundations', 'blog', 'tools', 'stories'].includes(v) ? v : 'courses';
+        const slug = v.startsWith('courses/') ? v.split('/')[1] : curSlug() || 'general';
         const fd = new FormData();
-        fd.append('file', file); fd.append('track', 'courses'); fd.append('slug', course?.slug || 'general');
+        fd.append('file', file); fd.append('track', track); fd.append('slug', slug);
+        $('#media-hint').textContent = 'กำลังอัปโหลด…';
         const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
         input.value = '';
+        $('#media-hint').textContent = 'คลิกรูปเพื่อเลือก แล้วตรวจคำอธิบาย (alt) ก่อนกด "แทรกรูปนี้"';
         if (!res.ok) { const d = await res.json().catch(() => null); return alert(d?.error || 'อัปโหลดไม่สำเร็จ'); }
         const it = await res.json();
-        pickMedia(it.url, it.key);
+        if (!grid.querySelector(`[data-key="${CSS.escape(it.key)}"]`)) addMediaItem(it, true);
+        searchBox.value = ''; applySearch();
+        selectMedia(it.url, it.key);   // เลือกรูปที่เพิ่งอัปโหลดให้เลย — ใส่ alt แล้วกดแทรก
       });
 
       // ---------- ตัวเลือกสินค้า (หมวดหมู่ / ค้นชื่อหรือ SKU จาก piwd-os) ----------
@@ -555,36 +600,37 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
 
         // ----- จุดตรวจ -----
         type Chk = { type: string; question?: string; options?: string[]; answer?: number; accept?: string[]; placeholder?: string; unit?: string; min?: number; max?: number };
-        function drawCheck() {
-          const c = state as Chk;
-          const sync = () => {
-            const o: Chk = { type: c.type };
-            if (c.type === 'read') { if (c.question) o.question = c.question; }
-            else {
-              o.question = c.question ?? '';
-              if (c.type === 'choice') { o.options = c.options ?? []; o.answer = c.answer ?? 0; }
-              if (c.type === 'value') { o.accept = (c.accept ?? []).filter((x) => x.trim()); if (c.placeholder) o.placeholder = c.placeholder; }
-              if (c.type === 'range') { o.min = c.min; o.max = c.max; if (c.unit) o.unit = c.unit; if (c.placeholder) o.placeholder = c.placeholder; }
-            }
-            commit(o);
-          };
+        function normChk(c: Chk): Chk {
+          const o: Chk = { type: c.type };
+          if (c.type === 'read') { if (c.question) o.question = c.question; }
+          else {
+            o.question = c.question ?? '';
+            if (c.type === 'choice') { o.options = c.options ?? []; o.answer = c.answer ?? 0; }
+            if (c.type === 'value') { o.accept = (c.accept ?? []).filter((x) => x.trim()); if (c.placeholder) o.placeholder = c.placeholder; }
+            if (c.type === 'range') { o.min = c.min; o.max = c.max; if (c.unit) o.unit = c.unit; if (c.placeholder) o.placeholder = c.placeholder; }
+          }
+          return o;
+        }
+        // ตัวกรอกโจทย์ 1 ข้อ (ใช้ทั้งโหมดข้อเดียวและแต่ละข้อในคลังคำถาม)
+        function drawChk(c: Chk, parent: HTMLElement, onSync: () => void, rerender: () => void, allowRead: boolean) {
+          const sync = onSync;
           const typeSel = document.createElement('select');
-          for (const [v, t] of [['choice', 'เลือกคำตอบ (ตัวเลือกหลายข้อ มี 1 ข้อที่ถูก)'], ['value', 'พิมพ์คำตอบ (ตรงกับคำตอบที่กำหนดไว้)'], ['range', 'ใส่ตัวเลขที่วัดได้ (อยู่ในช่วงที่กำหนด)'], ['read', 'อ่านจบแล้ว (กดปุ่มยืนยัน)']]) typeSel.append(new Option(t, v));
+          for (const [v, t] of [['choice', 'เลือกคำตอบ (ตัวเลือกหลายข้อ มี 1 ข้อที่ถูก)'], ['value', 'พิมพ์คำตอบ (ตรงกับคำตอบที่กำหนดไว้)'], ['range', 'ใส่ตัวเลขที่วัดได้ (อยู่ในช่วงที่กำหนด)'], ['read', 'อ่านจบแล้ว (กดปุ่มยืนยัน)']]) if (allowRead || v !== 'read') typeSel.append(new Option(t, v));
           typeSel.value = c.type;
           typeSel.onchange = () => {
             c.type = typeSel.value;
             if (c.type === 'choice' && !c.options?.length) { c.options = ['', '']; c.answer = 0; }
             if (c.type === 'value' && !c.accept?.length) c.accept = [''];
-            sync(); redraw();
+            sync(); rerender();
           };
-          box.append(field('รูปแบบจุดตรวจ', typeSel));
+          parent.append(field('รูปแบบจุดตรวจ', typeSel));
           if (c.type === 'read') {
             const q = inp(c.question ?? '', 'อ่านบทนี้จบแล้ว (ไม่กรอกก็ได้)'); q.oninput = () => { c.question = q.value; sync(); };
-            box.append(field('ข้อความบนปุ่ม/โจทย์ (ไม่บังคับ)', q));
+            parent.append(field('ข้อความบนปุ่ม/โจทย์ (ไม่บังคับ)', q));
             sync(); return;
           }
           const q = inp(c.question ?? '', 'เช่น Raspberry Pi Pico 2 ใช้ชิปรุ่นใด'); q.oninput = () => { c.question = q.value; sync(); };
-          box.append(field('โจทย์ / คำถาม', q));
+          parent.append(field('โจทย์ / คำถาม', q));
 
           if (c.type === 'choice') {
             const opts = (c.options ??= ['', '']);
@@ -600,20 +646,20 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
                 if (opts.length <= 2) return alert('ต้องมีอย่างน้อย 2 ตัวเลือก');
                 opts.splice(i, 1);
                 if ((c.answer ?? 0) === i) c.answer = 0; else if ((c.answer ?? 0) > i) c.answer = (c.answer ?? 0) - 1;
-                sync(); redraw();
+                sync(); rerender();
               }, 'danger'));
               list.append(line);
             });
-            box.append(list, btn('+ เพิ่มตัวเลือก', () => { opts.push(''); sync(); redraw(); }));
-            box.append(el('p', 'ติ๊กวงกลมหน้าตัวเลือกที่เป็นคำตอบที่ถูก (ผู้เล่นไม่เห็นเครื่องหมายนี้)'));
+            parent.append(list, btn('+ เพิ่มตัวเลือก', () => { opts.push(''); sync(); rerender(); }));
+            parent.append(el('p', 'ติ๊กวงกลมหน้าตัวเลือกที่เป็นคำตอบที่ถูก (ผู้เล่นไม่เห็นเครื่องหมายนี้)'));
           }
 
           if (c.type === 'value') {
             const t = txt((c.accept ?? []).join('\n'), 3, 'พิมพ์คำตอบที่ยอมรับ บรรทัดละ 1 แบบ\nเช่น\n150000000\n150mhz');
             t.oninput = () => { c.accept = t.value.split('\n'); sync(); };
-            box.append(field('คำตอบที่ยอมรับ (บรรทัดละ 1 คำตอบ)', t, 'ไม่สนตัวพิมพ์เล็ก-ใหญ่ ช่องว่างและจุลภาค (150,000,000 = 150000000) — ใส่หลายรูปแบบได้ เช่น 0x76 และ 118'));
+            parent.append(field('คำตอบที่ยอมรับ (บรรทัดละ 1 คำตอบ)', t, 'ไม่สนตัวพิมพ์เล็ก-ใหญ่ ช่องว่างและจุลภาค (150,000,000 = 150000000) — ใส่หลายรูปแบบได้ เช่น 0x76 และ 118'));
             const ph = inp(c.placeholder ?? '', 'เช่น 150 MHz'); ph.oninput = () => { c.placeholder = ph.value; sync(); };
-            box.append(field('ตัวอย่างในช่องกรอก (ไม่บังคับ)', ph));
+            parent.append(field('ตัวอย่างในช่องกรอก (ไม่บังคับ)', ph));
           }
 
           if (c.type === 'range') {
@@ -626,9 +672,47 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
             un.oninput = () => { c.unit = un.value; sync(); };
             ph.oninput = () => { c.placeholder = ph.value; sync(); };
             row.append(field('ค่าต่ำสุดที่ยอมรับ', mn), field('ค่าสูงสุดที่ยอมรับ', mx), field('หน่วย', un), field('ตัวอย่างในช่องกรอก', ph));
-            box.append(row, el('p', 'ผ่านเมื่อผู้เล่นกรอกตัวเลขที่อยู่ระหว่างค่าต่ำสุดและสูงสุด (รวมทั้งสองค่า) เหมาะกับค่าที่วัดได้จริงจากบอร์ด'));
+            parent.append(row, el('p', 'ผ่านเมื่อผู้เล่นกรอกตัวเลขที่อยู่ระหว่างค่าต่ำสุดและสูงสุด (รวมทั้งสองค่า) เหมาะกับค่าที่วัดได้จริงจากบอร์ด'));
           }
           sync();
+        }
+        function drawCheck() {
+          const st = state as { type: string; questions?: Chk[] } & Chk;
+          const isPool = st.type === 'pool';
+          const modeSel = document.createElement('select');
+          modeSel.append(new Option('ข้อเดียว — ผู้เรียนทุกคนได้โจทย์เดียวกัน', 'single'), new Option('คลังคำถามสุ่ม — ผู้เรียนแต่ละคนได้ข้อที่สุ่มจากคลัง (แนะนำ)', 'pool'));
+          modeSel.value = isPool ? 'pool' : 'single';
+          modeSel.onchange = () => {
+            if (modeSel.value === 'pool' && !isPool) {
+              const first = st.type === 'read' ? { type: 'choice', question: '', options: ['', ''], answer: 0 } : normChk(st);
+              state = { type: 'pool', questions: [first] };
+            } else if (modeSel.value === 'single' && isPool) {
+              state = (st.questions && st.questions[0]) || { type: 'choice', question: '', options: ['', ''], answer: 0 };
+            }
+            commit(state); redraw();
+          };
+          box.append(field('โหมดจุดตรวจ', modeSel));
+          if (!isPool) {
+            drawChk(st, box, () => commit(normChk(st)), redraw, true);
+            return;
+          }
+          const qs = (st.questions ??= []);
+          const syncPool = () => commit({ type: 'pool', questions: qs.map(normChk) });
+          box.append(el('p', 'ระบบสุ่ม 1 ข้อจากคลังให้ผู้เรียนแต่ละคน ข้อใหม่จะไม่ซ้ำข้อที่เคยได้จนกว่าจะครบคลัง ตัวเลือกแบบเลือกคำตอบสลับลำดับทุกครั้ง · ควรมีอย่างน้อย 5 ข้อ — ยิ่งมากยิ่งเล่นซ้ำได้นานและแชร์คำตอบกันยาก · แก้ข้อความโจทย์ = นับเป็นข้อใหม่'));
+          const list = el('div'); list.className = 'ed-list';
+          qs.forEach((q, i) => {
+            const item = el('div'); item.className = 'ed-item';
+            const hd = el('div'); hd.className = 'ed-head';
+            hd.append(el('b', `ข้อ ${i + 1}`), btn('ลบข้อนี้', () => { if (qs.length <= 1) return alert('คลังต้องมีอย่างน้อย 1 ข้อ'); qs.splice(i, 1); syncPool(); redraw(); }, 'danger'));
+            item.append(hd);
+            drawChk(q, item, syncPool, redraw, false);
+            list.append(item);
+          });
+          box.append(list);
+          const add = btn('+ เพิ่มคำถามในคลัง', () => { qs.push({ type: 'choice', question: '', options: ['', ''], answer: 0 }); syncPool(); redraw(); });
+          add.disabled = qs.length >= 100;
+          box.append(add, el('p', `ในคลัง ${qs.length} ข้อ`));
+          syncPool();
         }
         draw();
       });
@@ -695,9 +779,21 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       .result:disabled { opacity: .55; cursor: default; }
       #media-dialog { width: min(960px, 94vw); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem 1.25rem; }
       .dlg-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .5rem; }
-      .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; max-height: 60vh; overflow: auto; margin: .5rem 0; }
-      .media-item { display: grid; gap: .25rem; padding: .35rem; background: var(--white); color: var(--text); border-color: var(--border); font-size: .7rem; word-break: break-all; }
-      .media-item img { width: 100%; height: 100px; object-fit: contain; background: var(--surface-alt); }
+      .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: .6rem; max-height: 46vh; overflow: auto; margin: .5rem 0; padding: .1rem; }
+      .media-item { display: grid; gap: .25rem; padding: .35rem; background: var(--white); color: var(--text); border: 2px solid var(--border); font-size: .7rem; word-break: break-all; text-align: left; }
+      .media-item:hover { border-color: var(--blue); }
+      .media-item[aria-selected=true] { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(31, 111, 235, .25); background: var(--blue-soft); }
+      .media-item img { width: 100%; height: 120px; object-fit: contain; background: repeating-conic-gradient(#f1f3f6 0 25%, #fff 0 50%) 0 0 / 14px 14px; }
+      .upload-btn { align-self: end; cursor: pointer; }
+      .upload-btn input { display: none; }
+      .upload-btn { display: inline-block; padding: .4rem .9rem; border: 1px solid var(--blue); border-radius: var(--radius-sm); background: var(--blue); color: #fff; font-size: .85rem; }
+      .media-pick { position: sticky; bottom: 0; display: grid; grid-template-columns: 120px 1fr; gap: .9rem; align-items: center; margin-top: .5rem; padding: .75rem; border: 2px solid var(--blue); border-radius: var(--radius-md); background: var(--white); }
+      .media-pick img { width: 120px; height: 90px; object-fit: contain; background: var(--surface-alt); border-radius: var(--radius-sm); }
+      .media-pick-form { display: grid; gap: .4rem; min-width: 0; }
+      .media-pick-form b { font-size: .8rem; word-break: break-all; }
+      .media-pick-form label { display: grid; gap: .15rem; font-size: .8rem; color: var(--text-secondary); }
+      button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+      @media (max-width: 560px) { .media-pick { grid-template-columns: 1fr; } }
       #budget { font-weight: 600; }
       #budget.over { color: var(--red); }
       .table-wrap { overflow-x: auto; }
