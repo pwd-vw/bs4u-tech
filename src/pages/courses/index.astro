@@ -7,6 +7,7 @@ import { getWalletBalance, syncRewards, type PiwdEnv } from '../../lib/piwd';
 import PageHead from '../../components/PageHead.astro';
 import Icon from '../../components/Icon.astro';
 import { accentFor } from '../../lib/icons';
+import { groupLabs } from '../../lib/labGroups';
 import SurveyInvite from '../../components/SurveyInvite.astro';
 export const prerender = false;
 
@@ -23,10 +24,13 @@ if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
 const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent('https://www.bs4u-tech.com/courses/')}`;
 ---
 <BaseLayout title="แล็บ — คอร์สเรียนบอร์ดแบบเล่นเกม" description="แล็บลงมือจริง คอร์สเรียน Raspberry Pi Pico, ESP32, Raspberry Pi 5 และ Radxa แบบเกม ทีละด่าน ผ่านด่านรับเหรียญเป็นส่วนลดซื้ออุปกรณ์">
-  <PageHead icon="flask" title="แล็บเมกเกอร์ — เล่นบอร์ดทีละด่าน" mascot>
+  <PageHead icon="flask" title="Play Learn Build" mascot>
+    <span slot="title">Play <span class="learn">Learn</span> <span class="build-tag">Build</span></span>
+    <p class="tagline">สนุกกับบอร์ด ต่อยอดสู่โลกจริง</p>
+    <p class="mission">ภารกิจแห่งการเรียนรู้ สู่การสร้างนวัตกรรม</p>
     <p class="page-head-intro">
-      ลงมือทีละภารกิจ จากไฟกะพริบดวงแรกไปจนถึงโปรเจกต์จริง ผ่านเช็กพอยต์แล้วได้ XP และเหรียญ
-      ใช้เหรียญเป็นส่วนลดซื้ออุปกรณ์ที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a>{' '}
+      แล็บลงมือจริงสำหรับเมกเกอร์ — ไมโครคอนโทรลเลอร์และคอมพิวเตอร์บอร์ดเดียว ตั้งแต่ไฟกะพริบดวงแรกจนถึง Edge AI
+      ผ่านด่านเก็บ XP และเหรียญ ใช้เป็นส่วนลดซื้ออุปกรณ์ที่ <a href="https://pwdvisionworks.com/">pwdvisionworks.com</a>{' '}
       — <a href="/courses/rules/">อ่านกติกาเหรียญ</a>
     </p>
   </PageHead>
@@ -50,8 +54,15 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
 
   <SurveyInvite ref="www-labs" />
 
-  <ol class="card-grid courses">
-    {courses.map((c) => {
+  <nav class="group-nav" aria-label="หมวดหมู่แล็บ">
+    {groupLabs(courses).map(({ group, items }) => <a href={`#${group.id}`}>{group.title} <b>{items.length}</b></a>)}
+  </nav>
+
+  {groupLabs(courses).map(({ group, items }) => (
+    <section class="lab-group" id={group.id}>
+      <h2 class="group-title"><Icon name={group.icon} size={20} /> {group.title}{group.sub && <small>{group.sub}</small>}</h2>
+      <ol class="card-grid courses">
+    {items.map((c) => {
       const total = totals.get(c.id) ?? 0;
       const done = passed.get(c.id) ?? 0;
       const soon = c.status === 'coming_soon';
@@ -81,10 +92,24 @@ const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponen
         </li>
       );
     })}
-  </ol>
+      </ol>
+    </section>
+  ))}
 </BaseLayout>
 
 <style>
+  :global(.page-head .tagline) { margin: .5rem 0 0; font-size: clamp(1.15rem, 2.2vw, 1.5rem); font-weight: 700; color: var(--heading); }
+  :global(.page-head .mission) { margin: .1rem 0 .4rem; font-weight: 600; color: var(--blue); }
+  :global(.page-head .learn) { color: var(--blue); }
+  :global(.page-head .build-tag) { display: inline-block; padding: 0 .3em .02em; background: #fde047; color: #111827; border: 2.5px solid #111827; border-radius: 10px; box-shadow: 3px 3px 0 #111827; transform: rotate(-2deg); }
+  .group-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.5rem; }
+  .group-nav a { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .85rem; border: 1.5px solid var(--blue-border); border-radius: 999px; background: #fff; color: var(--heading); font-weight: 600; font-size: .9rem; }
+  .group-nav a:hover { background: var(--blue-soft); text-decoration: none; }
+  .group-nav b { font-size: .75rem; padding: 0 .45rem; border-radius: 999px; background: var(--blue); color: #fff; }
+  .lab-group { margin-top: 2rem; }
+  .group-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem; margin: 0 0 .85rem; font-size: 1.3rem; }
+  .group-title :global(.icon) { align-self: center; color: var(--blue); }
+  .group-title small { font-size: .875rem; font-weight: 500; color: var(--text-secondary); }
   .stats { display: flex; gap: 1rem; margin: 1rem 0 2rem; flex-wrap: wrap; }
   .stats > div { --c: var(--blue); position: relative; border: 1px solid var(--border); border-top: 3px solid var(--c); border-radius: var(--radius-md); padding: .75rem 1.25rem; min-width: 7.5rem; background: #fff; }
   .stats > div > :global(.icon) { position: absolute; top: .7rem; right: .8rem; color: var(--c); opacity: .8; }

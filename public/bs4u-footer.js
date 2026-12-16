@@ -78,7 +78,6 @@
         <div class="bsf-col-title">Company</div>
         <ul class="bsf-links">
           <li><a href="https://pwdvisionworks.com" target="_blank" rel="noopener">pwdvisionworks.com</a></li>
-          <li><a href="https://pwdvisionworks.co.th" target="_blank" rel="noopener">pwdvisionworks.co.th</a></li>
           <li><a href="https://pwdvisionworks.com/contactus" target="_blank" rel="noopener">ติดต่อเรา</a></li>
           <li><a href="mailto:contact@pwdvisionworks.com">contact@pwdvisionworks.com</a></li>
         </ul>

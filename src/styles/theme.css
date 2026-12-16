@@ -53,6 +53,10 @@
   --accent-hover: var(--blue-hover);
   --cyan: var(--blue);
   --shadow-card: none;
+  /* กรอบการ์ดชัดขึ้น: ขอบเทา-น้ำเงินเข้ม 2px + เงาแข็งบาง ๆ ด้านล่าง */
+  --card-border: 2px solid #8da2bf;
+  --card-shadow: 0 3px 0 #c3cfe0;
+  --card-shadow-hover: 0 5px 0 var(--accent, var(--blue));
 }
 
 * { box-sizing: border-box; }
@@ -116,9 +120,9 @@ img, video { max-width: 100%; height: auto; }
 .card-grid > li { display: flex; min-width: 0; }
 .link-card {
   display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; width: 100%; min-width: 0;
-  padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--white); color: var(--text);
+  padding: 1.25rem; border: var(--card-border); border-radius: var(--radius-md); box-shadow: var(--card-shadow); background: var(--white); color: var(--text);
 }
-a.link-card:hover { border-color: var(--blue); color: var(--text); text-decoration: none; }
+a.link-card:hover { border-color: var(--accent, var(--blue)); box-shadow: var(--card-shadow-hover); color: var(--text); text-decoration: none; }
 a.link-card:hover .card-title { color: var(--blue); }
 .card-title { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.45; color: var(--heading); }
 .card-desc { margin: 0; font-size: 0.95rem; line-height: 1.65; color: var(--text-secondary); }
@@ -160,7 +164,8 @@ a.link-card:hover .card-title { color: var(--blue); }
 /* การ์ดแล็บ: สีประจำบอร์ด (ตั้ง --accent / --accent-soft ที่ style ของการ์ด) */
 .lab-card { --accent: var(--blue); --accent-soft: var(--blue-soft); position: relative; border-top: 4px solid var(--accent) !important; }
 .lab-card .lab-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .6rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .78rem; font-weight: 700; }
-.lab-card:hover { box-shadow: 0 8px 24px -12px var(--accent); }
+.lab-card { border-color: #8da2bf; }
+.lab-card:hover { box-shadow: var(--card-shadow-hover), 0 10px 24px -12px var(--accent); }
 .lab-card .lab-go { display: inline-flex; align-items: center; gap: .3rem; margin-top: .75rem; color: var(--accent); font-weight: 700; font-size: .9rem; }
 
 @media (prefers-reduced-motion: no-preference) {

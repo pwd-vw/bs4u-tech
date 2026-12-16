@@ -31,8 +31,8 @@ const fmt = (ts: string) => new Date(ts.replace(' ', 'T') + 'Z').toLocaleDateStr
 
 <style is:global>
   .post-grid { list-style: none; padding: 0; margin: .75rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
-  .post-card { display: flex; flex-direction: column; gap: .3rem; height: 100%; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; color: var(--text); padding-bottom: .75rem; }
-  .post-card:hover { border-color: var(--blue); text-decoration: none; }
+  .post-card { display: flex; flex-direction: column; gap: .3rem; height: 100%; border: var(--card-border); border-radius: var(--radius-md); box-shadow: var(--card-shadow); overflow: hidden; color: var(--text); padding-bottom: .75rem; }
+  .post-card:hover { border-color: var(--blue); box-shadow: 0 5px 0 var(--blue); text-decoration: none; }
   .post-card img, .post-noimg { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-alt); }
   .post-noimg { display: flex; align-items: center; justify-content: center; font-size: 2rem; color: var(--blue); background-image: var(--circuit), var(--grad-soft) !important; background-size: 120px 120px, cover !important; }
   .post-meta, .post-title, .post-by { padding: 0 .75rem; }

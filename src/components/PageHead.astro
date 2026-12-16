@@ -7,7 +7,7 @@ const { icon, title, intro, mascot = false } = Astro.props;
 ---
 <header class:list={['page-head', 'circuit-bg', { 'has-mascot': mascot }]}>
   <div class="page-head-text">
-    <h1><span class="page-head-icon"><Icon name={icon} size={24} /></span>{title}</h1>
+    <h1><span class="page-head-icon"><Icon name={icon} size={24} /></span><slot name="title">{title}</slot></h1>
     {intro && <p class="page-head-intro">{intro}</p>}
     <slot />
   </div>
