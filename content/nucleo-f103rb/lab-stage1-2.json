@@ -1,0 +1,721 @@
+{
+  "format": "bs4u-lms-content",
+  "version": 1,
+  "exported_at": "2026-12-17T00:00:00.000Z",
+  "course": {
+    "slug": "nucleo-f103rb",
+    "title": "STM32F103RB: จาก Embedded C สู่ระบบตรวจวัดอัจฉริยะ",
+    "board": "STM32 NUCLEO-F103RB",
+    "kind": "product",
+    "products": [
+      {
+        "sku": "MCU-NUC-STM-F103RB",
+        "name": "NUCLEO-F103RB (STM32F103RBT6)",
+        "slug": "nucleo-f103rb-stm32-nucleo-64-board"
+      }
+    ],
+    "completion_xp": 200,
+    "completion_coins": 45
+  },
+  "levels": [
+    {
+      "order_index": 1,
+      "title": "ด่าน 1 — เริ่มต้นกับ STM32",
+      "summary": "รู้จักบอร์ดและเตรียมเครื่องมือ",
+      "is_free": true,
+      "difficulty": "easy",
+      "objectives": [
+        "ระบุส่วนประกอบและหน้าที่ของบอร์ดได้",
+        "ติดตั้ง STM32CubeIDE และตรวจพบ ST-LINK ได้"
+      ],
+      "completion_criteria": "ผ่านเช็กพอยต์ครบทุกภารกิจในด่าน",
+      "missions": [
+        {
+          "order_index": 1,
+          "slug": "identify-nucleo-f103rb",
+          "title": "รู้จัก NUCLEO-F103RB",
+          "difficulty": "easy",
+          "minutes": null,
+          "summary": "สำรวจส่วนประกอบบนบอร์ด ระบุ MCU, ST-LINK, User LED, User Button และ Connector สำคัญได้",
+          "body_md": "## LEARN เรียนรู้\n\nNUCLEO-F103RB เป็นบอร์ดพัฒนาในตระกูล STM32 Nucleo-64 (MB1136) ใช้ไมโครคอนโทรลเลอร์ **STM32F103RBT6** (Arm Cortex-M3, สูงสุด 72 MHz, Flash 128 KB, SRAM 20 KB) เป็น MCU หลัก\n\nบอร์ดแบ่งเป็นสองส่วนที่ต้องแยกให้ออก:\n\n1. **ส่วน ST-LINK/V2-1** — ตัวโปรแกรมและดีบักบนบอร์ด (Programmer/Debugger) เชื่อมต่อกับ MCU ผ่าน SWD ไม่ใช่ตัวที่ประมวลผลโปรแกรมของผู้เรียน\n2. **ส่วน Target MCU** — STM32F103RBT6 ที่รันเฟิร์มแวร์ของผู้เรียน\n\nบอร์ดมีขั้วต่อแบบ Arduino Uno V3 (ขนาดและตำแหน่งขาเข้ากันได้) และ ST morpho สำหรับนำสัญญาณของ MCU ออกไปต่อวงจรภายนอก\n\n> สิ่งที่ต้องแยกให้ออก: **ความสามารถของ MCU** ไม่เท่ากับ **สิ่งที่บอร์ดติดตั้งมาให้ใช้ได้ทันที** เช่น MCU มี CAN controller แต่บอร์ดไม่มี CAN transceiver และ USB Full-Speed ของ MCU ไม่ได้ต่อกับขั้ว USB ผู้ใช้ (ขั้ว USB CN1 ต่อกับส่วน ST-LINK)\n\n## PREPARE เตรียมอุปกรณ์\n\n| รายการ | สถานะ | จำนวน |\n|---|---|---|\n| NUCLEO-F103RB | จำเป็น | 1 บอร์ด |\n| สาย USB แบบ **ส่งข้อมูลได้** (data cable) ตรงกับขั้ว CN1 | จำเป็น | 1 เส้น |\n| มัลติมิเตอร์ | เสริม | 1 เครื่อง |\n\nยังไม่ต้องติดตั้งซอฟต์แวร์ และยังไม่ต้องต่อวงจรภายนอก\n\n## BUILD ลงมือทำ\n\n1. ตรวจรุ่นที่พิมพ์บน PCB (เช่น ชื่อบอร์ดและรหัส MB1136) แล้วจดไว้\n2. ชี้ตำแหน่ง MCU และส่วน ST-LINK\n3. ระบุ **LD1** (ไฟสถานะการสื่อสารของ ST-LINK), **LD2** (ไฟผู้ใช้), **B1** (ปุ่มผู้ใช้) และ **B2** (ปุ่มรีเซ็ต)\n4. ระบุ **CN1** (USB ของ ST-LINK), ขั้วต่อ Arduino (CN5, CN6, CN8, CN9) และ ST morpho (CN7, CN10)\n5. ถ่ายภาพบอร์ดแล้วเขียนป้ายชื่อส่วนประกอบกำกับ\n6. เสียบสาย USB เข้า CN1 แล้วสังเกตไฟบนบอร์ด\n\n## TEST ทดสอบ\n\n- ไฟบนบอร์ดสว่างเมื่อเสียบ USB\n- คอมพิวเตอร์ตรวจพบอุปกรณ์ ST-LINK\n- ยังไม่ต้อง Download เฟิร์มแวร์ในภารกิจนี้\n\n## CHALLENGE ท้าทาย\n\nค้นหาตำแหน่ง **SWDIO, SWCLK, GND และ 3.3 V** จากคู่มือ UM1724 แล้วเทียบกับบอร์ดจริง\n\n**ผลลัพธ์ที่คาดหวัง:** ชี้ตำแหน่งและอธิบายหน้าที่ของส่วนประกอบหลักบนบอร์ดได้\n\n## แก้ปัญหาเบื้องต้น\n\n- ไม่พบ ST-LINK: ตรวจว่าสาย USB เป็นสายที่ส่งข้อมูลได้ (บางเส้นชาร์จไฟอย่างเดียว)\n- ไม่มีไฟบนบอร์ด: ลองพอร์ต USB อื่นและสายอื่น\n- ไม่แน่ใจเรื่องขั้วต่อ: เทียบกับ UM1724 และรุ่น PCB ที่ได้รับจริง\n\n**ภารกิจถัดไป:** ติดตั้ง STM32CubeIDE และทดสอบการเชื่อมต่อ ST-LINK\n",
+          "faq": [
+            {
+              "q": "บอร์ดนี้ใช้ MCU รุ่นอะไร?",
+              "a": "STM32F103RBT6 (Arm Cortex-M3)"
+            },
+            {
+              "q": "ST-LINK ใช้ทำอะไร?",
+              "a": "ใช้ Download เฟิร์มแวร์และดีบักผ่าน SWD"
+            },
+            {
+              "q": "ใช้ Arduino Shield ได้ทุกตัวหรือไม่?",
+              "a": "ไม่รับประกัน ต้องตรวจแรงดัน การจัดขา และการใช้ Peripheral ซ้ำกัน"
+            },
+            {
+              "q": "ST morpho ใช้ทำอะไร?",
+              "a": "นำสัญญาณเพิ่มเติมของ MCU ออกมาเชื่อมต่อวงจร"
+            },
+            {
+              "q": "ต้องจ่ายไฟแยกตั้งแต่เริ่มต้นหรือไม่?",
+              "a": "ไม่จำเป็นสำหรับการเริ่มต้นทั่วไป ใช้ไฟจาก USB ตามการตั้งค่าเริ่มต้นของบอร์ด"
+            }
+          ],
+          "links": [
+            {
+              "label": "UM1724 คู่มือบอร์ด Nucleo-64 (ST)",
+              "url": "https://www.st.com/resource/en/user_manual/dm00105823-stm32-nucleo-64-boards-mb1136-stmicroelectronics.pdf"
+            },
+            {
+              "label": "Datasheet STM32F103xx (ST)",
+              "url": "https://www.st.com/resource/en/datasheet/stm32f103rb.pdf"
+            }
+          ],
+          "seo_title": "รู้จักบอร์ด STM32 NUCLEO-F103RB ก่อนเริ่มเขียนโปรแกรม",
+          "seo_description": "ทำความรู้จัก STM32 NUCLEO-F103RB ระบุ MCU, ST-LINK, LED, Button และ Connector สำคัญก่อนลงมือพัฒนา Embedded System",
+          "tags": "NUCLEO-F103RB, STM32 Nucleo-64, STM32F103RBT6, ST-LINK, STM32 Development Board",
+          "questions": [
+            {
+              "type": "choice",
+              "question": "MCU หลักบนบอร์ด NUCLEO-F103RB คือรุ่นใด?",
+              "options": [
+                "STM32F103RBT6",
+                "STM32F030R8T6",
+                "ESP32-S3",
+                "RP2350"
+              ],
+              "answer": 0,
+              "explanation": "บอร์ดนี้ใช้ STM32F103RBT6 (Cortex-M3) ส่วน STM32F030R8T6 อยู่บนบอร์ด NUCLEO-F030R8",
+              "difficulty": "easy",
+              "learning_objective": "ระบุ MCU บนบอร์ดได้"
+            },
+            {
+              "type": "choice",
+              "question": "ส่วนใดของบอร์ดทำหน้าที่ Program และ Debug MCU ผ่าน SWD?",
+              "options": [
+                "ST-LINK/V2-1",
+                "ปุ่ม B2",
+                "ขั้ว morpho CN7",
+                "LD2"
+              ],
+              "answer": 0,
+              "explanation": "ST-LINK/V2-1 บนบอร์ดเชื่อมต่อกับ MCU ผ่าน SWD",
+              "difficulty": "easy",
+              "learning_objective": "แยก Target MCU ออกจาก ST-LINK"
+            },
+            {
+              "type": "choice",
+              "question": "ข้อความ \"ST-LINK คือ MCU หลักที่ประมวลผลโปรแกรมของผู้เรียน\" ถูกหรือผิด?",
+              "options": [
+                "ถูก",
+                "ผิด"
+              ],
+              "answer": 1,
+              "explanation": "ST-LINK เป็นตัวโปรแกรม/ดีบัก โปรแกรมของผู้เรียนรันบน STM32F103RBT6",
+              "difficulty": "easy",
+              "learning_objective": "แยก Target MCU ออกจาก ST-LINK"
+            },
+            {
+              "type": "choice",
+              "question": "ขั้วต่อ USB ที่ใช้เสียบสายเพื่อโปรแกรมและดีบักบอร์ดมีชื่อว่าอะไร?",
+              "options": [
+                "CN1",
+                "CN4",
+                "CN7",
+                "JP5"
+              ],
+              "answer": 0,
+              "explanation": "CN1 คือขั้ว USB ของ ST-LINK ส่วน CN4 คือขั้ว SWD ภายนอก",
+              "difficulty": "easy",
+              "learning_objective": "ระบุช่องทางจ่ายไฟและช่องทาง Debug"
+            },
+            {
+              "type": "choice",
+              "question": "ไฟ LED ดวงใดเป็นไฟผู้ใช้ (User LED) ที่โปรแกรมของเราควบคุมได้?",
+              "options": [
+                "LD1",
+                "LD2",
+                "LD3",
+                "B1"
+              ],
+              "answer": 1,
+              "explanation": "LD2 คือ User LED (ต่อกับ PA5) ส่วน LD1 แสดงสถานะการสื่อสารของ ST-LINK และ B1 เป็นปุ่ม ไม่ใช่ LED",
+              "difficulty": "medium",
+              "learning_objective": "ระบุชื่อและหน้าที่ของส่วนประกอบบนบอร์ด"
+            },
+            {
+              "type": "choice",
+              "question": "เพราะเหตุใดจึงต้องแยก \"ความสามารถของ MCU\" ออกจาก \"สิ่งที่บอร์ดมีให้ใช้\"?",
+              "options": [
+                "เพราะบอร์ดไม่ได้ติดตั้งวงจรของทุก Peripheral ให้ใช้ได้ทันที เช่น ไม่มี CAN transceiver",
+                "เพราะ MCU ทุกรุ่นมี Peripheral เท่ากัน",
+                "เพราะบอร์ดทุกบอร์ดมีวงจรครบทุกอย่าง",
+                "เพราะ ST-LINK เป็นผู้ควบคุม Peripheral ทั้งหมด"
+              ],
+              "answer": 0,
+              "explanation": "MCU มี CAN controller แต่ต้องมี transceiver ภายนอก และ USB FS ของ MCU ไม่ได้ต่อกับขั้ว CN1",
+              "difficulty": "hard",
+              "learning_objective": "แยกความสามารถของ MCU กับบอร์ด"
+            },
+            {
+              "type": "value",
+              "question": "SRAM ของ STM32F103RBT6 มีกี่กิโลไบต์ (KB)? (ตอบเป็นตัวเลข)",
+              "accept": [
+                "20",
+                "20kb"
+              ],
+              "placeholder": "ตัวเลข",
+              "explanation": "STM32F103RBT6 มี SRAM 20 KB และ Flash 128 KB",
+              "difficulty": "easy",
+              "learning_objective": "ระบุสเปกหลักของ MCU"
+            }
+          ],
+          "kit": [
+            {
+              "sku": "MCU-NUC-STM-F103RB",
+              "name": "NUCLEO-F103RB (STM32F103RBT6)",
+              "slug": "nucleo-f103rb-stm32-nucleo-64-board"
+            }
+          ],
+          "software": [],
+          "xp": 20,
+          "coins": 1,
+          "check_mode": "questions"
+        },
+        {
+          "order_index": 2,
+          "slug": "install-stm32cubeide",
+          "title": "ติดตั้ง STM32CubeIDE",
+          "difficulty": "easy",
+          "minutes": null,
+          "summary": "ติดตั้งเครื่องมือ สร้างโปรเจกต์สำหรับ NUCLEO-F103RB และตรวจสอบการเชื่อมต่อ ST-LINK",
+          "body_md": "## LEARN เรียนรู้\n\n**STM32CubeIDE** เป็นสภาพแวดล้อมพัฒนา (IDE) ที่รวมตัวแก้ไขโค้ด คอมไพเลอร์ ดีบักเกอร์ และเครื่องมือตั้งค่าขา/นาฬิกา (ส่วนที่มาจาก STM32CubeMX) ไว้ด้วยกัน หลักสูตรนี้ใช้ STM32CubeIDE เป็นเครื่องมือหลักเพื่อให้ขั้นตอนของทุกคนตรงกัน\n\nหัวใจของภารกิจนี้คือเลือก **MCU ให้ตรงกับบอร์ด** คือ `STM32F103RBTx` (หรือเลือกบอร์ด NUCLEO-F103RB จาก Board Selector) เพราะการตั้งค่าอุปกรณ์และ Startup Code ต้องตรงกับชิปที่ใช้จริง\n\n## PREPARE เตรียมอุปกรณ์\n\n| รายการ | สถานะ | จำนวน |\n|---|---|---|\n| NUCLEO-F103RB | จำเป็น | 1 บอร์ด |\n| สาย USB แบบส่งข้อมูล ต่อเข้า CN1 | จำเป็น | 1 เส้น |\n| คอมพิวเตอร์ (Windows / macOS / Linux ตามที่ ST รองรับ) | จำเป็น | 1 เครื่อง |\n| STM32CubeIDE | จำเป็น | ดาวน์โหลดจาก ST |\n\nตรวจตัวติดตั้งและข้อกำหนดเวอร์ชันของระบบปฏิบัติการจากหน้าดาวน์โหลดของ ST ก่อนติดตั้ง\n\n## BUILD ลงมือทำ\n\n1. ดาวน์โหลด STM32CubeIDE จากเว็บไซต์ของ STMicroelectronics แล้วติดตั้ง\n2. ต่อบอร์ดเข้าคอมพิวเตอร์ที่ขั้ว **CN1** ด้วยสาย USB แบบส่งข้อมูล (ไม่ต้องต่อวงจรภายนอก)\n3. เปิดโปรแกรม แล้วสร้าง **STM32 Project**\n4. เลือก MCU `STM32F103RBTx` หรือเลือกบอร์ด `NUCLEO-F103RB` จาก Board Selector ถ้ามีในรายการ\n5. ตรวจหน้าตั้งค่านาฬิกา (Clock Configuration) และขา (Pinout) ที่ระบบสร้างให้\n6. สร้างโปรเจกต์ แล้วกด **Build**\n\n## TEST ทดสอบ\n\n- IDE ตรวจพบ ST-LINK\n- สร้างโปรเจกต์ได้และปรากฏใน Workspace\n- Build เสร็จโดยไม่มี Error\n\n## CHALLENGE ท้าทาย\n\nสร้างโปรเจกต์ใหม่โดยเลือก MCU จาก Part Number แทน Board Selector แล้วเปรียบเทียบความแตกต่างของค่าที่ตั้งให้อัตโนมัติ\n\n**ผลลัพธ์ที่คาดหวัง:** ได้โปรเจกต์ STM32F103RB ที่ Build ผ่านและพร้อมเขียนเฟิร์มแวร์\n\n## แก้ปัญหาเบื้องต้น\n\n- ไม่พบ ST-LINK: ตรวจสาย USB แบบส่งข้อมูล ไดรเวอร์ และการเสียบที่ CN1\n- เลือก MCU ไม่ถูกต้อง: เทียบ Part Number บนชิปกับในโปรเจกต์\n- Build Error: ตรวจ Toolchain และการตั้งค่าโปรเจกต์\n- เชื่อมต่อดีบักไม่ได้: ตรวจเฟิร์มแวร์ของ ST-LINK และการตั้งค่า Debug Probe\n\n**ภารกิจถัดไป:** สร้างเฟิร์มแวร์แรกและ Download ลงบอร์ด\n",
+          "faq": [
+            {
+              "q": "ต้องใช้ STM32CubeIDE เท่านั้นหรือไม่?",
+              "a": "หลักสูตรนี้ใช้เป็นเครื่องมือหลักเพื่อให้ขั้นตอนตรงกัน"
+            },
+            {
+              "q": "ใช้ Windows ได้หรือไม่?",
+              "a": "ได้ ให้ติดตั้งเวอร์ชันที่ ST รองรับ"
+            },
+            {
+              "q": "macOS หรือ Linux ใช้ได้หรือไม่?",
+              "a": "ตรวจตัวติดตั้งและข้อกำหนดเวอร์ชันจาก ST ก่อนติดตั้ง"
+            },
+            {
+              "q": "ทำไมเลือก MCU ผิดแล้ว Build ไม่ผ่าน?",
+              "a": "การตั้งค่าอุปกรณ์และ Startup Code อาจไม่ตรงกับ MCU ที่ใช้"
+            },
+            {
+              "q": "ต้องใช้ ST-LINK ภายนอกหรือไม่?",
+              "a": "ไม่จำเป็น เพราะบอร์ดมี ST-LINK/V2-1 อยู่แล้ว"
+            }
+          ],
+          "links": [
+            {
+              "label": "STM32CubeIDE (ST)",
+              "url": "https://www.st.com/en/development-tools/stm32cubeide.html"
+            },
+            {
+              "label": "UM1724 คู่มือบอร์ด Nucleo-64 (ST)",
+              "url": "https://www.st.com/resource/en/user_manual/dm00105823-stm32-nucleo-64-boards-mb1136-stmicroelectronics.pdf"
+            }
+          ],
+          "seo_title": "ติดตั้ง STM32CubeIDE สำหรับ NUCLEO-F103RB",
+          "seo_description": "เรียนรู้การติดตั้ง STM32CubeIDE เลือก STM32F103RB สร้างโปรเจกต์ และตรวจสอบ ST-LINK ก่อนพัฒนา Firmware",
+          "tags": "STM32CubeIDE NUCLEO-F103RB, STM32 IDE, STM32 Project, ST-LINK Debugger, STM32F103RB Setup",
+          "questions": [
+            {
+              "type": "choice",
+              "question": "IDE หลักที่ใช้ในหลักสูตรนี้คืออะไร?",
+              "options": [
+                "STM32CubeIDE",
+                "Arduino IDE",
+                "Visual Studio",
+                "Thonny"
+              ],
+              "answer": 0,
+              "explanation": "หลักสูตรนี้ใช้ STM32CubeIDE เป็นเครื่องมือหลัก",
+              "difficulty": "easy",
+              "learning_objective": "ติดตั้ง STM32CubeIDE ได้"
+            },
+            {
+              "type": "choice",
+              "question": "เมื่อสร้างโปรเจกต์ ควรเลือก MCU เป็นรุ่นใด?",
+              "options": [
+                "STM32F103RBTx",
+                "STM32F030R8Tx",
+                "STM32L152RETx",
+                "STM32F072RBTx"
+              ],
+              "answer": 0,
+              "explanation": "ต้องตรงกับ STM32F103RBT6 บนบอร์ด",
+              "difficulty": "easy",
+              "learning_objective": "เลือก MCU และ Board Target ได้ถูกต้อง"
+            },
+            {
+              "type": "choice",
+              "question": "ข้อใดคือผลการ Build ที่ถือว่าผ่าน?",
+              "options": [
+                "Build เสร็จและไม่มี Error",
+                "Build เสร็จแต่มี Error หลายรายการ",
+                "IDE ปิดตัวไปเอง",
+                "ไม่มีไฟล์ผลลัพธ์"
+              ],
+              "answer": 0,
+              "explanation": "Build ที่ถูกต้องต้องจบโดยไม่มี Error",
+              "difficulty": "easy",
+              "learning_objective": "สร้างโปรเจกต์และ Build Firmware ได้"
+            },
+            {
+              "type": "choice",
+              "question": "ถ้า ST-LINK ไม่ปรากฏใน IDE ควรตรวจอะไรเป็นลำดับแรก?",
+              "options": [
+                "สาย USB ว่าเป็นสายส่งข้อมูลและเสียบที่ CN1",
+                "เปลี่ยนชนิด MCU เป็น STM32F030",
+                "ลบ Workspace ทิ้ง",
+                "ถอดปุ่ม B1"
+              ],
+              "answer": 0,
+              "explanation": "สายที่ชาร์จไฟอย่างเดียวเป็นสาเหตุที่พบบ่อย ตามด้วยไดรเวอร์และการเสียบที่ CN1",
+              "difficulty": "medium",
+              "learning_objective": "ตรวจพบ ST-LINK ผ่าน IDE ได้"
+            },
+            {
+              "type": "choice",
+              "question": "เหตุใดจึงไม่ต้องซื้อโปรแกรมเมอร์ภายนอกเพื่อเริ่มต้น?",
+              "options": [
+                "เพราะบอร์ดมี ST-LINK/V2-1 ในตัว",
+                "เพราะ MCU โปรแกรมตัวเองได้โดยไม่ต้องใช้อุปกรณ์",
+                "เพราะ IDE ใช้ Wi-Fi โปรแกรมบอร์ด",
+                "เพราะต้องใช้ JTAG ภายนอกเท่านั้น"
+              ],
+              "answer": 0,
+              "explanation": "ST-LINK/V2-1 บนบอร์ดโปรแกรมและดีบัก MCU ผ่าน SWD",
+              "difficulty": "easy",
+              "learning_objective": "ตรวจพบ ST-LINK ผ่าน IDE ได้"
+            },
+            {
+              "type": "choice",
+              "question": "ถ้าเลือก MCU ผิดรุ่น อาจเกิดอะไรขึ้น?",
+              "options": [
+                "Startup Code และการตั้งค่าอุปกรณ์ไม่ตรงกับชิปจริง ทำให้ Build ไม่ผ่านหรือทำงานผิด",
+                "ไม่มีผลใดๆ",
+                "บอร์ดเปลี่ยนเป็นรุ่นที่เลือกโดยอัตโนมัติ",
+                "ST-LINK ถูกลบเฟิร์มแวร์"
+              ],
+              "answer": 0,
+              "explanation": "การตั้งค่าอุปกรณ์ต้องตรงกับ MCU ที่ใช้จริง",
+              "difficulty": "medium",
+              "learning_objective": "เลือก MCU และ Board Target ได้ถูกต้อง"
+            }
+          ],
+          "kit": [
+            {
+              "sku": "MCU-NUC-STM-F103RB",
+              "name": "NUCLEO-F103RB (STM32F103RBT6)",
+              "slug": "nucleo-f103rb-stm32-nucleo-64-board"
+            }
+          ],
+          "software": [
+            "STM32CubeIDE"
+          ],
+          "xp": 30,
+          "coins": 3,
+          "check_mode": "questions"
+        }
+      ]
+    },
+    {
+      "order_index": 2,
+      "title": "ด่าน 2 — พื้นฐาน Embedded C และ GPIO",
+      "summary": "เขียนโปรแกรมและควบคุม I/O",
+      "is_free": false,
+      "difficulty": "easy",
+      "objectives": [
+        "Build, Flash และ Debug เฟิร์มแวร์ได้",
+        "ควบคุม GPIO Output ได้"
+      ],
+      "completion_criteria": "ผ่านเช็กพอยต์ครบทุกภารกิจในด่าน",
+      "missions": [
+        {
+          "order_index": 1,
+          "slug": "first-firmware-stm32",
+          "title": "โปรแกรมแรกบน STM32",
+          "difficulty": "easy",
+          "minutes": null,
+          "summary": "สร้าง Compile และ Download เฟิร์มแวร์แรกลง STM32F103RB พร้อมตรวจสอบการทำงานด้วยดีบักเกอร์",
+          "body_md": "## LEARN เรียนรู้\n\nเฟิร์มแวร์ของ STM32 เริ่มจาก Startup Code แล้วเข้าสู่ฟังก์ชัน `main()` โครงทั่วไปคือตั้งค่าเริ่มต้น (Initialization) ก่อน แล้วเข้าสู่วงวนหลัก (Main Loop) ทุกครั้งที่แก้โค้ด ต้อง **Build** และ **Download** ใหม่ MCU จึงรันเวอร์ชันล่าสุด\n\nวงจรพัฒนาที่ใช้ตลอดหลักสูตร: **Edit → Build → Flash → Run / Debug**\n\n## PREPARE เตรียมอุปกรณ์\n\n| รายการ | สถานะ | จำนวน |\n|---|---|---|\n| NUCLEO-F103RB | จำเป็น | 1 บอร์ด |\n| สาย USB แบบส่งข้อมูล ต่อเข้า CN1 | จำเป็น | 1 เส้น |\n| STM32CubeIDE และโปรเจกต์จากภารกิจที่ 2 | จำเป็น | — |\n\nไม่ต้องต่อวงจรเพิ่ม\n\n## BUILD ลงมือทำ\n\nเปิดโปรเจกต์จากภารกิจที่ 2 แล้วเปิดไฟล์ `Core/Src/main.c` ส่วน Main Loop ที่ CubeIDE สร้างให้มีหน้าตาประมาณนี้:\n\n```c\nwhile (1)\n{\n    /* User application code */\n}\n```\n\n1. ตรวจว่าโปรเจกต์เลือก MCU ถูกต้อง\n2. กด Build\n3. สร้าง Debug Configuration ที่ใช้ ST-LINK\n4. Download เฟิร์มแวร์ลงบอร์ด\n5. กด Resume เพื่อให้โปรแกรมทำงาน\n6. ทดลองหยุดโปรแกรมด้วย Breakpoint\n\nเขียนโค้ดของผู้เรียนในส่วน `USER CODE BEGIN … / USER CODE END` เท่านั้น เพื่อไม่ให้ถูกเขียนทับเมื่อสร้างโค้ดใหม่จากเครื่องมือตั้งค่า\n\n## TEST ทดสอบ\n\n- Build สำเร็จ\n- Download ผ่าน ST-LINK\n- ดีบักเกอร์หยุดที่ Breakpoint ได้\n- กด Resume แล้ว MCU ทำงานต่อได้\n\n## CHALLENGE ท้าทาย\n\nตั้ง Breakpoint ภายใน Main Loop แล้วตรวจดูค่า Program Counter (PC) ตอนโปรแกรมหยุด\n\n**ผลลัพธ์ที่คาดหวัง:** เข้าใจวงจร Build → Flash → Debug → Run\n\n## แก้ปัญหาเบื้องต้น\n\n- Flash ไม่ผ่าน: ตรวจ ST-LINK และการเชื่อมต่อ\n- Debug หยุดไม่ตรงจุด: ตรวจตำแหน่ง Breakpoint และระดับ Optimization\n- โปรแกรมไม่ทำงาน: ตรวจ Startup และการตั้งค่า Clock\n\n**ภารกิจถัดไป:** ควบคุม LED ด้วย GPIO\n",
+          "faq": [
+            {
+              "q": "ทำไมต้อง Build ก่อน Flash?",
+              "a": "เพื่อสร้างไฟล์เฟิร์มแวร์จาก Source Code"
+            },
+            {
+              "q": "Build ผ่านแต่บอร์ดไม่ทำงานได้หรือไม่?",
+              "a": "ได้ ต้องตรวจการตั้งค่า Clock, ขา และตรรกะของโปรแกรม"
+            },
+            {
+              "q": "Breakpoint คืออะไร?",
+              "a": "จุดหยุดชั่วคราวสำหรับตรวจสถานะของโปรแกรม"
+            },
+            {
+              "q": "ทำไม Debug แล้วไม่หยุด?",
+              "a": "ตรวจตำแหน่ง Breakpoint และระดับ Optimization"
+            },
+            {
+              "q": "ต้องใช้ Programmer ภายนอกหรือไม่?",
+              "a": "ไม่จำเป็นสำหรับการเริ่มต้น เพราะมี ST-LINK บนบอร์ด"
+            }
+          ],
+          "links": [
+            {
+              "label": "STM32CubeF1 (GitHub ทางการของ ST)",
+              "url": "https://github.com/STMicroelectronics/STM32CubeF1"
+            },
+            {
+              "label": "UM1847 คู่มือ STM32CubeF1",
+              "url": "https://www.st.com/resource/en/user_manual/um1847-getting-started-with-stm32cubef1-firmware-package-for-stm32f1-series-stmicroelectronics.pdf"
+            }
+          ],
+          "seo_title": "เขียนและ Flash Firmware แรกบน STM32F103RB",
+          "seo_description": "ทดลอง Build, Flash และ Debug โปรแกรมแรกบน STM32 NUCLEO-F103RB ด้วย STM32CubeIDE และ ST-LINK",
+          "tags": "STM32F103RB Firmware, STM32 Flash Program, STM32 Debug, Embedded C, STM32CubeIDE Tutorial",
+          "questions": [
+            {
+              "type": "choice",
+              "question": "ฟังก์ชันที่โปรแกรมภาษา C เริ่มทำงานหลังจาก Startup Code คือฟังก์ชันใด?",
+              "options": [
+                "main()",
+                "HAL_Delay()",
+                "SystemInit_end()",
+                "Reset_Button()"
+              ],
+              "answer": 0,
+              "explanation": "Startup Code เรียก main() ซึ่งเป็นจุดเริ่มของโปรแกรมผู้ใช้",
+              "difficulty": "easy",
+              "learning_objective": "เข้าใจวงจรการพัฒนาเฟิร์มแวร์"
+            },
+            {
+              "type": "choice",
+              "question": "ข้อใดคือลำดับการพัฒนาเฟิร์มแวร์ที่ถูกต้อง?",
+              "options": [
+                "Edit → Build → Flash → Run / Debug",
+                "Flash → Edit → Run → Build",
+                "Run → Edit → Flash → Build",
+                "Build → Run → Edit → Flash"
+              ],
+              "answer": 0,
+              "explanation": "แก้โค้ด สร้างไฟล์ Download ลงบอร์ด แล้วรันหรือดีบัก",
+              "difficulty": "easy",
+              "learning_objective": "เข้าใจวงจรการพัฒนาเฟิร์มแวร์"
+            },
+            {
+              "type": "choice",
+              "question": "ไฟล์ใดในโปรเจกต์ HAL ทั่วไปที่มี Main Loop?",
+              "options": [
+                "Core/Src/main.c",
+                "Core/Inc/stm32f1xx_hal_conf.h",
+                "README.md",
+                "Debug/makefile"
+              ],
+              "answer": 0,
+              "explanation": "main.c มี main() และ while (1) ของโปรแกรมหลัก",
+              "difficulty": "easy",
+              "learning_objective": "รู้จัก main.c และโครงสร้างโปรเจกต์"
+            },
+            {
+              "type": "choice",
+              "question": "Breakpoint คืออะไร?",
+              "options": [
+                "จุดหยุดโปรแกรมชั่วคราวเพื่อตรวจสถานะ",
+                "คำสั่งลบเฟิร์มแวร์",
+                "ปุ่มรีเซ็ตบนบอร์ด",
+                "ไฟล์ตั้งค่า Clock"
+              ],
+              "answer": 0,
+              "explanation": "ดีบักเกอร์หยุดการทำงานที่บรรทัดที่กำหนดให้เราตรวจค่าได้",
+              "difficulty": "medium",
+              "learning_objective": "ใช้ Debug เพื่อควบคุมการทำงานได้"
+            },
+            {
+              "type": "choice",
+              "question": "ทำไมต้อง Build ก่อน Download ลงบอร์ด?",
+              "options": [
+                "เพื่อสร้างไฟล์เฟิร์มแวร์จาก Source Code",
+                "เพื่อปลดล็อก ST-LINK",
+                "เพื่อชาร์จบอร์ด",
+                "เพื่อเปลี่ยนรุ่น MCU"
+              ],
+              "answer": 0,
+              "explanation": "MCU รันไฟล์ที่คอมไพล์แล้ว ไม่ได้รัน Source Code โดยตรง",
+              "difficulty": "easy",
+              "learning_objective": "เข้าใจวงจรการพัฒนาเฟิร์มแวร์"
+            },
+            {
+              "type": "choice",
+              "question": "หลัง Download เข้าสู่โหมด Debug แล้วโปรแกรมหยุดอยู่ ต้องสั่งอะไรเพื่อให้ทำงานต่อ?",
+              "options": [
+                "Resume",
+                "Clean",
+                "Refresh",
+                "Rename"
+              ],
+              "answer": 0,
+              "explanation": "Resume ให้ MCU ทำงานต่อจากจุดที่หยุด",
+              "difficulty": "medium",
+              "learning_objective": "ใช้ Debug เพื่อควบคุมการทำงานได้"
+            },
+            {
+              "type": "choice",
+              "question": "Build ผ่านแต่บอร์ดไม่ทำงานตามต้องการ ควรตรวจอะไร?",
+              "options": [
+                "การตั้งค่า Clock ขา และตรรกะของโปรแกรม",
+                "เปลี่ยนสาย HDMI",
+                "ลบ Windows",
+                "ถอด ST-LINK ออกจากบอร์ด"
+              ],
+              "answer": 0,
+              "explanation": "Build ผ่านเพียงแปลว่าคอมไพล์ได้ ไม่ได้รับรองว่าตั้งค่าถูก",
+              "difficulty": "hard",
+              "learning_objective": "วิเคราะห์ปัญหาเมื่อโปรแกรมไม่ทำงาน"
+            }
+          ],
+          "kit": [
+            {
+              "sku": "MCU-NUC-STM-F103RB",
+              "name": "NUCLEO-F103RB (STM32F103RBT6)",
+              "slug": "nucleo-f103rb-stm32-nucleo-64-board"
+            }
+          ],
+          "software": [
+            "STM32CubeIDE"
+          ],
+          "xp": 20,
+          "coins": 2,
+          "check_mode": "questions"
+        },
+        {
+          "order_index": 2,
+          "slug": "gpio-led-control",
+          "title": "ควบคุม LED ด้วย GPIO",
+          "difficulty": "easy",
+          "minutes": null,
+          "summary": "ตั้งค่า GPIO Output และควบคุม User LED บนบอร์ดให้เปิด ปิด และกระพริบตามช่วงเวลาที่กำหนด",
+          "body_md": "## LEARN เรียนรู้\n\n**GPIO** (General-Purpose Input/Output) คือขาที่ใช้รับหรือส่งสัญญาณดิจิทัล แต่ละขามีสถานะ Logic Low หรือ Logic High การควบคุม LED ต้องดูวงจรจริงว่าเป็น **Active High** (ขา High = LED ติด) หรือ **Active Low** (ขา Low = LED ติด)\n\nบน NUCLEO-F103RB, User LED **LD2** ต่อกับ **PA5** (ตรงกับ D13 บนขั้ว Arduino) จึงทดลองได้โดยไม่ต้องต่อ LED ภายนอก\n\n> หมายเหตุ: PA5 ถูกใช้เป็น D13 ซึ่งเป็นขา SPI SCK บนขั้ว Arduino ด้วย ถ้าต่อ Shield ที่ใช้ SPI อาจรบกวนไฟ LD2\n\n## PREPARE เตรียมอุปกรณ์\n\n| รายการ | สถานะ | จำนวน |\n|---|---|---|\n| NUCLEO-F103RB | จำเป็น | 1 บอร์ด |\n| สาย USB แบบส่งข้อมูล | จำเป็น | 1 เส้น |\n| STM32CubeIDE (HAL) | จำเป็น | — |\n| LED 1 ดวง + ตัวต้านทาน 220–330 Ω | เสริม (ทดลองวงจรภายนอก) | อย่างละ 1 |\n| เบรดบอร์ด, สายจัมเปอร์ | เสริม | 1 ชุด |\n| มัลติมิเตอร์ | เสริม | 1 เครื่อง |\n\nถ้าใช้ LD2 ไม่ต้องต่อวงจรภายนอก\n\n## BUILD ลงมือทำ\n\n1. ตั้งค่า **PA5** เป็น GPIO Output ในหน้าตั้งค่า (CubeMX ใน CubeIDE) แล้วสร้างโค้ด\n2. เพิ่มโค้ดใน Main Loop ภายในส่วน `USER CODE`:\n\n```c\nwhile (1)\n{\n    HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_5);\n    HAL_Delay(500);\n}\n```\n\nตัวอย่างนี้ต้องมีการเรียก HAL Initialization และ GPIO Initialization ที่ CubeIDE สร้างให้แล้ว\n\n3. Build, Download แล้วสังเกต LD2\n\n**ถ้าต่อ LED ภายนอก:** ต้องใช้ตัวต้านทานจำกัดกระแสต่ออนุกรม ตรวจขั้ว LED ก่อนจ่ายไฟ และอย่าต่อโหลดกระแสสูงเข้า GPIO โดยตรง\n\n## TEST ทดสอบ\n\n- LED เปลี่ยนสถานะต่อเนื่อง\n- ช่วงระหว่างการ Toggle ประมาณ 500 ms\n- ลองเปลี่ยนค่า Delay เป็น 100 ms และ 1,000 ms แล้วเทียบความเร็วการกระพริบ\n\n## CHALLENGE ท้าทาย\n\nปรับโปรแกรมให้กระพริบ 3 ครั้ง แล้วหยุด 2 วินาที แล้วทำซ้ำ\n\n**ผลลัพธ์ที่คาดหวัง:** ตั้งค่าและควบคุม GPIO Output ได้\n\n## แก้ปัญหาเบื้องต้น\n\n- LED ไม่ติด: ตรวจว่า PA5 ตั้งเป็น Output และเลือก MCU/บอร์ดถูกต้อง\n- LED ติดค้าง: ตรวจ Main Loop และคำสั่ง Toggle\n- LED ภายนอกเสียหาย: ตรวจการต่อตัวต้านทานและกระแส\n- สถานะกลับด้าน: ตรวจวงจรว่าเป็น Active High หรือ Active Low (ดู UM1724 ของบอร์ดรุ่นที่ใช้)\n\n**ภารกิจถัดไป:** อ่านปุ่มกดและตอบสนองต่อ Input\n",
+          "faq": [
+            {
+              "q": "ทำไม LED ไม่กระพริบ?",
+              "a": "ตรวจว่า PA5 เป็น GPIO Output, มีการเรียก Toggle ใน Main Loop และเลือกบอร์ดถูกต้อง"
+            },
+            {
+              "q": "ใช้ LED ภายนอกแทน LD2 ได้หรือไม่?",
+              "a": "ได้ แต่ต้องใช้ตัวต้านทานจำกัดกระแส"
+            },
+            {
+              "q": "ทำไม LED บางวงจรติดเมื่อ GPIO เป็น Low?",
+              "a": "เป็นวงจรแบบ Active Low"
+            },
+            {
+              "q": "HAL_Delay ใช้ Timer หรือไม่?",
+              "a": "HAL_Delay อาศัย HAL Tick ซึ่งโดยทั่วไปใช้ SysTick"
+            },
+            {
+              "q": "ควรใช้ Delay ในระบบจริงหรือไม่?",
+              "a": "ใช้ได้กับการทดลองง่ายๆ แต่ระบบที่ทำหลายงานพร้อมกันควรพิจารณา Non-blocking Timing หรือ Timer"
+            }
+          ],
+          "links": [
+            {
+              "label": "UM1724 คู่มือบอร์ด Nucleo-64 (ST)",
+              "url": "https://www.st.com/resource/en/user_manual/dm00105823-stm32-nucleo-64-boards-mb1136-stmicroelectronics.pdf"
+            },
+            {
+              "label": "STM32CubeF1 (GitHub ทางการของ ST)",
+              "url": "https://github.com/STMicroelectronics/STM32CubeF1"
+            }
+          ],
+          "seo_title": "ทดลอง GPIO ควบคุม LED ด้วย STM32 NUCLEO-F103RB",
+          "seo_description": "ฝึกตั้งค่า GPIO Output และเขียน Embedded C ควบคุม User LED PA5 บน STM32F103RB พร้อมทดลองปรับความเร็วการกระพริบ",
+          "tags": "STM32 GPIO LED, STM32 HAL GPIO, STM32 PA5, Embedded C GPIO, NUCLEO-F103RB LED",
+          "questions": [
+            {
+              "type": "choice",
+              "question": "User LED LD2 บน NUCLEO-F103RB ต่อกับ GPIO ใด?",
+              "options": [
+                "PA5",
+                "PC13",
+                "PB0",
+                "PA0"
+              ],
+              "answer": 0,
+              "explanation": "LD2 ต่อกับ PA5 (D13 บนขั้ว Arduino)",
+              "difficulty": "easy",
+              "learning_objective": "ใช้ GPIO ควบคุม LED บนบอร์ด"
+            },
+            {
+              "type": "choice",
+              "question": "ข้อความ \"GPIO Output ใช้ส่งสถานะดิจิทัล (High/Low) ไปควบคุมอุปกรณ์ได้\" ถูกหรือผิด?",
+              "options": [
+                "ถูก",
+                "ผิด"
+              ],
+              "answer": 0,
+              "explanation": "แต่ต้องไม่ต่อโหลดกระแสสูงเข้ากับ GPIO โดยตรง",
+              "difficulty": "easy",
+              "learning_objective": "เข้าใจ Digital Output"
+            },
+            {
+              "type": "choice",
+              "question": "คำสั่ง HAL ที่ใช้สลับสถานะขา GPIO คือข้อใด?",
+              "options": [
+                "HAL_GPIO_TogglePin()",
+                "HAL_UART_Transmit()",
+                "HAL_ADC_Start()",
+                "HAL_TIM_Base_Start()"
+              ],
+              "answer": 0,
+              "explanation": "HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_5) สลับสถานะ PA5",
+              "difficulty": "easy",
+              "learning_objective": "ควบคุม LED ด้วย HAL GPIO API ได้"
+            },
+            {
+              "type": "value",
+              "question": "ถ้าเรียก HAL_GPIO_TogglePin แล้ว HAL_Delay(500) วนซ้ำ ระยะเวลาระหว่างการ Toggle แต่ละครั้งประมาณกี่มิลลิวินาที? (ตอบเป็นตัวเลข)",
+              "accept": [
+                "500",
+                "500ms"
+              ],
+              "placeholder": "มิลลิวินาที",
+              "explanation": "Delay ในซอฟต์แวร์ 500 ms คือช่วงระหว่าง Toggle (ยังไม่นับเวลาประมวลผลของโค้ดอื่น)",
+              "difficulty": "medium",
+              "learning_objective": "อธิบายความสัมพันธ์ของ Delay กับการกระพริบ"
+            },
+            {
+              "type": "value",
+              "question": "จากโปรแกรม Toggle ทุก 500 ms การกระพริบหนึ่งรอบ (ติดแล้วดับ) ใช้เวลากี่มิลลิวินาที? (ตอบเป็นตัวเลข)",
+              "accept": [
+                "1000",
+                "1000ms"
+              ],
+              "placeholder": "มิลลิวินาที",
+              "explanation": "หนึ่งรอบประกอบด้วย Toggle 2 ครั้ง = 2 × 500 ms",
+              "difficulty": "medium",
+              "learning_objective": "อธิบายความสัมพันธ์ของ Delay กับการกระพริบ"
+            },
+            {
+              "type": "choice",
+              "question": "ถ้าเปลี่ยนค่า HAL_Delay จาก 500 เป็น 100 LED จะเป็นอย่างไร?",
+              "options": [
+                "กระพริบถี่ขึ้น",
+                "กระพริบช้าลง",
+                "ติดค้าง",
+                "ดับตลอด"
+              ],
+              "answer": 0,
+              "explanation": "Delay สั้นลง Toggle จึงเกิดบ่อยขึ้น",
+              "difficulty": "easy",
+              "learning_objective": "ควบคุม LED ด้วย HAL GPIO API ได้"
+            },
+            {
+              "type": "choice",
+              "question": "การต่อ LED ภายนอกเข้ากับ GPIO ควรมีอุปกรณ์ใดต่ออนุกรมด้วยเสมอ?",
+              "options": [
+                "ตัวต้านทานจำกัดกระแส",
+                "ตัวเก็บประจุขนาดใหญ่",
+                "ไดโอดซีเนอร์ขนาน",
+                "สวิตช์เปิดปิดไฟบ้าน"
+              ],
+              "answer": 0,
+              "explanation": "เพื่อจำกัดกระแสผ่าน LED และขา GPIO",
+              "difficulty": "medium",
+              "learning_objective": "ต่อ LED ภายนอกอย่างปลอดภัย"
+            },
+            {
+              "type": "choice",
+              "question": "วงจร LED ที่ติดเมื่อขา GPIO เป็น Low เรียกว่าอะไร?",
+              "options": [
+                "Active Low",
+                "Active High",
+                "Open Collector",
+                "Pull-up"
+              ],
+              "answer": 0,
+              "explanation": "Active Low = สถานะ Low คือสถานะทำงาน",
+              "difficulty": "medium",
+              "learning_objective": "อธิบายความสัมพันธ์ระหว่าง Logic Level กับ LED"
+            },
+            {
+              "type": "choice",
+              "question": "HAL_Delay() โดยทั่วไปอาศัยกลไกใดในการนับเวลา?",
+              "options": [
+                "HAL Tick ซึ่งโดยทั่วไปใช้ SysTick",
+                "ADC",
+                "USB",
+                "CAN"
+              ],
+              "answer": 0,
+              "explanation": "HAL_Delay ใช้ตัวนับ HAL Tick ที่ตั้งจาก SysTick โดยปกติ",
+              "difficulty": "hard",
+              "learning_objective": "เข้าใจข้อจำกัดของ Delay แบบบล็อก"
+            }
+          ],
+          "kit": [
+            {
+              "sku": "MCU-NUC-STM-F103RB",
+              "name": "NUCLEO-F103RB (STM32F103RBT6)",
+              "slug": "nucleo-f103rb-stm32-nucleo-64-board"
+            }
+          ],
+          "software": [
+            "STM32CubeIDE",
+            "STM32 HAL"
+          ],
+          "xp": 20,
+          "coins": 2,
+          "check_mode": "questions"
+        }
+      ]
+    },
+    {
+      "order_index": 3,
+      "title": "ด่าน 3 — Timer, Interrupt และ PWM",
+      "summary": "ควบคุมเวลาและสร้างสัญญาณ",
+      "is_free": false,
+      "difficulty": null,
+      "objectives": [],
+      "completion_criteria": null,
+      "missions": []
+    },
+    {
+      "order_index": 4,
+      "title": "ด่าน 4 — Sensor & Data Acquisition",
+      "summary": "อ่านและประมวลผลข้อมูล",
+      "is_free": false,
+      "difficulty": null,
+      "objectives": [],
+      "completion_criteria": null,
+      "missions": []
+    },
+    {
+      "order_index": 5,
+      "title": "ด่าน 5 — Communication & Integration",
+      "summary": "รับส่งข้อมูลและรวมอุปกรณ์",
+      "is_free": false,
+      "difficulty": null,
+      "objectives": [],
+      "completion_criteria": null,
+      "missions": []
+    },
+    {
+      "order_index": 6,
+      "title": "ด่าน 6 — Smart System Project",
+      "summary": "สร้างและทดสอบระบบจริง",
+      "is_free": false,
+      "difficulty": null,
+      "objectives": [],
+      "completion_criteria": null,
+      "missions": []
+    }
+  ]
+}
