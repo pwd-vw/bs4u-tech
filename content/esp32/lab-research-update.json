@@ -1,0 +1,540 @@
+{
+  "format": "bs4u-lms-content",
+  "version": 1,
+  "exported_at": "2026-12-17T15:24:58.210Z",
+  "course": {
+    "slug": "esp32",
+    "title": "ESP32-S3 AI Smartie — Wi-Fi, Bluetooth และ AIoT",
+    "board": "Keyestudio ESP32-S3 N16R8 (MD0750)",
+    "kind": "product",
+    "products": [
+      {
+        "sku": "SBC-ESP-KYS-MD0750",
+        "name": "Keyestudio ESP32-S3-N16R8 AI Smartie (MD0750)",
+        "slug": "keyestudio-md0750"
+      }
+    ],
+    "completion_xp": 200,
+    "completion_coins": 45
+  },
+  "levels": [
+    {
+      "order_index": 1,
+      "title": "ด่าน 1 — ปลุก ESP32-S3",
+      "summary": "รู้จักบอร์ด ตั้งค่า Arduino IDE คุมไฟ RGB และ GPIO อ่านสวิตช์ และสร้างโคมไฟแบบสัมผัส",
+      "is_free": true,
+      "difficulty": "easy",
+      "objectives": [
+        "ตรวจและระบุบอร์ดจริงให้ตรงกับรุ่น N16R8",
+        "ตั้งค่า Arduino IDE และอ่านค่า Flash/PSRAM จากบอร์ด",
+        "สั่งไฟ RGB และ GPIO พื้นฐาน อ่านสวิตช์ และใช้ขาสัมผัส"
+      ],
+      "completion_criteria": "ผ่านเช็กพอยต์ครบทุกภารกิจในด่าน และบันทึกผลตรวจบอร์ด (โมดูล ชิป USB ขาไฟ RGB) ที่อ่านจากบอร์ดจริง",
+      "missions": [
+        {
+          "order_index": 1,
+          "slug": "meet-esp32-s3",
+          "title": "รู้จัก ESP32-S3 N16R8 และตรวจบอร์ดของคุณ",
+          "summary": "สเปกที่ยืนยันได้ สิ่งที่บอร์ดมีและไม่มี หน่วยความจำ ขาที่ห้ามใช้ และตรวจบอร์ดจริงของคุณก่อนเริ่ม",
+          "body_md": "## เรียนรู้ (Learn)\n\nKeyestudio MD0750 คือบอร์ดพัฒนาในตระกูล **ESP32-S3-DevKitC-1** (ตามเอกสารของ Keyestudio) ใช้ชิป ESP32-S3 ของ Espressif รุ่นหน่วยความจำ **N16R8** — มี Wi-Fi และ Bluetooth LE ในตัว ประมวลผลเร็ว และหน่วยความจำมากพอสำหรับงาน AIoT (AI + IoT) ขนาดเล็ก\n\n### สเปกที่ควรรู้\n\n| รายการ | ค่า | ที่มา |\n|---|---|---|\n| ชิป | ESP32-S3 — Xtensa LX7 2 คอร์ สูงสุด 240 MHz | Espressif |\n| SRAM ในชิป | 512 KB | Espressif |\n| **N16** | Flash **16 MB** (หน่วยความจำภายนอก เก็บโปรแกรมและไฟล์) | ตารางรุ่นของ Espressif |\n| **R8** | PSRAM **8 MB** (Octal SPI) (หน่วยความจำภายนอก สำหรับข้อมูลก้อนใหญ่) | ตารางรุ่นของ Espressif |\n| ไร้สาย | Wi-Fi 2.4 GHz (802.11 b/g/n) และ Bluetooth 5 (LE) — **ไม่มี 5 GHz และไม่มี Bluetooth Classic** | Espressif |\n| ไฟ RGB บนบอร์ด | ต่อที่ **GPIO38** (บอร์ดรุ่นแรกของ Espressif ใช้ GPIO48 — ดูภารกิจที่ 3) | Keyestudio |\n| ระดับสัญญาณ | **3.3 V** | — |\n| แรงดันป้อนที่ Keyestudio ระบุ | 3.0–5 V | Keyestudio |\n| ขนาด | ประมาณ 70 × 28 มม. ขา header 2 แถว แถวละ 22 ขา | Keyestudio |\n\n### ความสามารถของ \"ชิป\" ไม่เท่ากับสิ่งที่ \"บอร์ด\" มีให้\n\nชิป ESP32-S3 รองรับอะไรได้มาก แต่บอร์ดนี้เป็น **บอร์ดพัฒนาทั่วไป** ที่นำขาของชิปออกมาให้ต่อวงจรเอง\n\n| สิ่งที่ถาม | สถานะบนบอร์ดนี้ |\n|---|---|\n| Wi-Fi, Bluetooth LE, ไฟ RGB, ปุ่ม BOOT/RST | มีบนบอร์ด |\n| ไมโครโฟน, ลำโพง, จอแสดงผล, ช่องกล้อง, ช่องการ์ด SD, วงจรชาร์จแบตเตอรี่ | **ไม่พบในเอกสารของผู้ผลิต** — ให้ถือว่าไม่มี ต้องต่อเพิ่มเอง |\n| ตัวเร่ง AI เฉพาะทาง (NPU) | **ไม่มี** — ชิปมีเพียงชุดคำสั่งเวกเตอร์ช่วยเร่งการคำนวณ งาน AI ทำบน CPU |\n| DAC (แปลงดิจิทัลเป็นแอนะล็อก) | ESP32-S3 ไม่มี DAC ในตัว ใช้ PWM + วงจรกรอง หรือโมดูล DAC ภายนอกแทน |\n\nชื่อ \"AI Smartie\" ในชื่อสินค้าจึงหมายถึงสเปก N16R8 ที่แรงพอสำหรับงาน AI ไม่ได้แปลว่าบอร์ดมีไมโครโฟนหรือลำโพงมาให้ — ผู้ช่วยสั่งงานด้วยเสียงต้องต่อไมโครโฟนและลำโพงเพิ่ม แล็บนี้เริ่มจาก AI ขนาดเล็กที่ใช้เซนเซอร์ชุดเดิมในด่าน 4\n\n### หน่วยความจำ 3 แบบ\n\n| แบบ | ขนาด | ใช้ทำอะไร |\n|---|---|---|\n| SRAM ในชิป | 512 KB | งานที่ต้องเร็วและเสถียร เช่น ตัวแปรสำคัญ งานขัดจังหวะ |\n| PSRAM (ภายนอก) | 8 MB | ข้อมูลก้อนใหญ่ เช่น บัฟเฟอร์เสียง/ภาพ ตารางข้อมูล |\n| Flash (ภายนอก) | 16 MB | เก็บโปรแกรมและไฟล์ — เก็บถาวรแม้ปิดเครื่อง |\n\nPSRAM **ไม่ใช่ SRAM เพิ่ม** — ช้ากว่า และบางงาน (เช่น การส่งข้อมูลด้วย DMA บางแบบ) ต้องใช้หน่วยความจำในชิป ส่วน Flash 16 MB ก็ไม่ได้แปลว่าโปรแกรมเดียวใช้ได้ทั้ง 16 MB เพราะต้องแบ่งพื้นที่ให้ bootloader ตารางพาร์ทิชัน ช่องอัปเดต (OTA) และระบบไฟล์\n\n### ขาที่ห้ามใช้หรือควรเลี่ยง\n\n| ขา | เหตุผล |\n|---|---|\n| GPIO35, 36, 37 | **ใช้กับ PSRAM แบบ Octal** ของรุ่น R8 — ห้ามต่ออะไร (ตามคู่มือบอร์ดอ้างอิง Espressif) |\n| GPIO19, 20 | สาย USB D− / D+ ของชิป |\n| GPIO43, 44 | TX / RX ของ Serial (ใช้อัปโหลดโปรแกรม) |\n| GPIO0, 3, 45, 46 | ขา strapping กำหนดโหมดตอนบูต — เลี่ยงถ้าไม่จำเป็น |\n| GPIO38 | ต่อไฟ RGB บนบอร์ดอยู่แล้ว |\n\nแล็บนี้ใช้ GPIO1, 4–9, 14–16 ซึ่งปลอดภัยทั้งหมด\n\n### ไฟเลี้ยงและความปลอดภัย\n\n- ขาของชิปทำงานที่ **3.3 V** — **ห้ามต่อสัญญาณ 5 V เข้าขา GPIO โดยตรง** ถ้าอุปกรณ์ส่งสัญญาณ 5 V ต้องมีวงจรแปลงระดับ\n- ห้ามขับมอเตอร์หรือรีเลย์จากขา GPIO โดยตรง ต้องผ่านวงจรขับและแหล่งไฟแยก แล้วต่อ GND ร่วมกัน\n- บอร์ดอ้างอิง ESP32-S3-DevKitC-1 จ่ายไฟได้ 3 ทาง (USB, ขา 5V, ขา 3V3) แต่ **ใช้ได้ทีละทางเท่านั้น** — ยังไม่มีแผนผังเฉพาะรุ่น MD0750 ให้ตรวจวงจรป้องกันและกระแสสูงสุดของรีกูเลเตอร์ **ตลอดแล็บนี้จึงใช้สาย USB จ่ายไฟทางเดียว**\n\n## เตรียมของ (Prepare)\n\n- บอร์ด Keyestudio MD0750\n- สาย USB ชนิดส่งข้อมูลได้ (สายชาร์จอย่างเดียวจะใช้ไม่ได้ในภารกิจถัดไป)\n- แว่นขยายหรือกล้องมือถือถ่ายใกล้ ๆ (ตัวอักษรบนชิปเล็กมาก)\n\n## ลงมือ (Build): ตรวจบอร์ดจริงของคุณ\n\nเอกสารของ Keyestudio เป็นเอกสารกลางของบอร์ดตระกูล DevKitC-1 บางรายละเอียดอาจไม่ตรงกับบอร์ดที่อยู่ในมือคุณ (เช่น คนละรุ่นของแผงวงจร) ให้ดูของจริงแล้วจดลงตาราง\n\n| ข้อ | สิ่งที่ต้องดู | บันทึกของฉัน |\n|---|---|---|\n| 1 | ตัวอักษรบนฝาครอบโลหะของโมดูล (ควรเห็น `ESP32-S3-WROOM-1` และรหัสหน่วยความจำ เช่น `N16R8`) | |\n| 2 | ขั้วต่อ USB ชนิดใด (Type-C หรือ Micro-USB) และมีกี่ช่อง | |\n| 3 | ตัวอักษรบนชิปแปลง USB เป็น Serial ที่อยู่ใกล้ช่อง USB (เช่น `CH340` หรือ `CP210x`) | |\n| 4 | ปุ่มบนบอร์ด (ควรมี BOOT และ RST) | |\n| 5 | ตำแหน่งไฟ RGB และข้อความข้างช่อง USB (`COM`, `UART`, `USB`) | |\n\n## ตรวจผล (Test)\n\nภารกิจนี้ยังไม่ได้เขียนโปรแกรม ผลที่ตรวจได้คือ **ข้อมูลที่คุณอ่านจากบอร์ดจริง** ไม่ใช่ค่าที่คัดลอกจากเอกสาร — ถ้าข้อ 1 ไม่ตรงกับ `N16R8` อย่าเพิ่งไปต่อ ให้ถ่ายรูปไว้แล้วสอบถามทีมงาน เพราะการตั้งค่า Flash/PSRAM ในภารกิจถัดไปจะไม่ตรงกับบอร์ด\n\nข้อมูลจากข้อ 3 จะบอกว่าต้องติดตั้งไดรเวอร์ USB ตัวไหนในภารกิจที่ 2 (เอกสาร Keyestudio ระบุชิป CH340 ส่วนบอร์ดอ้างอิงของ Espressif ใช้ชิปอีกตระกูล — ดูชิปจริงเท่านั้น)\n\n## ท้าทาย (Challenge)\n\nเปิดหน้า Pinout ของ Keyestudio (ลิงก์ด้านล่างของภารกิจ) แล้วหาบนบอร์ดจริงให้ได้ 5 ขา: `3V3`, `5V`, `GND`, `TX` (GPIO43) และ `RX` (GPIO44) พร้อมบอกว่าขาไหนอยู่ header แถวไหน\n\n> เมื่อพร้อมแล้ว กดทำเช็กพอยต์ — ระบบจะสุ่มโจทย์ 1 ข้อจากคลังคำถามของภารกิจนี้",
+          "kit": [
+            {
+              "name": "Keyestudio ESP32-S3-N16R8 AI Smartie (MD0750)",
+              "slug": "keyestudio-md0750"
+            }
+          ],
+          "check_mode": "questions",
+          "read_prompt": null,
+          "xp": 10,
+          "coins": 3,
+          "minutes": 15,
+          "seo_title": "รู้จักบอร์ด ESP32-S3 N16R8 (Keyestudio MD0750) และตรวจบอร์ดก่อนเริ่มเขียนโปรแกรม",
+          "seo_description": "สเปก ESP32-S3 N16R8 ที่ยืนยันจากเอกสารผู้ผลิต สิ่งที่บอร์ดมีและไม่มี ความต่างของ Flash/PSRAM/SRAM ขาที่ห้ามใช้ และวิธีตรวจบอร์ดจริงก่อนเริ่มแล็บ",
+          "faq": [
+            {
+              "q": "บอร์ดนี้มีไมโครโฟนหรือลำโพงในตัวไหม",
+              "a": "ไม่พบในเอกสารของผู้ผลิต จึงให้ถือว่าไม่มี งานเสียงต้องต่อโมดูลไมโครโฟน (เช่น แบบ I²S) และแอมป์/ลำโพงเพิ่มเอง"
+            },
+            {
+              "q": "ทำไมต้องดูตัวอักษรบนโมดูลและชิป USB เอง",
+              "a": "เอกสารของ Keyestudio เป็นเอกสารกลางของบอร์ดตระกูล DevKitC-1 และไม่มีแผนผังเฉพาะรุ่น MD0750 ให้ตรวจ บางรายละเอียด (ชิป USB ขั้วต่อ USB ตำแหน่งไฟ RGB) อาจต่างกันตามรุ่นของแผงวงจร การดูของจริงจึงเชื่อถือได้ที่สุด"
+            },
+            {
+              "q": "ใช้สาย USB เส้นไหนก็ได้ไหม",
+              "a": "ต้องเป็นสายที่ส่งข้อมูลได้ สายชาร์จอย่างเดียวจะจ่ายไฟได้แต่คอมพิวเตอร์จะไม่เห็นพอร์ต ทำให้อัปโหลดโปรแกรมไม่ได้"
+            },
+            {
+              "q": "Flash 16 MB ใช้เก็บโปรแกรมได้ 16 MB เลยไหม",
+              "a": "ไม่ได้ เพราะต้องแบ่งพื้นที่ให้ bootloader ตารางพาร์ทิชัน ช่องอัปเดตผ่าน Wi-Fi (OTA) และระบบไฟล์ ภารกิจที่ 2 จะตั้งค่าการแบ่งพื้นที่ให้ตรงกับบอร์ดนี้"
+            },
+            {
+              "q": "ต่อเซนเซอร์ 5 V เข้าบอร์ดได้ไหม",
+              "a": "จ่ายไฟ 5 V ให้ตัวเซนเซอร์ได้ถ้าเซนเซอร์ต้องการ แต่ **สัญญาณ** ที่ส่งเข้าขา GPIO ต้องไม่เกิน 3.3 V ถ้าเซนเซอร์ส่งสัญญาณ 5 V ต้องใช้วงจรแปลงระดับ"
+            }
+          ],
+          "links": [
+            {
+              "label": "Keyestudio Wiki — Introduction (ภายนอก, ผู้ผลิตบอร์ด)",
+              "url": "https://docs.keyestudio.com/projects/ESP32-S3/en/latest/1.Introduction.html"
+            },
+            {
+              "label": "Keyestudio Wiki — Pinout (ภายนอก)",
+              "url": "https://docs.keyestudio.com/projects/ESP32-S3/en/latest/2.Pinout.html"
+            },
+            {
+              "label": "Espressif — ESP32-S3-DevKitC-1 v1.1 User Guide (ภายนอก, บอร์ดอ้างอิง)",
+              "url": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html"
+            },
+            {
+              "label": "Espressif — ESP32-S3 (ภายนอก, ข้อมูลชิป)",
+              "url": "https://www.espressif.com/en/products/socs/esp32-s3"
+            }
+          ],
+          "tags": "ESP32-S3, ESP32-S3-N16R8, Keyestudio MD0750, ESP32-S3-DevKitC-1, PSRAM, Flash, GPIO",
+          "difficulty": "easy",
+          "software": [],
+          "questions": [
+            {
+              "type": "choice",
+              "question": "ตัวเลข R8 ในชื่อ ESP32-S3-N16R8 หมายถึงอะไร",
+              "options": [
+                "Flash 8 MB",
+                "PSRAM 8 MB",
+                "CPU 8 คอร์",
+                "GPIO 8 ขา"
+              ],
+              "answer": 1,
+              "explanation": "N16 คือ Flash 16 MB ส่วน R8 คือ PSRAM 8 MB ตัวเลขนี้ไม่เกี่ยวกับจำนวนคอร์หรือจำนวนขา (ชิปมี 2 คอร์)",
+              "difficulty": "easy",
+              "learning_objective": "ระบุความหมายของรหัสรุ่น N16R8",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "ขาใดบนบอร์ดนี้ถูกใช้โดย PSRAM แบบ Octal จึงห้ามนำไปใช้เป็น I/O ทั่วไป",
+              "options": [
+                "GPIO4, 5, 6",
+                "GPIO35, 36, 37",
+                "GPIO1, 2, 3",
+                "GPIO14, 15, 16"
+              ],
+              "answer": 1,
+              "explanation": "รุ่น R8 ใช้ GPIO35–37 สื่อสารกับ PSRAM แบบ Octal ส่วนขาตัวเลือกอื่นเป็นขาที่ใช้ได้ตามปกติในแล็บนี้",
+              "difficulty": "medium",
+              "learning_objective": "เลือกขาที่ปลอดภัยเมื่อต่อวงจร",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "ข้อใดอธิบายเรื่อง AI บนบอร์ดนี้ได้ถูกต้องที่สุด",
+              "options": [
+                "มี NPU เฉพาะทางสำหรับรันโมเดล AI ขนาดใหญ่",
+                "ไม่มี NPU แต่ชิปมีชุดคำสั่งเวกเตอร์ช่วยเร่ง งาน AI ทำบน CPU",
+                "มี AI ประมวลผลเสียงในตัว ไม่ต้องต่อไมโครโฟน",
+                "รัน AI ได้เฉพาะเมื่อต่อ Wi-Fi"
+              ],
+              "answer": 1,
+              "explanation": "ESP32-S3 ไม่มี NPU เฉพาะ แต่มีคำสั่งเวกเตอร์ช่วยเร่งการคำนวณ จึงเหมาะกับโมเดลขนาดเล็ก ส่วนไมโครโฟนไม่ได้มีบนบอร์ด และการรันโมเดลไม่ต้องพึ่ง Wi-Fi",
+              "difficulty": "medium",
+              "learning_objective": "แยกความสามารถของชิปจากสิ่งที่บอร์ดมี",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "เซนเซอร์ตัวหนึ่งส่งสัญญาณเอาต์พุต 5 V ต้องการต่อเข้าขา GPIO ของบอร์ดนี้ ควรทำอย่างไร",
+              "options": [
+                "ต่อตรงได้เพราะบอร์ดรับ 5 V ที่ขา USB",
+                "ผ่านวงจรแปลงระดับหรือวงจรแบ่งแรงดันให้เหลือไม่เกิน 3.3 V",
+                "ต่อเข้าขา 5V ของบอร์ดแทน",
+                "ต่อขนานกับขา 3V3"
+              ],
+              "answer": 1,
+              "explanation": "ขา GPIO ของ ESP32-S3 ทำงานที่ 3.3 V สัญญาณ 5 V อาจทำให้ชิปเสียหาย ขา 5V เป็นขาไฟเลี้ยง ไม่ใช่ขารับสัญญาณ",
+              "difficulty": "medium",
+              "learning_objective": "ต่อวงจรโดยคำนึงถึงระดับแรงดัน",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "ข้อใดถูกต้องเกี่ยวกับ PSRAM 8 MB เมื่อเทียบกับ SRAM 512 KB ในชิป",
+              "options": [
+                "PSRAM คือ SRAM เพิ่มที่ใช้แทนกันได้ทุกกรณี",
+                "PSRAM เป็นหน่วยความจำภายนอกสำหรับข้อมูลก้อนใหญ่ แต่งานบางอย่างต้องใช้ SRAM ในชิป",
+                "PSRAM ใช้เก็บโปรแกรมแทน Flash",
+                "PSRAM ทำให้บอร์ดมี Wi-Fi 5 GHz"
+              ],
+              "answer": 1,
+              "explanation": "PSRAM ใช้เก็บข้อมูลระหว่างทำงานขนาดใหญ่ แต่ช้ากว่าและบางงาน เช่น DMA บางแบบ ต้องใช้หน่วยความจำในชิป โปรแกรมเก็บใน Flash และ Wi-Fi ไม่เกี่ยวกับ PSRAM",
+              "difficulty": "hard",
+              "learning_objective": "เลือกใช้หน่วยความจำให้เหมาะกับงาน",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "ข้อใดคือสิ่งที่ \"ไม่พบหลักฐานในเอกสารผู้ผลิต\" ว่ามีบนบอร์ดนี้",
+              "options": [
+                "Wi-Fi 2.4 GHz",
+                "ปุ่ม BOOT และ RST",
+                "ลำโพงและไมโครโฟน",
+                "Bluetooth LE"
+              ],
+              "answer": 2,
+              "explanation": "Wi-Fi/BLE เป็นความสามารถของโมดูล ปุ่ม BOOT/RST ระบุในเอกสาร Keyestudio ส่วนไมโครโฟนและลำโพงไม่พบในเอกสาร จึงต้องต่อเพิ่มเอง",
+              "difficulty": "easy",
+              "learning_objective": "แยกสิ่งที่บอร์ดมีจากสิ่งที่ต้องซื้อเพิ่ม",
+              "is_active": true
+            }
+          ]
+        },
+        {
+          "order_index": 2,
+          "slug": "arduino-setup",
+          "title": "ตั้งค่า Arduino IDE สำหรับ ESP32-S3",
+          "summary": "ติดตั้งบอร์ด ESP32 ไดรเวอร์ และตั้งค่า Flash/PSRAM ให้ตรงกับรุ่น N16R8",
+          "body_md": "## เตรียมของ (Prepare)\n\n- บอร์ด MD0750 และสาย USB ชนิดส่งข้อมูลได้\n- คอมพิวเตอร์ที่ติดตั้ง Arduino IDE 2 ได้\n- ใบบันทึกบอร์ดจากภารกิจที่ 1 (ชนิดชิป USB ช่อง USB ที่ใช้)\n\n## เรียนรู้และลงมือ (Learn + Build)\n\n### 1. ติดตั้ง\n\n1. ดาวน์โหลด **Arduino IDE 2** จาก https://www.arduino.cc/en/software\n2. เปิด **Boards Manager** (ไอคอนบอร์ดด้านซ้าย) ค้นหา `esp32` แล้วติดตั้ง **esp32 by Espressif Systems** (เวอร์ชัน 3.x)\n3. ไดรเวอร์ USB: เอกสาร Keyestudio ระบุว่าบอร์ด **โดยทั่วไป** ใช้ชิปแปลง USB เป็น Serial **CH340** (ส่วนบอร์ดอ้างอิงของ Espressif ใช้ชิปอีกตระกูล) — ให้ดูตัวอักษรบนชิปที่จดไว้ในภารกิจที่ 1 แล้วเลือกไดรเวอร์ให้ตรง ถ้าเป็น CH340: macOS / Linux รุ่นใหม่มักใช้ได้ทันที ถ้า Windows ไม่เห็นพอร์ต ให้ติดตั้งไดรเวอร์จาก https://www.wch.cn/downloads/CH341SER_ZIP.html\n\n### 2. ตั้งค่าเมนู Tools — สำคัญที่สุดของด่านนี้\n\n| เมนู | ค่า |\n|---|---|\n| Board | **ESP32S3 Dev Module** (เอกสาร Keyestudio บางหน้าเขียนว่า \"ESP32 Dev Module\" — ให้เลือก **ESP32S3** เพราะชิปคือ ESP32-S3) |\n| Flash Size | **16MB (128Mb)** |\n| PSRAM | **OPI PSRAM** |\n| Partition Scheme | **16M Flash (3MB APP/9.9MB FATFS)** |\n| USB CDC On Boot | ดูหัวข้อถัดไป |\n| Port | พอร์ตของบอร์ด (เช่น `COM5` หรือ `/dev/cu.wchusbserial…`) |\n\nถ้าเลือก PSRAM ผิด (Disabled หรือ QSPI) โปรแกรมจะมองไม่เห็นหน่วยความจำ 8 MB หรือบูตไม่ขึ้น\n\n### 3. ช่อง USB ช่องไหน\n\n- ช่องที่ผ่านชิป **CH340** (มักเขียนว่า `COM` หรือ `UART`) — ตั้ง **USB CDC On Boot: Disabled**\n- ถ้าบอร์ดของคุณมีอีกช่องเขียนว่า `USB` (ต่อตรงเข้าชิป ESP32-S3) และเลือกใช้ช่องนั้น — ตั้ง **USB CDC On Boot: Enabled** ไม่อย่างนั้น Serial Monitor จะว่างเปล่า\n\n### 4. โปรแกรมแรก: ถามชิปว่าเป็นใคร\n\n```cpp\nvoid setup() {\n  Serial.begin(115200);\n  delay(1000);\n  Serial.println(\"สวัสดี ESP32-S3!\");\n  Serial.printf(\"ชิป %s rev %d, %d คอร์, %lu MHz\\n\", ESP.getChipModel(), ESP.getChipRevision(),\n                ESP.getChipCores(), (unsigned long)ESP.getCpuFreqMHz());\n  Serial.printf(\"Flash: %lu MB\\n\", (unsigned long)(ESP.getFlashChipSize() / 1024 / 1024));\n  Serial.printf(\"PSRAM: %lu bytes\\n\", (unsigned long)ESP.getPsramSize());\n}\n\nvoid loop() {}\n```\n\nกด **Upload** (ลูกศรขวา) แล้วเปิด **Serial Monitor** ตั้งความเร็ว **115200 baud** — กดปุ่ม **RST** บนบอร์ดหนึ่งครั้งเพื่อให้โปรแกรมเริ่มใหม่ขณะเปิดจอดูอยู่\n\n## ตรวจผล (Test)\n\nเปิด Serial Monitor (115200 baud) แล้วกด RST หนึ่งครั้ง ควรเห็นผลดังนี้\n\n| บรรทัด | ผลที่คาดหวัง | ถ้าไม่ตรง |\n|---|---|---|\n| ชิป | `ESP32-S3` 2 คอร์ | ถ้าไม่ใช่ ESP32-S3 ตรวจว่าเลือก Board ถูกต้อง |\n| ความถี่ | ปกติ 240 MHz (ค่าเริ่มต้นของเมนู Tools) | ค่าอื่นแปลว่าเมนู CPU Frequency ถูกเปลี่ยน |\n| Flash | **16 MB** | ถ้าเป็น 4 หรือ 8 ให้ตรวจ Flash Size ในเมนู Tools |\n| PSRAM | ประมาณ **8 ล้านไบต์** (ไม่ใช่ 0) | ถ้าเป็น 0 แปลว่าเลือก PSRAM ไม่ตรง ให้ตั้ง **OPI PSRAM** |\n\nนี่คือ **ค่าที่ซอฟต์แวร์อ่านจากชิปจริง** (ไม่ใช่ตัวเลขจากเอกสาร) จึงใช้ยืนยันว่ารุ่นหน่วยความจำของบอร์ดตรงกับ N16R8 ที่ตรวจในภารกิจที่ 1 — ถ้าอ่านได้ต่างจากที่ควรเป็น ให้ถ่ายภาพหน้าจอเก็บไว้ก่อนแก้ไข\n\n## อัปโหลดไม่ผ่าน? (Troubleshooting)\n\n| อาการ | สาเหตุที่พบบ่อย | วิธีแก้ |\n|---|---|---|\n| ไม่เห็นพอร์ตในเมนู Port | สายชาร์จอย่างเดียว หรือยังไม่ได้ติดตั้งไดรเวอร์ตามชิป USB | เปลี่ยนเป็นสายส่งข้อมูล / ติดตั้งไดรเวอร์ให้ตรงกับชิปที่ดูได้จริง |\n| `Failed to connect to ESP32-S3` | บอร์ดไม่เข้าโหมดรับโปรแกรม | **กดปุ่ม BOOT ค้าง → กด RST แล้วปล่อย → ปล่อย BOOT** แล้วกด Upload อีกครั้ง |\n| Serial Monitor ว่างเปล่า | ตั้ง USB CDC On Boot ไม่ตรงกับช่อง USB ที่ใช้ | ดูหัวข้อ \"ช่อง USB ช่องไหน\" |\n| ตัวอักษรเป็นขยะ | baud ไม่ตรง | ตั้ง Serial Monitor เป็น 115200 |\n| PSRAM เป็น 0 | เลือก PSRAM เป็น Disabled หรือ QSPI | ตั้งเป็น OPI PSRAM แล้วอัปโหลดใหม่ |\n\n## ท้าทาย (Challenge)\n\nแก้โปรแกรมให้พิมพ์ขนาด **หน่วยความจำว่างในชิป (heap)** เพิ่มอีกหนึ่งบรรทัดด้วย `ESP.getFreeHeap()` แล้วจดค่าไว้ — ภารกิจที่ 5 ของด่านถัดไปจะใช้เทียบกับ PSRAM",
+          "kit": [
+            {
+              "name": "Keyestudio ESP32-S3-N16R8 AI Smartie (MD0750)",
+              "slug": "keyestudio-md0750"
+            }
+          ],
+          "check_mode": "questions",
+          "read_prompt": null,
+          "xp": 20,
+          "coins": 3,
+          "minutes": 20,
+          "seo_title": "ตั้งค่า Arduino IDE สำหรับ ESP32-S3 N16R8 — Flash 16 MB และ OPI PSRAM",
+          "seo_description": "ติดตั้ง Arduino IDE 2 และ esp32 core ตั้งค่า Board, Flash, PSRAM (OPI) และ USB CDC ให้ตรงกับ Keyestudio MD0750 พร้อมตรวจผลจากชิปจริงและวิธีแก้ปัญหาอัปโหลด",
+          "faq": [
+            {
+              "q": "เมนู Tools ต้องตั้งอะไรสำหรับบอร์ดนี้",
+              "a": "Board = ESP32S3 Dev Module, Flash Size = 16MB (128Mb), PSRAM = OPI PSRAM, Partition Scheme = 16M Flash (3MB APP/9.9MB FATFS) ส่วน USB CDC On Boot ขึ้นกับช่อง USB ที่ใช้ (ดูหัวข้อในภารกิจ)"
+            },
+            {
+              "q": "ทำไมเอกสาร Keyestudio บางหน้าบอกให้เลือก \"ESP32 Dev Module\"",
+              "a": "เอกสารของ Keyestudio แต่ละหน้าเขียนชื่อบอร์ดไม่ตรงกัน แต่ชิปของบอร์ดนี้คือ ESP32-S3 จึงต้องเลือก ESP32S3 Dev Module ถ้าเลือกผิดโปรแกรมจะคอมไพล์สำหรับชิปคนละตระกูล"
+            },
+            {
+              "q": "ไดรเวอร์ USB ต้องติดตั้งตัวไหน",
+              "a": "ขึ้นกับชิปแปลง USB เป็น Serial ที่อยู่บนบอร์ดจริง เอกสาร Keyestudio ระบุ CH340 ส่วนบอร์ดอ้างอิงของ Espressif ใช้ชิปอีกตระกูล ให้ดูตัวอักษรบนชิปแล้วเลือกไดรเวอร์ให้ตรง"
+            },
+            {
+              "q": "อัปโหลดแล้วขึ้น Failed to connect to ESP32-S3",
+              "a": "บังคับให้บอร์ดเข้าโหมดรับโปรแกรม: กดปุ่ม BOOT ค้าง กด RST แล้วปล่อย จากนั้นปล่อย BOOT แล้วกด Upload ใหม่ ตรวจด้วยว่าใช้สายที่ส่งข้อมูลได้"
+            },
+            {
+              "q": "PSRAM ขึ้น 0 ทั้งที่บอร์ดเป็น N16R8",
+              "a": "มักเกิดจากการตั้ง PSRAM ในเมนู Tools เป็น Disabled หรือ QSPI รุ่น R8 ต้องเลือก OPI PSRAM แล้วอัปโหลดใหม่"
+            }
+          ],
+          "links": [
+            {
+              "label": "Keyestudio Wiki — Dev Environment: Arduino IDE / ESP-IDF (ภายนอก)",
+              "url": "https://docs.keyestudio.com/projects/ESP32-S3/en/latest/4.Dev%20Environment.html"
+            },
+            {
+              "label": "Keyestudio Wiki — Install Driver (ภายนอก)",
+              "url": "https://docs.keyestudio.com/projects/ESP32-S3/en/latest/3.InstallDriver.html"
+            },
+            {
+              "label": "เอกสาร Arduino-ESP32 (ภายนอก, Espressif)",
+              "url": "https://docs.espressif.com/projects/arduino-esp32/en/latest/"
+            },
+            {
+              "label": "Arduino-ESP32 บน GitHub (ภายนอก, Espressif)",
+              "url": "https://github.com/espressif/arduino-esp32"
+            }
+          ],
+          "tags": "Arduino IDE, ESP32-S3, OPI PSRAM, Flash 16MB, USB CDC, CH340, Keyestudio MD0750",
+          "difficulty": "easy",
+          "software": [
+            "Arduino IDE 2",
+            "esp32 board package (Espressif) 3.x"
+          ],
+          "questions": [
+            {
+              "type": "value",
+              "question": "รันโปรแกรมแล้วบรรทัด Flash: บอกว่ากี่ MB (ตอบเป็นตัวเลข)",
+              "accept": [
+                "16",
+                "16mb"
+              ],
+              "placeholder": "ตัวเลข",
+              "explanation": "บอร์ดรุ่น N16R8 มี Flash 16 MB ถ้าอ่านได้ค่าอื่นให้ตรวจ Flash Size ในเมนู Tools และตัวอักษรบนโมดูล",
+              "difficulty": "easy",
+              "learning_objective": "ยืนยันขนาด Flash จากบอร์ดจริง",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "ถ้าโปรแกรมพิมพ์ PSRAM: 0 bytes บนบอร์ด N16R8 ควรแก้ที่ใด",
+              "options": [
+                "เปลี่ยนสาย USB",
+                "ตั้ง PSRAM ในเมนู Tools เป็น OPI PSRAM แล้วอัปโหลดใหม่",
+                "เปลี่ยน baud เป็น 9600",
+                "กดปุ่ม RST ค้าง 10 วินาที"
+              ],
+              "answer": 1,
+              "explanation": "รุ่น R8 ใช้ PSRAM แบบ Octal (OPI) ถ้าตั้งเป็น Disabled หรือ QSPI โปรแกรมจะมองไม่เห็น PSRAM ส่วนสาย USB baud และปุ่ม RST ไม่เกี่ยวกับค่านี้",
+              "difficulty": "medium",
+              "learning_objective": "ตั้งค่า PSRAM ให้ตรงกับรุ่น",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "อัปโหลดแล้วขึ้น Failed to connect to ESP32-S3 วิธีบังคับเข้าโหมดรับโปรแกรมคือข้อใด",
+              "options": [
+                "กด BOOT ค้าง → กด RST แล้วปล่อย → ปล่อย BOOT",
+                "กด RST ค้าง → ถอดสาย USB",
+                "ถอด Wi-Fi ออก",
+                "ปิด Arduino IDE แล้วเปิดใหม่เท่านั้น"
+              ],
+              "answer": 0,
+              "explanation": "การกด BOOT ขณะรีเซ็ตทำให้ชิปเข้าโหมดดาวน์โหลดเฟิร์มแวร์ ซึ่งเป็นขั้นตอนมาตรฐานของบอร์ดตระกูลนี้ ตัวเลือกอื่นไม่ทำให้ชิปเข้าโหมดดังกล่าว",
+              "difficulty": "medium",
+              "learning_objective": "แก้ปัญหาอัปโหลดไม่ผ่าน",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "ควรเลือกไดรเวอร์ USB ตัวไหนสำหรับบอร์ดของคุณ",
+              "options": [
+                "ตัวที่ผู้ผลิตบอร์ดทุกรุ่นใช้เหมือนกันเสมอ",
+                "ตัวที่ตรงกับตัวอักษรบนชิปแปลง USB เป็น Serial ที่ดูได้บนบอร์ดจริง",
+                "ไม่ต้องติดตั้ง เพราะ Arduino IDE จัดการให้",
+                "ตัวที่ใหม่ที่สุดในอินเทอร์เน็ต"
+              ],
+              "answer": 1,
+              "explanation": "เอกสารของ Keyestudio และบอร์ดอ้างอิงของ Espressif ระบุชิปต่างกัน (CH340 กับอีกตระกูลหนึ่ง) ดังนั้นต้องดูชิปจริงบนบอร์ด แล้วเลือกไดรเวอร์ตามนั้น",
+              "difficulty": "medium",
+              "learning_objective": "เลือกไดรเวอร์จากหลักฐานจริง",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "Serial Monitor ว่างเปล่าทั้งที่อัปโหลดสำเร็จ และคุณใช้ช่อง USB ที่ต่อตรงเข้าชิป ESP32-S3 ควรตรวจอะไรก่อน",
+              "options": [
+                "ตั้ง USB CDC On Boot เป็น Enabled",
+                "เปลี่ยน Partition Scheme",
+                "ลดความถี่ CPU",
+                "เปลี่ยน Board เป็น ESP32 Dev Module"
+              ],
+              "answer": 0,
+              "explanation": "ช่อง USB ที่ต่อตรงเข้าชิปใช้ USB แบบ CDC ต้องเปิด USB CDC On Boot จึงจะเห็นข้อความใน Serial Monitor ส่วนตัวเลือกอื่นไม่เกี่ยวกับการแสดงผลทาง USB",
+              "difficulty": "hard",
+              "learning_objective": "ตั้งค่า USB CDC ตามช่องที่ใช้",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "ข้อใดคือค่า Board ที่ถูกต้องสำหรับบอร์ดนี้ใน Arduino IDE",
+              "options": [
+                "ESP32 Dev Module",
+                "ESP32S3 Dev Module",
+                "Arduino Uno",
+                "ESP8266 NodeMCU"
+              ],
+              "answer": 1,
+              "explanation": "ชิปของบอร์ดคือ ESP32-S3 จึงเลือก ESP32S3 Dev Module แม้เอกสารบางหน้าเขียนชื่อไม่ตรงกัน ตัวเลือกอื่นเป็นชิปคนละตระกูล",
+              "difficulty": "easy",
+              "learning_objective": "เลือก Board ให้ตรงกับชิป",
+              "is_active": true
+            }
+          ]
+        },
+        {
+          "order_index": 3,
+          "slug": "rgb-led",
+          "title": "ไฟ RGB บนบอร์ด",
+          "summary": "ผสมสีแดง เขียว น้ำเงิน ด้วย rgbLedWrite() บน GPIO38",
+          "body_md": "บนบอร์ดมีไฟ **RGB แบบระบุตำแหน่งได้** (addressable LED ตระกูล WS2812) หนึ่งดวง ต่ออยู่ที่ **GPIO38** — ใช้สายสัญญาณเส้นเดียวกำหนดได้ทุกสี\n\n## โค้ด\n\n```cpp\nconst int RGB_PIN = 38;\n\nvoid setup() {}\n\nvoid loop() {\n  rgbLedWrite(RGB_PIN, 40, 0, 0);   // แดง  (ค่า 0–255 ต่อสี)\n  delay(500);\n  rgbLedWrite(RGB_PIN, 0, 40, 0);   // เขียว\n  delay(500);\n  rgbLedWrite(RGB_PIN, 0, 0, 40);   // น้ำเงิน\n  delay(500);\n  rgbLedWrite(RGB_PIN, 40, 25, 0);  // แดง + เขียว = เหลืองส้ม\n  delay(500);\n  rgbLedWrite(RGB_PIN, 0, 0, 0);    // ดับ\n  delay(500);\n}\n```\n\n## สิ่งที่ควรรู้\n\n- ค่าสูงสุดของแต่ละสีคือ 255 แต่ไฟดวงนี้สว่างมาก ใช้ราว 20–60 ก็พอ และไม่แสบตา\n- ผสมสีแบบแสง: แดง+เขียว = เหลือง · เขียว+น้ำเงิน = ฟ้า · แดง+น้ำเงิน = ม่วง · ทุกสีเท่ากัน = ขาว\n- ลองทำไฟรุ้งโดยค่อย ๆ เปลี่ยนค่าในลูป `for`\n\n## ตรวจว่าไฟ RGB ของบอร์ดคุณอยู่ที่ขาไหน (Test)\n\nKeyestudio ระบุว่าไฟ RGB ต่อที่ **GPIO38** แต่บอร์ดอ้างอิง ESP32-S3-DevKitC-1 รุ่นแรก (v1.0) ใช้ **GPIO48** ส่วนรุ่น v1.1 ใช้ GPIO38 — ไม่มีแผนผังเฉพาะรุ่น MD0750 ให้ยืนยัน จึงต้องทดสอบกับบอร์ดจริงของคุณ **ก่อนที่จะใส่ขาที่ไม่ถูกต้องลงในโปรแกรมอื่น**\n\nปลดสายทุกเส้นที่ต่อกับ GPIO48 ก่อน (ถ้ามี) แล้วอัปโหลด\n\n```cpp\nvoid setup() {\n  Serial.begin(115200);\n}\n\nvoid loop() {\n  Serial.println(\"ทดสอบ GPIO38 — ควรเห็นสีแดง\");\n  rgbLedWrite(38, 40, 0, 0);\n  delay(1500);\n  rgbLedWrite(38, 0, 0, 0);\n\n  Serial.println(\"ทดสอบ GPIO48 — ควรเห็นสีเขียว\");\n  rgbLedWrite(48, 0, 40, 0);\n  delay(1500);\n  rgbLedWrite(48, 0, 0, 0);\n\n  delay(500);\n}\n```\n\n| สิ่งที่เห็น | แปลว่า |\n|---|---|\n| ไฟเป็นสีแดงตอนพิมพ์ \"GPIO38\" | ไฟ RGB ของบอร์ดคุณอยู่ที่ **GPIO38** (ตรงกับเอกสาร Keyestudio) |\n| ไฟเป็นสีเขียวตอนพิมพ์ \"GPIO48\" | ไฟ RGB อยู่ที่ **GPIO48** — ใช้เลข 48 ใน `RGB_PIN` ของทุกภารกิจต่อจากนี้ |\n| สีที่เห็นสลับกัน (สั่งแดงได้เขียว) | ไฟเป็นรุ่นที่เรียงสีต่างกัน ขาถูกแล้ว ให้สลับลำดับค่าสองตัวแรกของ `rgbLedWrite` |\n| ไฟไม่ติดเลย | ตรวจข้อ 5 ของใบบันทึกในภารกิจที่ 1 ว่าไฟอยู่ตรงไหน ถ้าไม่พบไฟบนบอร์ด ให้แจ้งทีมงานพร้อมรูปถ่าย |\n\nจดผลไว้ — ภารกิจต่อ ๆ ไปใช้ไฟ RGB เป็นตัวบอกสถานะ\n\n## ท้าทาย (Challenge)\n\nทำ **ไฟรุ้ง**: ใช้ลูป `for` เปลี่ยนค่าแดง/เขียว/น้ำเงินทีละน้อย (ค่า 0–60) ให้สีไล่เฉดวนซ้ำโดยไม่กระตุก แล้วลองคำนวณว่า 1 รอบใช้เวลากี่วินาทีเมื่อ `delay(10)` ต่อก้าว",
+          "kit": [
+            {
+              "name": "Keyestudio ESP32-S3-N16R8 AI Smartie (MD0750)",
+              "slug": "keyestudio-md0750"
+            }
+          ],
+          "check_mode": "questions",
+          "read_prompt": null,
+          "xp": 20,
+          "coins": 3,
+          "minutes": 10,
+          "seo_title": "ควบคุมไฟ RGB บน ESP32-S3 (GPIO38 / GPIO48) ด้วย rgbLedWrite",
+          "seo_description": "ผสมสีไฟ RGB บนบอร์ด ESP32-S3 ด้วย rgbLedWrite และวิธีตรวจว่าไฟอยู่ที่ GPIO38 หรือ GPIO48 บนบอร์ดจริงของคุณ พร้อมแก้ปัญหาสีสลับ",
+          "faq": [
+            {
+              "q": "ไฟ RGB บนบอร์ดต่อที่ GPIO38 หรือ GPIO48",
+              "a": "Keyestudio ระบุ GPIO38 บอร์ดอ้างอิง Espressif v1.1 ใช้ GPIO38 ส่วนรุ่น v1.0 ใช้ GPIO48 ให้ทดสอบกับบอร์ดจริงด้วยโปรแกรมตรวจในภารกิจนี้"
+            },
+            {
+              "q": "สั่งสีแดงแต่ได้สีเขียว",
+              "a": "ไฟบางรุ่นเรียงลำดับสีต่างกัน ขาที่ใช้ถูกแล้ว ให้สลับลำดับค่าสองตัวแรกของ rgbLedWrite"
+            },
+            {
+              "q": "ทำไมค่าสีควรใช้แค่ 20–60 จาก 255",
+              "a": "ไฟ RGB ดวงนี้สว่างมาก ค่าสูงสุดแสบตาและไม่จำเป็นสำหรับการดูสถานะ"
+            },
+            {
+              "q": "rgbLedWrite ใช้กี่ขา",
+              "a": "ใช้สายสัญญาณเส้นเดียว เพราะเป็นไฟแบบระบุตำแหน่งได้ (addressable) ที่ส่งค่าสีเป็นลำดับสัญญาณทางสายเดียว ไม่ใช่การต่อขาแดง เขียว น้ำเงินแยกกัน"
+            }
+          ],
+          "links": [
+            {
+              "label": "Keyestudio Wiki — Pinout (ภายนอก)",
+              "url": "https://docs.keyestudio.com/projects/ESP32-S3/en/latest/2.Pinout.html"
+            },
+            {
+              "label": "Espressif — ESP32-S3-DevKitC-1 v1.1 User Guide (ภายนอก, บอร์ดอ้างอิง)",
+              "url": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html"
+            },
+            {
+              "label": "Espressif — ESP32-S3-DevKitC-1 v1.0 User Guide (ภายนอก, รุ่นแรก ไฟ RGB ที่ GPIO48)",
+              "url": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.0.html"
+            }
+          ],
+          "tags": "ESP32-S3, rgbLedWrite, ไฟ RGB, GPIO38, GPIO48, WS2812, Arduino",
+          "difficulty": "easy",
+          "software": [
+            "Arduino IDE 2",
+            "esp32 board package (Espressif) 3.x"
+          ],
+          "questions": [
+            {
+              "type": "choice",
+              "question": "rgbLedWrite(38, 0, 40, 40) จะได้ไฟสีใด",
+              "options": [
+                "เหลือง",
+                "ม่วง",
+                "ฟ้า (cyan)",
+                "ขาว"
+              ],
+              "answer": 2,
+              "explanation": "เขียว + น้ำเงิน = ฟ้า (cyan) ส่วนเหลืองคือแดง+เขียว ม่วงคือแดง+น้ำเงิน และขาวคือทั้งสามสีเท่ากัน",
+              "difficulty": "easy",
+              "learning_objective": "ผสมสีแสง",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "ไฟ RGB ไม่ติดเมื่อใช้ GPIO38 ควรทำอะไรเป็นอันดับแรก",
+              "options": [
+                "ทดสอบขา GPIO48 ด้วยโปรแกรมตรวจ เพราะบอร์ดรุ่นแรกใช้ขานั้น",
+                "เปลี่ยนค่าสีเป็น 255 ทุกสี",
+                "เปลี่ยนเป็น GPIO35",
+                "ถอดชิป ESP32-S3 ออก"
+              ],
+              "answer": 0,
+              "explanation": "บอร์ดอ้างอิง DevKitC-1 v1.0 ใช้ GPIO48 สำหรับไฟ RGB จึงควรทดสอบขานี้ ส่วน GPIO35 ใช้กับ PSRAM ห้ามนำมาใช้ และค่า 255 ทุกสีไม่ใช่วิธีวินิจฉัย",
+              "difficulty": "medium",
+              "learning_objective": "วินิจฉัยขาไฟ RGB ที่ต่างกันตามรุ่น",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "rgbLedWrite(38, 40, 25, 0) ได้สีใกล้เคียงที่สุด",
+              "options": [
+                "น้ำเงิน",
+                "เหลืองส้ม",
+                "ม่วง",
+                "ฟ้า"
+              ],
+              "answer": 1,
+              "explanation": "แดงมากกับเขียวปานกลางและไม่มีน้ำเงิน ผสมเป็นเหลืองส้ม",
+              "difficulty": "easy",
+              "learning_objective": "ผสมสีแสง",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "สั่ง rgbLedWrite(38, 40, 0, 0) แต่ไฟเป็นสีเขียว หมายความว่าอะไร",
+              "options": [
+                "ขาผิด ต้องเปลี่ยนเป็น GPIO48",
+                "ไฟเป็นรุ่นที่เรียงลำดับสีต่างกัน ให้สลับค่าสองตัวแรก",
+                "ไฟเสีย",
+                "ต้องเพิ่มค่าเป็น 255"
+              ],
+              "answer": 1,
+              "explanation": "ถ้าไฟติดและมีสี แปลว่าขาถูกต้องแล้ว ความผิดเพี้ยนของสีเกิดจากลำดับสีของไฟรุ่นนั้น แก้โดยสลับลำดับค่า",
+              "difficulty": "hard",
+              "learning_objective": "แยกปัญหาขากับปัญหาลำดับสี",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "ค่าความสว่างของแต่ละสีใน rgbLedWrite อยู่ในช่วงใด",
+              "options": [
+                "0–1",
+                "0–100",
+                "0–255",
+                "0–1023"
+              ],
+              "answer": 2,
+              "explanation": "แต่ละสีรับค่า 0–255 แต่ไฟดวงนี้สว่างมาก ใช้ราว 20–60 ก็เพียงพอ",
+              "difficulty": "easy",
+              "learning_objective": "กำหนดค่าสีให้ถูกช่วง",
+              "is_active": true
+            },
+            {
+              "type": "choice",
+              "question": "ข้อใดเป็นเหตุผลที่ไฟ RGB บนบอร์ดใช้ขาสัญญาณเพียงเส้นเดียว",
+              "options": [
+                "ใช้ PWM สามขาแล้วรวมสาย",
+                "เป็นไฟแบบระบุตำแหน่งได้ (addressable) ที่ส่งค่าสีเป็นลำดับสัญญาณทางสายเดียว",
+                "ใช้ I²C",
+                "ใช้ Wi-Fi สั่งงาน"
+              ],
+              "answer": 1,
+              "explanation": "ไฟแบบ WS2812 รับข้อมูลสีเป็นลำดับพัลส์ทางสายสัญญาณเส้นเดียว ไม่ได้ต่อสีแยกขาเหมือน LED RGB ทั่วไป",
+              "difficulty": "medium",
+              "learning_objective": "เข้าใจชนิดของไฟ RGB บนบอร์ด",
+              "is_active": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order_index": 2,
+      "title": "ด่าน 2 — เซนเซอร์และหน่วยความจำ",
+      "summary": "อ่าน ADC, DHT22, BMP280 ผ่าน I2C ใช้ PSRAM 8MB และระบบไฟล์ใน Flash 16MB บันทึกข้อมูล",
+      "is_free": false,
+      "difficulty": "medium",
+      "objectives": [
+        "อ่านค่าแอนะล็อกและเซนเซอร์ดิจิทัลพร้อมคาลิเบรต",
+        "ใช้ I²C อ่านเซนเซอร์",
+        "ใช้ PSRAM และระบบไฟล์ใน Flash เก็บข้อมูล"
+      ],
+      "completion_criteria": "ผ่านเช็กพอยต์ครบทุกภารกิจในด่านและอ่านค่าจากเซนเซอร์จริงได้ตามเกณฑ์ของภารกิจบอส",
+      "missions": []
+    },
+    {
+      "order_index": 3,
+      "title": "ด่าน 3 — Wi-Fi, MQTT และ Bluetooth",
+      "summary": "ต่อ Wi-Fi ตั้งเวลา NTP ทำเว็บแดชบอร์ด ส่งข้อมูลผ่าน MQTT และคุยกับมือถือด้วย Bluetooth LE",
+      "is_free": false,
+      "difficulty": "medium",
+      "objectives": [
+        "เชื่อมต่อ Wi-Fi 2.4 GHz และตั้งเวลา NTP",
+        "ทำเว็บแดชบอร์ดและส่งข้อมูลผ่าน MQTT",
+        "สื่อสารกับมือถือด้วย Bluetooth LE"
+      ],
+      "completion_criteria": "ผ่านเช็กพอยต์ครบทุกภารกิจในด่านและระบบออนไลน์ทำงานต่อเนื่องตามเกณฑ์ของภารกิจบอส",
+      "missions": []
+    },
+    {
+      "order_index": 4,
+      "title": "ด่าน 4 — AIoT: โปรเจกต์จริง",
+      "summary": "หลับลึกประหยัดไฟ อัปเดตโปรแกรมผ่าน Wi-Fi (OTA) ตรวจจับค่าผิดปกติบนบอร์ด และสร้างสวนอัจฉริยะ",
+      "is_free": false,
+      "difficulty": "hard",
+      "objectives": [
+        "ใช้ Deep Sleep ประหยัดพลังงาน และอัปเดตโปรแกรมผ่าน Wi-Fi (OTA)",
+        "ตรวจจับค่าผิดปกติบนบอร์ดด้วยโมเดลขนาดเล็ก",
+        "ประกอบเป็นโปรเจกต์สวนอัจฉริยะ AIoT"
+      ],
+      "completion_criteria": "ผ่านเช็กพอยต์ครบทุกภารกิจในด่าน และสวนอัจฉริยะทำงานตามเกณฑ์ของภารกิจบอส",
+      "missions": []
+    }
+  ]
+}
