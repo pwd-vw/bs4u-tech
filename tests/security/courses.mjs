@@ -330,6 +330,36 @@ const dbCoins = Object.fromEntries(rows(`SELECT id, coins FROM lms_missions WHER
 check('coin_plan: สูตรให้ค่าเท่ากับ migration 0010 (รวม 300)', r.status === 200 && planBody.total === 300 && planBody.completion === 45 && planBody.missions.every((m) => dbCoins[m.id] === m.coins), JSON.stringify(planBody.missions?.filter((m) => dbCoins[m.id] !== m.coins)));
 check('coin_plan: ผู้เรียนทั่วไปเรียกไม่ได้ (401)', (await fetch(B + '/api/admin/courses', { method: 'POST', headers: H(learner), body: JSON.stringify({ entity: 'coin_plan', course_id: 1, apply: true }) })).status === 401);
 
+// ----- ขั้น E: หน้าผู้เรียน + SEO -----
+sql(`UPDATE lms_courses SET seo_title = 'แล็บ Pico 2 SEO-TITLE-TEST', seo_description = 'SEO-DESC-TEST', objectives_json = '["OBJ-ONE","OBJ-TWO"]', prerequisites_json = '["PRE-ONE"]' WHERE id = 1`);
+sql(`UPDATE lms_levels SET difficulty = 'hard', objectives_json = '["LV-GOAL"]', completion_criteria = 'CRITERIA-TEST' WHERE course_id = 1 AND order_index = 2`);
+const e1 = rows(`SELECT slug FROM lms_missions WHERE course_id = 1 AND level_id = (SELECT id FROM lms_levels WHERE course_id = 1 AND order_index = 2) ORDER BY order_index LIMIT 1`)[0].slug;
+sql(`UPDATE lms_missions SET difficulty = 'medium', software_json = '["Thonny","SOFT-TEST"]', body_md = '## LEARN เรียนรู้\n\nx\n\n## BUILD ลงมือทำ\n\ny' WHERE slug = '${e1}' AND course_id = 1`);
+const jsonLd = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+t = await (await get(C)).text();
+let ld = jsonLd(t);
+check('หน้าแล็บ: SEO title/description ของแล็บ + canonical', t.includes('<title>แล็บ Pico 2 SEO-TITLE-TEST |') && t.includes('content="SEO-DESC-TEST"') && t.includes('rel="canonical"') && t.includes('property="og:title" content="แล็บ Pico 2 SEO-TITLE-TEST"'));
+check('หน้าแล็บ: JSON-LD Course + BreadcrumbList (parse ได้, isAccessibleForFree, teaches/coursePrerequisites)', ld.some((x) => x['@type'] === 'Course' && x.isAccessibleForFree === true && x.teaches?.includes('OBJ-ONE') && x.coursePrerequisites?.includes('PRE-ONE')) && ld.some((x) => x['@type'] === 'BreadcrumbList' && x.itemListElement.length === 3));
+check('หน้าแล็บ: ไม่ noindex เมื่อเผยแพร่แล้ว', !t.includes('name="robots"'));
+check('หน้าแล็บ: แสดงเป้าหมาย ความรู้พื้นฐาน ระดับความยาก/เป้าหมาย/เกณฑ์ของด่าน และเกณฑ์พิชิตแล็บ', ['OBJ-ONE', 'OBJ-TWO', 'PRE-ONE', 'LV-GOAL', 'CRITERIA-TEST', 'ระดับ: ยาก', 'เกณฑ์พิชิตแล็บ'].every((x) => t.includes(x)));
+check('หน้าแล็บ: ส่วน "บอร์ดของแล็บนี้" อธิบายประโยชน์ของบอร์ด และไม่ล็อกการเรียน', t.includes('เรียนทุกด่านได้ฟรีแม้ยังไม่มีบอร์ด'));
+t = await (await get(`${C}${e1}/`)).text();
+ld = jsonLd(t);
+check('หน้าภารกิจ: JSON-LD LearningResource + BreadcrumbList 4 ระดับ + isPartOf แล็บ', ld.some((x) => x['@type'] === 'LearningResource' && x.isPartOf?.['@type'] === 'Course' && x.educationalLevel === 'ปานกลาง' && x.teaches?.includes('SOFT-TEST')) && ld.some((x) => x['@type'] === 'BreadcrumbList' && x.itemListElement.length === 4));
+check('หน้าภารกิจ: ระดับความยาก ซอฟต์แวร์ที่ใช้ และปุ่มข้ามหัวข้อ', t.includes('ระดับปานกลาง') && t.includes('SOFT-TEST') && t.includes('aria-label="ข้ามไปยังหัวข้อ"') && t.includes('href="#cp-title"'));
+check('หน้าภารกิจ (ผู้เยี่ยมชม ด่านที่ได้รางวัลมาตรฐาน): ติดป้าย "สูงสุด" ที่ XP/เหรียญ', t.includes('สูงสุด +'));
+t = await (await get(`${C}${e1}/`, learner)).text();
+check('หน้าภารกิจ (ผู้ล็อกอินไม่ได้ซื้อ): แสดงรางวัลจริง ไม่มีป้าย "สูงสุด"', t.includes('+10 XP') && !t.includes('สูงสุด +'));
+t = await (await get('/courses/rules/')).text();
+check('กติกา: เปิดเผยรางวัลผู้ไม่ได้ซื้อบอร์ด XP 50% / เหรียญ 25% และอธิบายรางวัลก่อน/หลังเข้าสู่ระบบ', t.includes('XP 50%') && t.includes('เหรียญ 25%') && t.includes('ก่อนเข้าสู่ระบบ หน้าเว็บแสดงรางวัลสูงสุด'));
+check('admin: ระดับความยากไม่ถูกต้อง → 400', (await post({ entity: 'level', course_id: 1, order_index: 9, title: 'x', difficulty: 'insane' })).status === 400);
+check('admin: เป้าหมายเกิน 12 ข้อ → 400', (await post({ entity: 'level', course_id: 1, order_index: 9, title: 'x', objectives: Array.from({ length: 13 }, (_, i) => `ข้อ ${i}`).join('\n') })).status === 400);
+check('admin: ซอฟต์แวร์เกิน 12 รายการ → 400', (await post({ ...baseNoStatus, slug: 'sw-test', order_index: 9, software: Array.from({ length: 13 }, (_, i) => `s${i}`).join('\n') })).status === 400);
+{
+  const ex = await (await fetch(B + '/api/admin/courses?export=1', { headers: H(admin) })).json();
+  check('export: มีฟิลด์ใหม่ (objectives/prerequisites/seo, difficulty/criteria, software)', ex.course.objectives.includes('OBJ-ONE') && ex.course.seo_title.includes('SEO-TITLE-TEST') && ex.levels.some((l) => l.difficulty === 'hard' && l.completion_criteria === 'CRITERIA-TEST') && ex.levels.some((l) => l.missions.some((m) => m.software?.includes('SOFT-TEST'))));
+}
+
 // ขั้นทดลอง (experiment) + ผู้ทดสอบ + เหรียญอัตราทดลอง → เผยแพร่แล้วเริ่มเรียนจริงใหม่
 r = await post({ entity: 'course', slug: 'exp-course', title: 'หลักสูตรทดลอง', board: 'Test', status: 'experiment', experiment_coin_rate: 0.5, completion_coins: 10 });
 const expId = (await r.json()).id;
@@ -350,6 +380,7 @@ check('experiment: ผู้ทดสอบเห็นในรายการ�
 check('experiment: คนอื่นยังเข้าไม่ได้ (404)', (await get('/courses/exp-course/', learner)).status === 404 && (await answer(learner, mA, 1)).status === 404);
 r = await get('/courses/exp-course/exp-b/', tester);
 check('experiment: ผู้ทดสอบเปิดด่านไม่ฟรีได้โดยไม่ต้องซื้อ', r.status === 200 && (await r.text()).includes('B-BODY'));
+check('experiment: หน้าแล็บและหน้าภารกิจเบต้า noindex (ไม่ติดดัชนี) และไม่มี JSON-LD', await (async () => { const a = await (await get('/courses/exp-course/', tester)).text(); const b = await (await get('/courses/exp-course/exp-b/', tester)).text(); return a.includes('name="robots" content="noindex') && b.includes('name="robots" content="noindex') && !a.includes('application/ld+json') && !b.includes('application/ld+json'); })());
 a = await answer(tester, mA, 1);
 check('experiment: เหรียญ 50% (10 → 5) บันทึกเป็น exp-mission', a.body.coins === 5 && rows(`SELECT source_ref, coins FROM lms_rewards WHERE user_sub='tester-1'`).some((x) => x.source_ref === `exp-mission:${mA}` && x.coins === 5));
 a = await answer(tester, mB, 0);

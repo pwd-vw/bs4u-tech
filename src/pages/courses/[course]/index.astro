@@ -12,6 +12,7 @@ import { listPosts } from '../../../lib/ugc';
 import Icon from '../../../components/Icon.astro';
 import SectionHead from '../../../components/SectionHead.astro';
 import { accentFor } from '../../../lib/icons';
+import { breadcrumbJsonLd, courseJsonLd, DIFFICULTY_LABEL, textList } from '../../../lib/lmsSeo';
 export const prerender = false;
 
 const user = await getSessionUser(Astro.request, env);
@@ -48,9 +49,18 @@ const earnOf = (m: (typeof missions)[number]) => rewardFor(course, m.xp, m.coins
 const bonusEarn = rewardFor(course, course.completion_xp ?? 0, course.completion_coins, paid);
 const totalXp = missions.reduce((a, m) => a + earnOf(m).xp, 0) + bonusEarn.xp;
 const totalCoins = course.kind === 'open' ? 0 : missions.reduce((a, m) => a + earnOf(m).coins, 0) + bonusEarn.coins;
+const objectives = textList(course.objectives_json);
+const prerequisites = textList(course.prerequisites_json);
+const origin = (Astro.site ?? new URL('https://www.bs4u-tech.com')).origin;
+const seoDescription = course.seo_description || course.summary || `แล็บ ${course.board}`;
+const indexable = course.status === 'published';   // ตัวอย่างแอดมิน/เบต้า/กำลังจะเปิด ไม่ติดดัชนี
+const jsonLd = indexable ? [
+  courseJsonLd({ origin, slug: course.slug, title: course.title, description: seoDescription, objectives, prerequisites, board: course.board }),
+  breadcrumbJsonLd([{ name: 'หน้าแรก', url: `${origin}/` }, { name: 'แล็บ', url: `${origin}/courses/` }, { name: course.title, url: `${origin}/courses/${course.slug}/` }]),
+] : null;
 const bossIds = new Set(levels.map((l) => missions.filter((m) => m.level_id === l.id).at(-1)?.id).filter((x): x is number => !!x));
 ---
-<BaseLayout title={course.title} description={course.summary ?? `แล็บ ${course.board}`}>
+<BaseLayout title={course.seo_title || course.title} description={seoDescription} jsonLd={jsonLd} noindex={!indexable}>
   <header class="course-hero circuit-bg" style={accentStyle}>
     <div class="ch-text">
       <p class="eyebrow"><a href="/courses/">แล็บ</a> · <span class="lab-chip"><Icon name={accent.icon} size={14} /> {course.board}</span></p>
@@ -95,6 +105,13 @@ const bossIds = new Set(levels.map((l) => missions.filter((m) => m.level_id === 
 
   {course.description_md && <div class="prose" set:html={renderMarkdown(course.description_md)} />}
 
+  {(objectives.length > 0 || prerequisites.length > 0) && (
+    <section class="lab-goals" aria-label="เป้าหมายและความรู้พื้นฐาน">
+      {objectives.length > 0 && (<div><h2>สิ่งที่จะได้เรียนรู้</h2><ul>{objectives.map((o) => <li>{o}</li>)}</ul></div>)}
+      {prerequisites.length > 0 && (<div><h2>ควรมีพื้นฐานมาก่อน</h2><ul>{prerequisites.map((o) => <li>{o}</li>)}</ul></div>)}
+    </section>
+  )}
+
   {!user && <p class="login-hint">เล่นได้ทุกด่านสำหรับสมาชิก — <a href={loginHref}>เข้าสู่ระบบ</a> เพื่อผ่านเช็กพอยต์ เก็บความคืบหน้า XP และเหรียญ</p>}
 
   {products.length > 0 && (
@@ -107,6 +124,7 @@ const bossIds = new Set(levels.map((l) => missions.filter((m) => m.level_id === 
         <strong><Icon name="coins" size={16} /> รับ XP และเหรียญเต็มทุกด่าน เมื่อซื้อบอร์ดของแล็บนี้จากร้านของเรา</strong>
       )}
       <ul>{products.map((p) => <li><a href={productHref(p.slug)} rel="noopener">{p.name}</a></li>)}</ul>
+      <p class="muted small">เรียนทุกด่านได้ฟรีแม้ยังไม่มีบอร์ด — การมีบอร์ดจริงช่วยให้ทดลองต่อวงจรและรันโค้ดตามภารกิจด้วยตัวเอง เห็นผลที่เช็กพอยต์ได้จริง</p>
       {!owner && !allOpen && (
         <p class="muted small">ซื้อแล้วเข้าสู่ระบบด้วยอีเมลเดียวกับที่สั่งซื้อ ระบบปรับเป็นรางวัลเต็มให้อัตโนมัติ — รวมภารกิจที่ผ่านไปแล้วด้วย</p>
       )}
@@ -128,6 +146,13 @@ const bossIds = new Set(levels.map((l) => missions.filter((m) => m.level_id === 
             {items.length > 0 && user && <span class="count">{done}/{items.length}</span>}
           </header>
           {l.summary && <p class="muted lv-sum">{l.summary}</p>}
+          {(l.difficulty || textList(l.objectives_json).length > 0 || l.completion_criteria) && (
+            <div class="lv-meta">
+              {l.difficulty && <span class="tag">ระดับ: {DIFFICULTY_LABEL[l.difficulty] ?? l.difficulty}</span>}
+              {textList(l.objectives_json).length > 0 && <ul class="lv-goals">{textList(l.objectives_json).map((o) => <li>{o}</li>)}</ul>}
+              {l.completion_criteria && <p class="muted small"><strong>ผ่านด่านเมื่อ:</strong> {l.completion_criteria}</p>}
+            </div>
+          )}
           {items.length === 0 ? (
             <p class="muted lv-sum">กำลังจัดทำเนื้อหา</p>
           ) : (
@@ -154,6 +179,7 @@ const bossIds = new Set(levels.map((l) => missions.filter((m) => m.level_id === 
       );
     })}
   </ol>
+  <p class="muted small"><strong>เกณฑ์พิชิตแล็บ:</strong> ผ่านเช็กพอยต์ครบทุกภารกิจของทุกด่านตามลำดับ</p>
   {course.kind === 'open' ? (
     <p class="muted small">แล็บนี้เล่นฟรีทุกด่าน ได้ XP เมื่ออ่านจบ/ผ่านเช็กพอยต์ (ไม่มีเหรียญ) · พิชิตแล็บรับ +{bonusEarn.xp} XP · เล่นซ้ำได้ตลอด</p>
   ) : (
@@ -184,6 +210,12 @@ const bossIds = new Set(levels.map((l) => missions.filter((m) => m.level_id === 
 </script>
 
 <style>
+  .lab-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin: 1.25rem 0; }
+  .lab-goals > div { padding: .9rem 1.1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: #fff; }
+  .lab-goals h2 { margin: 0 0 .4rem; font-size: 1.05rem; }
+  .lab-goals ul, .lv-goals { margin: 0; padding-left: 1.2rem; }
+  .lv-meta { margin: .25rem 0 .5rem; }
+  .lv-goals { font-size: .9rem; color: var(--text-secondary); }
   .course-hero { --accent: var(--blue); display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; border: 1px solid var(--blue-border); border-top: 5px solid var(--accent); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; }
   .ch-text { min-width: 0; }
   .eyebrow { display: flex; align-items: center; gap: .5rem; font-size: .85rem; font-weight: 600; color: var(--blue); margin: 0 0 .4rem; }

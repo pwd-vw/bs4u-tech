@@ -61,6 +61,10 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           <label>เหรียญพิชิตแล็บ <input name="completion_coins" type="number" min="0" max="300" /></label>
           <label>XP พิชิตแล็บ <input name="completion_xp" type="number" min="0" /></label>
           <label class="wide">สรุปสั้น <input name="summary" /></label>
+          <label class="wide">SEO title (ไม่ระบุ = ใช้ชื่อแล็บ) <input name="seo_title" maxlength="120" /></label>
+          <label class="wide">SEO description <input name="seo_description" maxlength="300" /></label>
+          <label class="wide">สิ่งที่จะได้เรียนรู้ (บรรทัดละ 1 ข้อ ไม่เกิน 12) <textarea name="objectives" rows="4"></textarea></label>
+          <label class="wide">ควรมีพื้นฐานมาก่อน (บรรทัดละ 1 ข้อ) <textarea name="prerequisites" rows="3"></textarea></label>
           <div class="wide md-field">
             <span class="lbl">คำอธิบาย (Markdown)</span>
             <div class="md-toolbar" data-toolbar>
@@ -98,7 +102,10 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           <label>ลำดับ <input name="order_index" type="number" min="1" required /></label>
           <label>ชื่อด่าน <input name="title" required /></label>
           <label><input name="is_free" type="checkbox" /> รางวัลเต็มทุกคน</label>
+          <label>ระดับความยาก <select name="difficulty"><option value="">ไม่ระบุ</option><option value="easy">ง่าย</option><option value="medium">ปานกลาง</option><option value="hard">ยาก</option></select></label>
           <label class="wide">สรุป <input name="summary" /></label>
+          <label class="wide">เป้าหมายของด่าน (บรรทัดละ 1 ข้อ) <textarea name="objectives" rows="3"></textarea></label>
+          <label class="wide">เกณฑ์ผ่านด่าน (แสดงในหน้าแล็บ) <input name="completion_criteria" maxlength="500" placeholder="เช่น ผ่านเช็กพอยต์ครบทุกภารกิจและต่อวงจรไฟ LED ได้" /></label>
           <div class="wide actions"><button type="submit">บันทึกด่าน</button><button type="button" id="new-level">ล้างฟอร์ม (ด่านใหม่)</button></div>
         </form>
       </section>
@@ -164,6 +171,9 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
             <div class="picker" data-picker="kit_json"></div>
             <details><summary class="hint">แก้ JSON โดยตรง</summary><textarea name="kit_json" rows="2" class="mono"></textarea></details>
           </div>
+          <label>ระดับความยาก <select name="difficulty"><option value="">ใช้ตามด่าน</option><option value="easy">ง่าย</option><option value="medium">ปานกลาง</option><option value="hard">ยาก</option></select></label>
+          <label class="wide">ซอฟต์แวร์ที่ใช้ (บรรทัดละ 1 รายการ เช่น Thonny, MicroPython) <textarea name="software" rows="2"></textarea></label>
+          <div class="wide"><button type="button" id="mission-template">แทรกโครงภารกิจมาตรฐาน (LEARN → PREPARE → BUILD → TEST → CHALLENGE)</button> <span class="hint" id="mission-sections-hint"></span></div>
           <label>SEO title <input name="seo_title" maxlength="120" /></label>
           <label>SEO description <input name="seo_description" maxlength="300" /></label>
           <label>แท็ก (คั่นด้วย ,) <input name="tags" maxlength="200" /></label>
@@ -248,6 +258,10 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       const el = (tag: string, text = '') => { const n = document.createElement(tag); n.textContent = text; return n; };
 
       function fill(form: HTMLFormElement, row: Row) {
+        // รายการข้อความที่เก็บเป็น JSON array → textarea บรรทัดละข้อ
+        for (const k of ['objectives', 'prerequisites', 'software']) {
+          try { const v = JSON.parse(String(row[k + '_json'] ?? 'null')); if (Array.isArray(v)) row = { ...row, [k]: v.join('\n') }; else if (row[k] === undefined) row = { ...row, [k]: '' }; } catch { row = { ...row, [k]: row[k] ?? '' }; }
+        }
         if (form === missionForm) {
           let prompt = '';
           try { const c = JSON.parse(String(row.check_json ?? 'null')); if (c && c.type === 'read' && typeof c.question === 'string') prompt = c.question; } catch { /* ใช้ค่าว่าง */ }
@@ -285,6 +299,24 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         }
         return res.status === 204 ? null : res.json();
       }
+
+      // ----- โครงภารกิจมาตรฐาน -----
+      const SECTION_KEYS = ['LEARN', 'PREPARE', 'BUILD', 'TEST', 'CHALLENGE'];
+      const SECTION_TITLES = ['LEARN เรียนรู้', 'PREPARE เตรียมอุปกรณ์', 'BUILD ลงมือทำ', 'TEST ทดสอบ', 'CHALLENGE ท้าทาย'];
+      const bodyBox = () => missionForm.elements.namedItem('body_md') as HTMLTextAreaElement;
+      function sectionsHint() {
+        const heads = [...bodyBox().value.matchAll(/^##\s+(.+)$/gm)].map((m) => m[1].toUpperCase());
+        const missing = SECTION_KEYS.filter((k) => !heads.some((h) => h.includes(k)));
+        $('#mission-sections-hint').textContent = missing.length ? `ยังไม่มีหัวข้อ: ${missing.join(', ')} (แนะนำ ไม่บังคับ)` : '✓ มีครบทั้ง 5 หัวข้อมาตรฐาน';
+      }
+      $('#mission-template').addEventListener('click', () => {
+        const box = bodyBox();
+        if (box.value.trim() && !confirm('เนื้อหาเดิมไม่ว่าง — เพิ่มโครงภารกิจต่อท้ายเนื้อหาเดิม?')) return;
+        box.value = (box.value.trim() ? box.value.trimEnd() + '\n\n' : '') + SECTION_TITLES.map((t) => `## ${t}\n\n(เขียนเนื้อหาส่วนนี้)\n`).join('\n');
+        box.dispatchEvent(new Event('input')); sectionsHint();
+      });
+      missionForm.addEventListener('input', (e) => { if ((e.target as HTMLElement).getAttribute('name') === 'body_md') sectionsHint(); });
+      missionForm.addEventListener('qs-refresh', () => setTimeout(sectionsHint));
 
       // ----- workflow ตรวจ/อนุมัติ -----
       const STATE_LABEL: Record<string, string> = { draft: 'ร่าง', in_review: 'รอตรวจ', approved: 'อนุมัติแล้ว', published: 'เผยแพร่แล้ว' };

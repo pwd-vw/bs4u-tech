@@ -66,6 +66,7 @@ export function newDb({ legacy = false } = {}) {
   raw.exec('DELETE FROM lms_missions; DELETE FROM lms_levels; DELETE FROM lms_courses; DELETE FROM lms_progress; DELETE FROM lms_rewards');
   raw.exec(read('0029_lms_check_questions.sql'));
   raw.exec(read('0030_lms_review_workflow.sql'));
+  raw.exec(read('0031_lms_learner_meta.sql'));
   // ล้างข้อมูลตั้งต้นของ migration — แต่ละเทสต์สร้างข้อมูลเอง
   return d1;
 }

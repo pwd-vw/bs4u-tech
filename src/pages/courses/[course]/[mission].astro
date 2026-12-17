@@ -15,6 +15,7 @@ import Icon from '../../../components/Icon.astro';
 import SectionHead from '../../../components/SectionHead.astro';
 import { accentFor } from '../../../lib/icons';
 import { surveyHref } from '../../../lib/survey';
+import { breadcrumbJsonLd, DIFFICULTY_LABEL, jumpLinks, missionJsonLd, textList } from '../../../lib/lmsSeo';
 export const prerender = false;
 
 const user = await getSessionUser(Astro.request, env);
@@ -48,7 +49,20 @@ const isPassed = passed.has(mission.id);
 const drawn = await getDrawnCheck(env.DB, user?.id ?? null, mission);   // คลังคำถามสุ่ม: ผู้เรียนแต่ละคนได้ข้อไม่เหมือนกัน (จำข้อเดิมไว้จนกว่าจะตอบ)
 const pub = drawn ? publicDrawn(drawn) : null;
 const kit = parseJsonArray<ProductRef>(mission.kit_json).filter((k) => k && typeof k.slug === 'string' && typeof k.name === 'string');
-const { html } = open ? renderArticle(mission.body_md, mission.title) : { html: '' };
+const { html, headings } = open ? renderArticle(mission.body_md, mission.title) : { html: '', headings: [] };
+const jumps = jumpLinks(headings);
+const software = textList(mission.software_json);
+const difficulty = mission.difficulty ?? level.difficulty ?? null;
+// ไม่ล็อกอิน = แสดงรางวัลสูงสุด — ติดป้าย "สูงสุด" เมื่อรางวัลจริงอาจต่ำกว่า (ด่านที่ผู้ไม่ได้ซื้อบอร์ดได้รางวัลมาตรฐาน)
+const showsMax = !user && !allLevelsOpen(course, levels) && !isFullLevel(course, level, false);
+const origin = (Astro.site ?? new URL('https://www.bs4u-tech.com')).origin;
+const indexable = course.status === 'published' && mission.status === 'published';
+const missionDescription = mission.seo_description || mission.summary || course.title;
+const jsonLd = indexable ? [
+  ...(faqJsonLd ? [faqJsonLd] : []),
+  missionJsonLd({ origin, courseSlug: course.slug, courseTitle: course.title, slug: mission.slug, title: mission.title, description: missionDescription, minutes: mission.minutes, difficulty, software }),
+  breadcrumbJsonLd([{ name: 'หน้าแรก', url: `${origin}/` }, { name: 'แล็บ', url: `${origin}/courses/` }, { name: course.title, url: `${origin}/courses/${course.slug}/` }, { name: mission.title, url: `${origin}/courses/${course.slug}/${mission.slug}/` }]),
+] : null;
 const courseHref = `/courses/${course.slug}/`;
 const loginHref = `https://auth.bs4u-tech.com/login?redirect=${encodeURIComponent(`https://www.bs4u-tech.com${courseHref}${mission.slug}/`)}`;
 if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -59,15 +73,16 @@ const levelMissions = missions.filter((m) => m.level_id === level.id);
 const isBoss = levelMissions.length > 1 && levelMissions.at(-1)?.id === mission.id;
 const lcdIdle = isPassed ? 'PASS' : 'READY';
 ---
-<BaseLayout title={mission.seo_title || `${mission.title} — ${course.board}`} description={mission.seo_description || mission.summary || course.title} keywords={mission.tags} jsonLd={faqJsonLd}>
+<BaseLayout title={mission.seo_title || `${mission.title} — ${course.board}`} description={missionDescription} keywords={mission.tags} jsonLd={jsonLd} noindex={!indexable}>
   <article class="mission" style={accentStyle}>
     <p class="eyebrow"><a href="/courses/">แล็บ</a> · <a href={courseHref}>{course.title}</a> · {level.title}</p>
     <h1>{mission.title}</h1>
     <ul class="chips">
       <li class="c-step"><Icon name="map" size={14} /> ภารกิจ {idx + 1}/{missions.length}</li>
       {isBoss && <li class="c-boss"><Icon name="star" size={14} /> บอสท้ายด่าน</li>}
-      <li class="c-xp"><Icon name="zap" size={14} /> +{earnXp} XP</li>
-      {coins > 0 && <li class="c-coin"><Icon name="coins" size={14} /> +{coins} เหรียญ{course.status === 'experiment' ? ' (เบต้า)' : ''}</li>}
+      {difficulty && <li><Icon name="gauge" size={14} /> ระดับ{DIFFICULTY_LABEL[difficulty] ?? ''}</li>}
+      <li class="c-xp"><Icon name="zap" size={14} /> {showsMax ? 'สูงสุด ' : ''}+{earnXp} XP</li>
+      {coins > 0 && <li class="c-coin"><Icon name="coins" size={14} /> {showsMax ? 'สูงสุด ' : ''}+{coins} เหรียญ{course.status === 'experiment' ? ' (เบต้า)' : ''}</li>}
       {mission.minutes ? <li><Icon name="gauge" size={14} /> ประมาณ {mission.minutes} นาที</li> : null}
       {isPassed && <li class="c-done"><Icon name="check" size={14} stroke={3} /> ผ่านแล้ว</li>}
     </ul>
@@ -88,6 +103,8 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
             <ul>{kit.map((k) => <li><a href={productHref(k.slug)} rel="noopener">{k.name}</a></li>)}</ul>
           </aside>
         )}
+        {software.length > 0 && <aside class="kit"><strong><Icon name="wrench" size={16} /> ซอฟต์แวร์ที่ใช้</strong><ul>{software.map((x) => <li>{x}</li>)}</ul></aside>}
+        {jumps.length > 1 && <nav class="jumps" aria-label="ข้ามไปยังหัวข้อ">{jumps.map((h) => <a href={`#${h.id}`}>{h.text}</a>)}<a href="#cp-title">เช็กพอยต์</a></nav>}
         {links.length > 0 && <p class="ext-links">{links.map((l) => <a href={l.url} target="_blank" rel="noopener" class="btn-link">{l.label}</a>)}</p>}
         <div class="prose" set:html={html} />
         <FaqSection items={faqItems} />
@@ -301,6 +318,8 @@ const lcdIdle = isPassed ? 'PASS' : 'READY';
 </script>
 
 <style>
+  .jumps { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0; }
+  .jumps a { padding: .2rem .7rem; border: 1px solid var(--border); border-radius: 999px; font-size: .85rem; background: #fff; }
   .mission { --accent: var(--blue); max-width: var(--measure); }
   .eyebrow { font-size: .85rem; font-weight: 600; color: var(--blue); margin-bottom: .25rem; }
   .mission h1 { margin: 0 0 .5rem; }

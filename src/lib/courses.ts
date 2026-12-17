@@ -12,17 +12,22 @@ export interface Course {
   id: number; slug: string; title: string; board: string; summary: string | null; description_md: string | null;
   cover_url: string | null; products_json: string; completion_coins: number; completion_xp: number;
   sort_order: number; status: CourseStatus; experiment_coin_rate: number;
+  seo_title?: string | null; seo_description?: string | null; objectives_json?: string | null; prerequisites_json?: string | null;
   /** product = ด่าน 1 ฟรี ด่านถัดไปสำหรับผู้ซื้อ มีเหรียญ · open = เรียนฟรีทุกด่าน ได้ XP อย่างเดียว */
   kind: 'product' | 'open';
 }
 export type CourseStatus = 'draft' | 'experiment' | 'coming_soon' | 'published';
-export interface Level { id: number; course_id: number; order_index: number; title: string; summary: string | null; is_free: number }
+export interface Level {
+  id: number; course_id: number; order_index: number; title: string; summary: string | null; is_free: number;
+  difficulty?: 'easy' | 'medium' | 'hard' | null; objectives_json?: string | null; completion_criteria?: string | null;
+}
 export interface Mission {
   id: number; course_id: number; level_id: number; order_index: number; slug: string; title: string; summary: string | null;
   body_md: string; kit_json: string; check_json: string; xp: number; coins: number; minutes: number | null; status: 'draft' | 'published';
   seo_title?: string | null; seo_description?: string | null; faq_json?: string | null; links_json?: string; tags?: string | null;
   /** questions = คลังคำถามในตาราง lms_check_questions · read = จุดตรวจ "อ่านจบ" (ข้อความใน check_json) */
   check_mode: 'questions' | 'read';
+  difficulty?: 'easy' | 'medium' | 'hard' | null; software_json?: string | null;
 }
 export interface ProductRef { sku?: string; name: string; slug: string }
 

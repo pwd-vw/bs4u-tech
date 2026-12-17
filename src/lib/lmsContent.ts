@@ -1,5 +1,6 @@
 // LMS ขั้น D — workflow ตรวจ/อนุมัติ + ตัวตรวจเนื้อหาภารกิจ + นำเข้า/ส่งออก JSON (ตรวจสอบก่อนบันทึกเสมอ)
 // ไม่พึ่ง cloudflare:workers จึงทดสอบหน่วยได้ — migrations/0030_lms_review_workflow.sql
+import { normDifficulty, parseTextList, textList } from './lmsSeo';
 import { buildQuestion, COURSE_COIN_BUDGET, DIFFICULTIES, MAX_QUESTIONS_PER_MISSION, publishBlocker, type QuestionRow } from './courses';
 
 export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -47,6 +48,7 @@ export type MissionFields = {
   order_index: number; slug: string; title: string; summary: string | null; body_md: string; kit_json: string;
   check_mode: 'questions' | 'read'; check_json: string | null; xp: number; coins: number; minutes: number | null;
   seo_title: string | null; seo_description: string | null; faq_json: string | null; links_json: string; tags: string | null;
+  difficulty: 'easy' | 'medium' | 'hard' | null; software_json: string | null;
 };
 /** ตรวจเนื้อหาภารกิจ (ไม่รวมสถานะ/ด่าน) — ข้อความ error ใช้ร่วมกับ admin API */
 export function validateMission(b: Body): { ok: true; v: MissionFields } | { ok: false; error: string } {
@@ -65,10 +67,15 @@ export function validateMission(b: Body): { ok: true; v: MissionFields } | { ok:
   const faq = faqList(b.faq_json);
   if (faq === false) return { ok: false, error: 'FAQ ต้องเป็น [{"q":"คำถาม","a":"คำตอบ"}]' };
   const readPrompt = str(b, 'read_prompt').slice(0, 200) || 'อ่านบทนี้จบแล้ว';
+  const diffRaw = str(b, 'difficulty');
+  if (diffRaw && !normDifficulty(diffRaw)) return { ok: false, error: 'ระดับความยากต้องเป็น easy / medium / hard' };
+  const software = parseTextList(b.software, 12, 80);
+  if (software === null) return { ok: false, error: 'ซอฟต์แวร์ที่ใช้: บรรทัดละ 1 รายการ ไม่เกิน 12 รายการ' };
   return { ok: true, v: {
     order_index: order, slug, title, summary: optStr(b, 'summary'), body_md: body, kit_json: kit, check_mode: mode,
     check_json: mode === 'read' ? JSON.stringify({ type: 'read', question: readPrompt }) : null,
     xp, coins, minutes, seo_title: optStr(b, 'seo_title'), seo_description: optStr(b, 'seo_description'), faq_json: faq, links_json: links, tags: optStr(b, 'tags'),
+    difficulty: normDifficulty(diffRaw), software_json: software.length ? JSON.stringify(software) : null,
   } };
 }
 
@@ -168,14 +175,14 @@ export async function exportCourse(db: D1Database, courseId: number): Promise<Ro
   const missions = ms.results as Row[], questions = qs.results as unknown as QuestionRow[];
   return {
     format: CONTENT_FORMAT, version: CONTENT_VERSION, exported_at: new Date().toISOString(),
-    course: { slug: course.slug, title: course.title, board: course.board, summary: course.summary, description_md: course.description_md, kind: course.kind, products: j(course.products_json, []), completion_xp: course.completion_xp, completion_coins: course.completion_coins },
+    course: { slug: course.slug, title: course.title, board: course.board, summary: course.summary, description_md: course.description_md, kind: course.kind, products: j(course.products_json, []), seo_title: course.seo_title ?? null, seo_description: course.seo_description ?? null, objectives: textList(course.objectives_json as string), prerequisites: textList(course.prerequisites_json as string), completion_xp: course.completion_xp, completion_coins: course.completion_coins },
     levels: (lv.results as Row[]).map((l) => ({
-      order_index: l.order_index, title: l.title, summary: l.summary, is_free: l.is_free === 1,
+      order_index: l.order_index, title: l.title, summary: l.summary, is_free: l.is_free === 1, difficulty: l.difficulty ?? null, objectives: textList(l.objectives_json as string), completion_criteria: l.completion_criteria ?? null,
       missions: missions.filter((m) => m.level_id === l.id).map((m) => ({
         order_index: m.order_index, slug: m.slug, title: m.title, summary: m.summary, body_md: m.body_md, kit: j(m.kit_json, []),
         check_mode: m.check_mode, read_prompt: m.check_mode === 'read' ? (j(m.check_json, {}) as Row).question ?? null : null,
         xp: m.xp, coins: m.coins, minutes: m.minutes, seo_title: m.seo_title, seo_description: m.seo_description,
-        faq: j(m.faq_json, []), links: j(m.links_json, []), tags: m.tags, status: m.status,
+        faq: j(m.faq_json, []), links: j(m.links_json, []), tags: m.tags, difficulty: m.difficulty ?? null, software: textList(m.software_json as string), status: m.status,
         questions: m.check_mode === 'read' ? [] : questions.filter((q) => q.mission_id === m.id).map((q) => ({
           type: q.type, question: q.question, ...(j(q.spec_json, {}) as Row), explanation: q.explanation, difficulty: q.difficulty, learning_objective: q.learning_objective, is_active: q.is_active === 1,
         })),
@@ -224,8 +231,11 @@ export async function planImport(db: D1Database, data: unknown, actor: string): 
     if (xp === null || cc === null) fail('course.completion_xp / completion_coins ไม่ถูกต้อง');
     if (!report.errors.length) {
       completionCoins = cc ?? 45;
-      stmts.push(db.prepare(`INSERT INTO lms_courses (slug, title, board, summary, description_md, products_json, completion_xp, completion_coins, status, kind) VALUES (?,?,?,?,?,?,?,?, 'draft', ?)`)
-        .bind(courseSlug, title, board, optStr(c as Body, 'summary'), optStr(c as Body, 'description_md'), products, xp, completionCoins, kind));
+      const obj = parseTextList((c as Body).objectives), pre = parseTextList((c as Body).prerequisites);
+      if (obj === null || pre === null) fail('course.objectives / prerequisites ไม่ถูกต้อง');
+      stmts.push(db.prepare(`INSERT INTO lms_courses (slug, title, board, summary, description_md, products_json, completion_xp, completion_coins, status, kind, seo_title, seo_description, objectives_json, prerequisites_json) VALUES (?,?,?,?,?,?,?,?, 'draft', ?,?,?,?,?)`)
+        .bind(courseSlug, title, board, optStr(c as Body, 'summary'), optStr(c as Body, 'description_md'), products, xp, completionCoins, kind,
+          optStr(c as Body, 'seo_title'), optStr(c as Body, 'seo_description'), obj?.length ? JSON.stringify(obj) : null, pre?.length ? JSON.stringify(pre) : null));
       report.warnings.push('หลักสูตรนี้ยังไม่มี — จะสร้างใหม่เป็น draft');
     }
   }
@@ -244,9 +254,14 @@ export async function planImport(db: D1Database, data: unknown, actor: string): 
     if (!lo || !lt) { fail(`ด่านที่ ${li + 1}: ต้องมี order_index และ title`); continue; }
     if (levelOrders.has(lo)) { fail(`ด่าน order_index ${lo} ซ้ำในไฟล์`); continue; }
     levelOrders.add(lo);
-    stmts.push(db.prepare(`INSERT INTO lms_levels (course_id, order_index, title, summary, is_free) VALUES (${courseId}, ?, ?, ?, ?)
-      ON CONFLICT(course_id, order_index) DO UPDATE SET title = excluded.title, summary = excluded.summary, is_free = excluded.is_free`)
-      .bind(courseSlug, lo, lt, optStr(lv, 'summary'), lv.is_free === true || lv.is_free === 1 ? 1 : 0));
+    const lvObj = parseTextList(lv.objectives);
+    const lvDiff = str(lv, 'difficulty');
+    if (lvObj === null) { fail(`ด่าน ${lo}: objectives ไม่ถูกต้อง`); continue; }
+    if (lvDiff && !normDifficulty(lvDiff)) { fail(`ด่าน ${lo}: difficulty ไม่ถูกต้อง`); continue; }
+    if (str(lv, 'completion_criteria').length > 500) { fail(`ด่าน ${lo}: completion_criteria ยาวเกิน 500`); continue; }
+    stmts.push(db.prepare(`INSERT INTO lms_levels (course_id, order_index, title, summary, is_free, difficulty, objectives_json, completion_criteria) VALUES (${courseId}, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(course_id, order_index) DO UPDATE SET title = excluded.title, summary = excluded.summary, is_free = excluded.is_free, difficulty = excluded.difficulty, objectives_json = excluded.objectives_json, completion_criteria = excluded.completion_criteria`)
+      .bind(courseSlug, lo, lt, optStr(lv, 'summary'), lv.is_free === true || lv.is_free === 1 ? 1 : 0, normDifficulty(lvDiff), lvObj.length ? JSON.stringify(lvObj) : null, optStr(lv, 'completion_criteria')));
     report.totals.levels++;
     if (!Array.isArray(lv.missions)) { fail(`ด่าน ${lo}: missions ต้องเป็น array`); continue; }
     for (const rawM of lv.missions as unknown[]) {
@@ -308,13 +323,13 @@ export async function planImport(db: D1Database, data: unknown, actor: string): 
       if (e.status === 'published') report.needs_confirm = true;
       if (e.status !== 'draft') report.warnings.push(`"${f.slug}" สถานะ ${e.status} → จะกลับเป็น draft และต้องผ่านการตรวจ/อนุมัติใหม่`);
       stmts.push(db.prepare(`UPDATE lms_missions SET level_id = ${lvId}, order_index = ?, title = ?, summary = ?, body_md = ?, kit_json = ?, check_json = COALESCE(?, check_json), check_mode = ?, xp = ?, coins = ?, minutes = ?,
-        seo_title = ?, seo_description = ?, faq_json = ?, links_json = ?, tags = ?, status = 'draft', approved_by = NULL, approved_at = NULL, review_note = NULL, updated_by = ?, updated_at = datetime('now') WHERE id = ?`)
-        .bind(courseSlug, p.levelOrder, f.order_index, f.title, f.summary, f.body_md, f.kit_json, f.check_json, f.check_mode, f.xp, f.coins, f.minutes, f.seo_title, f.seo_description, f.faq_json, f.links_json, f.tags, actor, e.id));
+        seo_title = ?, seo_description = ?, faq_json = ?, links_json = ?, tags = ?, difficulty = ?, software_json = ?, status = 'draft', approved_by = NULL, approved_at = NULL, review_note = NULL, updated_by = ?, updated_at = datetime('now') WHERE id = ?`)
+        .bind(courseSlug, p.levelOrder, f.order_index, f.title, f.summary, f.body_md, f.kit_json, f.check_json, f.check_mode, f.xp, f.coins, f.minutes, f.seo_title, f.seo_description, f.faq_json, f.links_json, f.tags, f.difficulty, f.software_json, actor, e.id));
       report.totals.missions_update++;
     } else {
-      stmts.push(db.prepare(`INSERT INTO lms_missions (course_id, level_id, order_index, slug, title, summary, body_md, kit_json, check_json, check_mode, xp, coins, minutes, status, seo_title, seo_description, faq_json, links_json, tags, updated_by)
-        VALUES (${courseId}, ${lvId}, ?, ?, ?, ?, ?, ?, COALESCE(?, '{"type":"questions"}'), ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)`)
-        .bind(courseSlug, courseSlug, p.levelOrder, f.order_index, f.slug, f.title, f.summary, f.body_md, f.kit_json, f.check_json, f.check_mode, f.xp, f.coins, f.minutes, f.seo_title, f.seo_description, f.faq_json, f.links_json, f.tags, actor));
+      stmts.push(db.prepare(`INSERT INTO lms_missions (course_id, level_id, order_index, slug, title, summary, body_md, kit_json, check_json, check_mode, xp, coins, minutes, status, seo_title, seo_description, faq_json, links_json, tags, difficulty, software_json, updated_by)
+        VALUES (${courseId}, ${lvId}, ?, ?, ?, ?, ?, ?, COALESCE(?, '{"type":"questions"}'), ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(courseSlug, courseSlug, p.levelOrder, f.order_index, f.slug, f.title, f.summary, f.body_md, f.kit_json, f.check_json, f.check_mode, f.xp, f.coins, f.minutes, f.seo_title, f.seo_description, f.faq_json, f.links_json, f.tags, f.difficulty, f.software_json, actor));
       report.totals.missions_create++;
     }
     for (const q of p.qs) {

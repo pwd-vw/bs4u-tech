@@ -14,7 +14,7 @@
     "cf:deploy": "wrangler deploy --config dist/server/wrangler.json",
     "deploy": "npm run build && npm run cf:deploy",
     "test:security": "node tests/security/run.mjs",
-    "test:unit": "node --test tests/unit/courses.test.mjs tests/unit/lmsContent.test.mjs"
+    "test:unit": "node --test tests/unit/courses.test.mjs tests/unit/lmsContent.test.mjs tests/unit/lmsSeo.test.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.2.1",
