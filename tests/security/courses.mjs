@@ -58,7 +58,16 @@ const forged = jwtFor({ sub: 'learner-1', email: 'learner@example.invalid', role
 let failures = 0;
 const check = (n, ok, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x ? '  ' + x : ''}`); if (!ok) failures++; };
 const get = (p, jwt) => fetch(B + p, { headers: H(jwt), redirect: 'manual' });
+// คลังสุ่มจริงสลับลำดับตัวเลือกต่อผู้เรียน — ตรึงโจทย์ข้อแรก + ลำดับเดิม เพื่อให้เทสต์ตอบด้วยดัชนีของตัวเลือกเดิมได้
+const subOf = (jwt) => JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString()).sub;
+const pin = (jwt, mission_id) => {
+  const q = rows(`SELECT id, type, spec_json FROM lms_check_questions WHERE mission_id = ${mission_id} AND is_active = 1 ORDER BY position, rowid LIMIT 1`)[0];
+  if (!q) return;
+  const perm = q.type === 'choice' ? `'${JSON.stringify([...JSON.parse(q.spec_json).options.keys()])}'` : 'NULL';
+  sql(`INSERT INTO lms_check_draws (user_sub, mission_id, q_id, perm, seen) VALUES ('${subOf(jwt)}', ${mission_id}, '${q.id}', ${perm}, '[]') ON CONFLICT(user_sub, mission_id) DO UPDATE SET q_id = excluded.q_id, perm = excluded.perm`);
+};
 const answer = async (jwt, mission_id, ans) => {
+  if (jwt) pin(jwt, mission_id);
   const r = await fetch(B + '/api/courses/check', { method: 'POST', headers: H(jwt), body: JSON.stringify({ mission_id, answer: ans }) });
   return { status: r.status, body: await r.json().catch(() => ({})) };
 };
@@ -66,6 +75,7 @@ const C = '/courses/raspberry-pi-pico-2/';
 
 // ภารกิจที่ล็อก (ด่าน 2 ไม่ฟรี) สำหรับทดสอบ
 sql(`INSERT INTO lms_missions (id, course_id, level_id, order_index, slug, title, body_md, check_json, status, coins) VALUES (900, 1, 2, 99, 'locked-one', 'Locked', 'SECRET-BODY', '{"type":"choice","question":"q","options":["a","b"],"answer":0}', 'published', 0)`);
+sql(`INSERT INTO lms_check_questions (id, mission_id, position, type, question, spec_json) VALUES ('q900-0', 900, 0, 'choice', 'q', '{"options":["a","b"],"answer":0}')`);
 
 // 1) หน้าสาธารณะ
 let r = await get('/courses/');
@@ -195,19 +205,44 @@ sql(`UPDATE lms_missions SET status = 'published' WHERE id = 900`);
 
 // 5) แอดมิน API
 check('admin API: ผู้เรียนทั่วไป 401', (await fetch(B + '/api/admin/courses', { headers: H(learner) })).status === 401);
-check('admin API: แอดมิน GET 200', (await fetch(B + '/api/admin/courses', { headers: H(admin) })).status === 200);
+{ const g = await fetch(B + '/api/admin/courses', { headers: H(admin) }); check('admin API: แอดมิน GET 200', g.status === 200, g.status === 200 ? '' : (await g.text()).slice(0, 300)); }
 const post = (body) => fetch(B + '/api/admin/courses', { method: 'POST', headers: H(admin), body: JSON.stringify(body) });
 const base = { entity: 'mission', level_id: 1, order_index: 6, slug: 'xss-test', title: '<img src=x onerror=alert(1)>', body_md: '<script>alert(1)</script> hi', status: 'published', coins: 0 };
-check('admin: check_json ผิดรูปแบบ → 400', (await post({ ...base, check_json: '{"type":"choice","question":"q","options":["a"],"answer":3}' })).status === 400);
-check('admin: kit_json ผิดรูปแบบ → 400', (await post({ ...base, kit_json: '[{"name":"x","slug":"javascript:alert(1)"}]', check_json: '{"type":"value","question":"q","accept":["1"]}' })).status === 400);
-r = await post({ ...base, check_json: '{"type":"value","question":"q","accept":["1"]}' });
-check('admin: สร้างภารกิจ 201', r.status === 201);
+// คลังคำถาม: สร้างภารกิจเป็น draft → เพิ่มโจทย์ (entity question) → เผยแพร่ได้เมื่อมี ≥ 5 ข้อที่ใช้งานอยู่
+const addQ = (mission_id, i = 0, extra = {}) => post({ entity: 'question', mission_id, type: 'value', question: `โจทย์ ${i}`, accept: [String(i + 1)], ...extra });
+const withQs = async (body, specs) => {
+  const id = (await (await post({ ...body, status: 'draft' })).json()).id;
+  for (const [i, spec] of specs.entries()) await post({ entity: 'question', mission_id: id, ...spec, question: spec.question ?? `โจทย์ ${i}` });
+  return { id, publish: () => post({ ...body, id, status: 'published' }) };
+};
+const fiveValue = Array.from({ length: 5 }, (_, i) => ({ type: 'value', question: `โจทย์ ${i}`, accept: ['1'] }));
+check('admin question: โจทย์ผิดรูปแบบ (ตัวเลือก 1 ข้อ) → 400', (await post({ entity: 'question', mission_id: 1, type: 'choice', question: 'q', options: ['a'], answer: 0 })).status === 400);
+check('admin: kit_json ผิดรูปแบบ → 400', (await post({ ...base, kit_json: '[{"name":"x","slug":"javascript:alert(1)"}]' })).status === 400);
+r = await post({ ...base, status: 'published' });
+check('admin: เผยแพร่ภารกิจใหม่ที่ยังไม่มีโจทย์ → 409 (ต้องมี ≥ 5 ข้อ)', r.status === 409 && (await r.json()).error.includes('5'));
+const xm = await withQs(base, fiveValue.slice(0, 4));
+check('admin: มีโจทย์ที่ใช้งานอยู่ 4 ข้อ ยังเผยแพร่ไม่ได้ (409)', (await xm.publish()).status === 409);
+check('admin question: โจทย์ซ้ำในภารกิจเดียว → 409', (await post({ entity: 'question', mission_id: xm.id, ...fiveValue[0] })).status === 409);
+check('admin question: ผู้เรียนทั่วไปเพิ่มโจทย์ไม่ได้ (401)', (await fetch(B + '/api/admin/courses', { method: 'POST', headers: H(learner), body: JSON.stringify({ entity: 'question', mission_id: xm.id, ...fiveValue[4] }) })).status === 401);
+r = await addQ(xm.id, 4, { question: 'โจทย์ 4', explanation: 'SECRET-EXPLANATION', difficulty: 'hard', learning_objective: 'OBJ-SECRET' });
+check('admin question: เพิ่มข้อที่ 5 → 201', r.status === 201);
+const q5 = (await r.json()).id;
+r = await xm.publish();
+check('admin: ครบ 5 ข้อ เผยแพร่ภารกิจได้ (200)', r.status === 200 || r.status === 201);
+check('admin question: เผยแพร่แล้วปิดใช้งานข้อ → เหลือ 4 ไม่ได้ (409)', (await post({ entity: 'question', id: q5, mission_id: xm.id, type: 'value', question: 'โจทย์ 4', accept: ['5'], is_active: false })).status === 409);
+check('admin question: เผยแพร่แล้วลบข้อ → เหลือ 4 ไม่ได้ (409)', (await fetch(B + `/api/admin/courses?entity=question&id=${q5}`, { method: 'DELETE', headers: H(admin) })).status === 409);
+check('admin question: เผยแพร่แล้วแก้ข้อความโจทย์ได้ (id คงเดิม)', (await post({ entity: 'question', id: q5, mission_id: xm.id, type: 'value', question: 'โจทย์ 4 (แก้)', accept: ['SENTINEL-ACCEPT-5'], explanation: 'SECRET-EXPLANATION', difficulty: 'hard', learning_objective: 'OBJ-SECRET' })).status === 200);
+const adminData = await (await fetch(B + '/api/admin/courses', { headers: H(admin) })).json();
+check('admin GET: มี questions (พร้อมเฉลย) และ min_questions = 5', adminData.min_questions === 5 && adminData.questions.some((q) => q.id === q5 && q.explanation === 'SECRET-EXPLANATION' && q.difficulty === 'hard'));
+check('admin GET: gaps รายงานภารกิจที่เผยแพร่แล้วแต่ <5 ข้อ (ภารกิจเก่าของหลักสูตร 1)', adminData.gaps.length > 0 && adminData.gaps.every((g) => g.active < 5) && !adminData.gaps.some((g) => g.mission_id === xm.id));
 t = await (await get(`${C}xss-test/`, learner)).text();
+const answerLeaks = ['SECRET-EXPLANATION', 'OBJ-SECRET', 'SENTINEL-ACCEPT-5', 'spec_json'].filter((x) => t.includes(x));
+check('หน้าภารกิจ: ไม่มีเฉลย/คำอธิบายเฉลย/เป้าหมายการเรียนรู้ หลุดไปหน้าเว็บ', answerLeaks.length === 0, answerLeaks.join(','));
 // ในค่า attribute ที่มีเครื่องหมายคำพูด (เช่น og:title) "<" ไม่เปิดแท็ก — ตรวจเฉพาะที่เป็นแท็กจริงนอก attribute
 const raw = t.replace(/="[^"]*"/g, '=""').match(/.{0,60}(<img src=x onerror|<script>alert\(1\)<\/script>).{0,20}/)?.[0];
 check('หน้าภารกิจ: ชื่อ/เนื้อหาที่มี HTML ถูก escape', !raw && t.includes('&lt;img src=x onerror=alert(1)&gt;'), raw ?? '');
 check('admin: ลบภารกิจที่มีผู้เรียนแล้วไม่ได้ (409)', (await fetch(B + '/api/admin/courses?entity=mission&id=1', { method: 'DELETE', headers: H(admin) })).status === 409);
-const newId = rows(`SELECT id FROM lms_missions WHERE slug='xss-test'`)[0].id;
+const newId = xm.id;
 check('admin: ลบภารกิจที่ยังไม่มีผู้เรียนได้ (204)', (await fetch(B + `/api/admin/courses?entity=mission&id=${newId}`, { method: 'DELETE', headers: H(admin) })).status === 204);
 // แอดมินให้สิทธิ์รายอีเมล
 check('admin grant: อีเมลผิด → 400', (await post({ entity: 'grant', course_id: 1, email: 'not-an-email' })).status === 400);
@@ -219,7 +254,7 @@ check('admin grant: GET แสดงรายการสิทธิ์', (awai
 check('admin grant: ยกเลิกสิทธิ์ (204) แล้วกลับเป็นรางวัลมาตรฐาน', (await fetch(B + '/api/admin/courses?entity=grant&id=1&email=l2%40example.invalid', { method: 'DELETE', headers: H(admin) })).status === 204 && (await (await get(`${C}${m6.slug}/`, learner2)).text()).includes('+10 XP'));
 // งบเหรียญ 300 + สูตรอัตโนมัติ
 sql(`DELETE FROM lms_missions WHERE id = 900`);
-check('admin: เหรียญภารกิจทำให้เกินงบ 300 → 400', (await post({ entity: 'mission', id: 1, level_id: 1, order_index: 1, slug: 'meet-pico-2', title: 'x', body_md: 'x', check_json: '{"type":"value","question":"q","accept":["1"]}', status: 'published', coins: 10 })).status === 400);
+check('admin: เหรียญภารกิจทำให้เกินงบ 300 → 400', (await post({ entity: 'mission', id: 1, level_id: 1, order_index: 1, slug: 'meet-pico-2', title: 'x', body_md: 'x', status: 'published', coins: 10 })).status === 400);
 check('admin: โบนัสจบทำให้เกินงบ 300 → 400', (await post({ entity: 'course', id: 1, slug: 'raspberry-pi-pico-2', title: 'Pico', board: 'Pico', status: 'published', completion_coins: 46 })).status === 400);
 r = await post({ entity: 'coin_plan', course_id: 1 });
 const planBody = await r.json();
@@ -232,8 +267,11 @@ r = await post({ entity: 'course', slug: 'exp-course', title: 'หลักส�
 const expId = (await r.json()).id;
 const lvA = (await (await post({ entity: 'level', course_id: expId, order_index: 1, title: 'ด่าน A', is_free: true })).json()).id;
 const lvB = (await (await post({ entity: 'level', course_id: expId, order_index: 2, title: 'ด่าน B', is_free: false })).json()).id;
-const mA = (await (await post({ entity: 'mission', level_id: lvA, order_index: 1, slug: 'exp-a', title: 'A', body_md: 'A', check_json: '{"type":"choice","question":"q","options":["x","y"],"answer":1}', status: 'published', coins: 10 })).json()).id;
-const mB = (await (await post({ entity: 'mission', level_id: lvB, order_index: 1, slug: 'exp-b', title: 'B', body_md: 'B-BODY', check_json: '{"type":"choice","question":"q","options":["x","y"],"answer":0}', status: 'published', coins: 20 })).json()).id;
+const choiceQs = (answerIdx) => Array.from({ length: 5 }, (_, i) => ({ type: 'choice', question: i === 0 ? 'q' : `q${i}`, options: ['x', 'y'], answer: answerIdx }));
+const mAx = await withQs({ entity: 'mission', level_id: lvA, order_index: 1, slug: 'exp-a', title: 'A', body_md: 'A', coins: 10 }, choiceQs(1));
+const mBx = await withQs({ entity: 'mission', level_id: lvB, order_index: 1, slug: 'exp-b', title: 'B', body_md: 'B-BODY', coins: 20 }, choiceQs(0));
+await mAx.publish(); await mBx.publish();
+const mA = mAx.id, mB = mBx.id;
 check('admin: อัตราทดลองเกิน 1 → 400', (await post({ entity: 'course', id: expId, slug: 'exp-course', title: 'x', board: 'x', status: 'experiment', experiment_coin_rate: 1.5 })).status === 400);
 const tester = jwtFor({ sub: 'tester-1', email: 'tester@example.invalid', name: 'T', role: 'free' });
 check('experiment: ก่อนเพิ่มผู้ทดสอบ เข้าไม่ได้ (404) และไม่อยู่ในรายการ', (await get('/courses/exp-course/', tester)).status === 404 && !(await (await get('/courses/', tester)).text()).includes('หลักสูตรทดลอง'));

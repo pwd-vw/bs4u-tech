@@ -49,7 +49,7 @@ try {
   server = spawn(
     'npx',
     ['wrangler', 'dev', '--local', '--config', 'dist/server/wrangler.test.json', '--persist-to', state, '--env-file', envFile, '--port', port, '--inspector-port', String(Number(port) + 1000)],
-    { cwd: repo, detached: true, stdio: 'ignore' }
+    { cwd: repo, detached: true, stdio: process.env.SEC_SERVER_LOG ? ['ignore', fs.openSync(process.env.SEC_SERVER_LOG, 'w'), fs.openSync(process.env.SEC_SERVER_LOG, 'a')] : 'ignore' }  // SEC_SERVER_LOG=<ไฟล์> เก็บ log ของ wrangler dev ไว้ดีบัก
   );
   let ready = false;
   for (let i = 0; i < 90 && !ready; i++) {

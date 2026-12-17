@@ -21,6 +21,8 @@ export interface Mission {
   id: number; course_id: number; level_id: number; order_index: number; slug: string; title: string; summary: string | null;
   body_md: string; kit_json: string; check_json: string; xp: number; coins: number; minutes: number | null; status: 'draft' | 'published';
   seo_title?: string | null; seo_description?: string | null; faq_json?: string | null; links_json?: string; tags?: string | null;
+  /** questions = คลังคำถามในตาราง lms_check_questions · read = จุดตรวจ "อ่านจบ" (ข้อความใน check_json) */
+  check_mode: 'questions' | 'read';
 }
 export interface ProductRef { sku?: string; name: string; slug: string }
 
@@ -96,36 +98,80 @@ export function gradeAnswer(c: Check, answer: unknown): boolean {
   return Number.isFinite(n) && n >= c.min && n <= c.max;
 }
 
-// ---------- คลังคำถามสุ่ม (check_json แบบ pool) ----------
-// รูปแบบ: {"type":"pool","questions":[{type:"choice"|"value"|"range",...}, ...]} — ผู้เรียนแต่ละคนได้ 1 ข้อที่สุ่มจากคลัง
-// ข้อใหม่ไม่ซ้ำข้อที่เคยได้จนกว่าจะครบคลัง · ตัวเลือก (choice) สลับลำดับทุกครั้ง · เฉลยอยู่ฝั่งเซิร์ฟเวอร์เท่านั้น
+// ---------- คลังคำถามสุ่ม (ตาราง lms_check_questions — migrations/0029) ----------
+// ผู้เรียนแต่ละคนได้ 1 ข้อที่เซิร์ฟเวอร์สุ่มจากโจทย์ที่ is_active · ข้อใหม่ไม่ซ้ำข้อที่เคยได้จนกว่าจะครบคลัง
+// ตัวเลือก (choice) สลับลำดับทุกครั้ง · เฉลย (spec_json) อยู่ฝั่งเซิร์ฟเวอร์เท่านั้น
 export type PoolQuestion = Exclude<Check, { type: 'read' }> & { id: string };
 export type CheckSpec = { kind: 'single'; check: Check } | { kind: 'pool'; questions: PoolQuestion[] };
 export type DrawnCheck = { qid: string | null; check: Check; perm: number[] | null };
+export type QuestionRow = {
+  id: string; mission_id: number; position: number; type: 'choice' | 'value' | 'range'; question: string; spec_json: string;
+  explanation: string | null; difficulty: 'easy' | 'medium' | 'hard'; learning_objective: string | null; is_active: number;
+};
 
-/** id โจทย์คงที่จากเนื้อหา (แก้ข้อความ = เป็นข้อใหม่) — FNV-1a สั้น ๆ ไม่ใช่เรื่องความลับ */
-export function questionId(q: { type: string; question: string }): string {
-  let h = 0x811c9dc5;
-  for (const ch of `${q.type}|${q.question.trim()}`) { h ^= ch.codePointAt(0)!; h = Math.imul(h, 0x01000193) >>> 0; }
-  return h.toString(36);
+/** จำนวนโจทย์ที่ใช้งานอยู่ขั้นต่ำก่อนเผยแพร่ภารกิจแบบคลังคำถาม */
+export const MIN_ACTIVE_QUESTIONS = 5;
+export const MAX_QUESTIONS_PER_MISSION = 100;
+export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
+
+/** เหตุผลที่เผยแพร่ภารกิจไม่ได้ (null = เผยแพร่ได้) */
+export function publishBlocker(mode: Mission['check_mode'], activeQuestions: number): string | null {
+  if (mode === 'read') return null;
+  return activeQuestions >= MIN_ACTIVE_QUESTIONS ? null : `ต้องมีคำถามที่ใช้งานอยู่อย่างน้อย ${MIN_ACTIVE_QUESTIONS} ข้อก่อนเผยแพร่ (ตอนนี้ ${activeQuestions} ข้อ)`;
 }
 
-export function parseCheckSpec(raw: string): CheckSpec | null {
-  let c: Record<string, unknown>;
-  try { c = JSON.parse(raw); } catch { return null; }
-  if (c && typeof c === 'object' && c.type === 'pool') {
-    if (!Array.isArray(c.questions) || c.questions.length < 1 || c.questions.length > 100) return null;
-    const out: PoolQuestion[] = [];
-    for (const q of c.questions) {
-      const parsed = q && typeof q === 'object' && (q as { type?: unknown }).type !== 'read' ? parseCheck(JSON.stringify(q)) : null;
-      if (!parsed || parsed.type === 'read') return null;
-      out.push({ ...parsed, id: questionId(parsed) });
-    }
-    if (new Set(out.map((q) => q.id)).size !== out.length) return null; // โจทย์ซ้ำกันในคลัง
-    return { kind: 'pool', questions: out };
+/** ภารกิจที่เผยแพร่อยู่ ห้ามลดจำนวนโจทย์ที่ใช้งานอยู่ให้ต่ำกว่าขั้นต่ำ (ภารกิจเก่าที่ต่ำกว่าขั้นต่ำอยู่แล้วเพิ่มได้ ลดไม่ได้) */
+export function reductionBlocker(missionStatus: string, activeBefore: number, activeAfter: number): string | null {
+  if (missionStatus === 'published' && activeAfter < MIN_ACTIVE_QUESTIONS && activeAfter < activeBefore) {
+    return `ภารกิจนี้เผยแพร่อยู่ — จะเหลือคำถามที่ใช้งานอยู่ ${activeAfter} ข้อ (ขั้นต่ำ ${MIN_ACTIVE_QUESTIONS}) ตั้งภารกิจเป็น draft ก่อน`;
   }
-  const single = parseCheck(raw);
-  return single ? { kind: 'single', check: single } : null;
+  return null;
+}
+
+/** แถวในตาราง → โจทย์พร้อมตรวจ · null ถ้า spec เสีย (ข้ามข้อนั้น ไม่ให้ทั้งภารกิจล้ม) */
+export function questionToCheck(row: Pick<QuestionRow, 'id' | 'type' | 'question' | 'spec_json'>): PoolQuestion | null {
+  let spec: unknown;
+  try { spec = JSON.parse(row.spec_json); } catch { return null; }
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return null;
+  const clean = Object.fromEntries(Object.entries(spec).filter(([, v]) => v !== null));
+  if (row.type !== 'choice' && row.type !== 'value' && row.type !== 'range') return null;
+  const parsed = parseCheck(JSON.stringify({ ...clean, type: row.type, question: row.question }));
+  return parsed && parsed.type !== 'read' ? { ...parsed, id: row.id } : null;
+}
+
+/** ตรวจโจทย์ที่แอดมินส่งมา (type choice|value|range) → ค่าสำหรับบันทึกลงตาราง */
+export function buildQuestion(input: Record<string, unknown>): { ok: true; type: QuestionRow['type']; question: string; spec_json: string } | { ok: false; error: string } {
+  if (input.type !== 'choice' && input.type !== 'value' && input.type !== 'range') return { ok: false, error: 'type ต้องเป็น choice / value / range' };
+  const parsed = parseCheck(JSON.stringify({ ...input, question: typeof input.question === 'string' ? input.question.trim() : '' }));
+  if (!parsed || parsed.type === 'read') return { ok: false, error: 'โจทย์ไม่ถูกต้อง — ตรวจโจทย์ ตัวเลือก (อย่างน้อย 2) คำตอบที่ถูก หรือช่วงตัวเลข' };
+  const { type: _t, question, ...spec } = parsed;
+  if (question.length > 1000) return { ok: false, error: 'โจทย์ยาวเกิน 1000 ตัวอักษร' };
+  return { ok: true, type: parsed.type, question, spec_json: JSON.stringify(spec) };
+}
+
+/** สร้างจุดตรวจของภารกิจ: โหมดอ่านจบใช้ check_json · โหมดคลังคำถามอ่านจากตาราง (เฉพาะข้อที่ is_active) */
+export async function getCheckSpec(db: D1Database, mission: Pick<Mission, 'id' | 'check_json' | 'check_mode'>): Promise<CheckSpec | null> {
+  if (mission.check_mode === 'read') {
+    const c = parseCheck(mission.check_json);
+    return c && c.type === 'read' ? { kind: 'single', check: c } : null;
+  }
+  const { results } = await db.prepare(`SELECT * FROM lms_check_questions WHERE mission_id = ? AND is_active = 1 ORDER BY position, rowid`).bind(mission.id).all<QuestionRow>();
+  const questions = results.map(questionToCheck).filter((q): q is PoolQuestion => !!q);
+  return questions.length ? { kind: 'pool', questions } : null;
+}
+
+/** ภารกิจที่เผยแพร่แล้วแต่มีคำถามใช้งานอยู่น้อยกว่าขั้นต่ำ — แค่รายงาน ไม่ถอดการเผยแพร่อัตโนมัติ */
+export async function checkpointGaps(db: D1Database): Promise<{ mission_id: number; title: string; course_slug: string; active: number }[]> {
+  const { results } = await db.prepare(
+    `SELECT mission_id, title, course_slug, active FROM (
+       SELECT m.id mission_id, m.title title, c.slug course_slug, c.sort_order, m.course_id, m.level_id, m.order_index,
+              (SELECT COUNT(*) FROM lms_check_questions q WHERE q.mission_id = m.id AND q.is_active = 1) active
+         FROM lms_missions m JOIN lms_courses c ON c.id = m.course_id
+        WHERE m.status = 'published' AND m.check_mode = 'questions')
+      WHERE active < ${Number(MIN_ACTIVE_QUESTIONS)}
+      ORDER BY sort_order, course_id, level_id, order_index`)
+    .all<{ mission_id: number; title: string; course_slug: string; active: number }>();
+  return results;
 }
 
 const shuffled = (n: number): number[] => {
@@ -135,14 +181,14 @@ const shuffled = (n: number): number[] => {
 };
 const parseIds = (s: string | null | undefined): string[] => { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
 
-function materialize(q: PoolQuestion, perm: number[] | null): Check {
+function materialize(q: PoolQuestion): Check {
   const { id: _id, ...rest } = q;
   return rest as Check;
 }
 
 /** ข้อที่ผู้เรียนเห็นอยู่ตอนนี้ (ใช้ซ้ำข้อเดิมถ้ายังไม่ตอบ) หรือสุ่มข้อใหม่ — fresh=true บังคับสุ่มข้อใหม่ (หลังตอบ) */
-export async function getDrawnCheck(db: D1Database, userSub: string | null, mission: Pick<Mission, 'id' | 'check_json'>, fresh = false): Promise<DrawnCheck | null> {
-  const spec = parseCheckSpec(mission.check_json);
+export async function getDrawnCheck(db: D1Database, userSub: string | null, mission: Pick<Mission, 'id' | 'check_json' | 'check_mode'>, fresh = false): Promise<DrawnCheck | null> {
+  const spec = await getCheckSpec(db, mission);
   if (!spec) return null;
   if (spec.kind === 'single') return { qid: null, check: spec.check, perm: null };
   const pool = spec.questions;
@@ -150,7 +196,7 @@ export async function getDrawnCheck(db: D1Database, userSub: string | null, miss
   const cur = row ? pool.find((q) => q.id === row.q_id) : undefined;
   if (row && cur && !fresh) {
     const perm = cur.type === 'choice' ? (JSON.parse(row.perm || 'null') as number[] | null) : null;
-    if (cur.type !== 'choice' || (perm && perm.length === cur.options.length)) return { qid: cur.id, check: materialize(cur, perm), perm };
+    if (cur.type !== 'choice' || (perm && perm.length === cur.options.length)) return { qid: cur.id, check: materialize(cur), perm };
   }
   let seen = parseIds(row?.seen).filter((id) => pool.some((q) => q.id === id));
   let fresher = pool.filter((q) => !seen.includes(q.id) && q.id !== row?.q_id);
@@ -162,7 +208,7 @@ export async function getDrawnCheck(db: D1Database, userSub: string | null, miss
       ON CONFLICT(user_sub, mission_id) DO UPDATE SET q_id = excluded.q_id, perm = excluded.perm, seen = excluded.seen, drawn_at = datetime('now')`)
       .bind(userSub, mission.id, pick.id, perm ? JSON.stringify(perm) : null, JSON.stringify([...seen, pick.id].slice(-100))).run();
   }
-  return { qid: pick.id, check: materialize(pick, perm), perm };
+  return { qid: pick.id, check: materialize(pick), perm };
 }
 
 /** รูปที่ส่งไปหน้าเว็บ: ตัวเลือกเรียงตามลำดับที่สุ่ม ไม่มีเฉลย */
@@ -434,8 +480,8 @@ export async function submitAnswer(
   const idx = missions.findIndex((m) => m.id === mission.id);
   const next = idx >= 0 ? missions[idx + 1] ?? null : null;
   const nextHref = next ? `/courses/${course.slug}/${next.slug}/` : null;
-  const spec = parseCheckSpec(mission.check_json);
-  if (!spec) return { ok: false, status: 500, error: 'เช็กพอยต์ของภารกิจนี้ตั้งค่าไม่ถูกต้อง แจ้งผู้ดูแล' };
+  const spec = await getCheckSpec(db, mission);
+  if (!spec) return { ok: false, status: 500, error: 'เช็กพอยต์ของภารกิจนี้ยังไม่พร้อม (ไม่มีคำถามที่ใช้งานอยู่) แจ้งผู้ดูแล' };
   let ok: boolean;
   let nextQuestion: PublicCheck | undefined;
   if (spec.kind === 'pool') {

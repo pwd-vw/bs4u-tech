@@ -8,7 +8,19 @@ globalThis.__TEST_ENV = {};
 const L = await loadCourses();
 const rewards = (db, sub) => db.raw.prepare('SELECT source_ref, xp, coins FROM lms_rewards WHERE user_sub = ? ORDER BY id').all(sub).map((r) => ({ ...r }));
 const sum = (rows, k) => rows.reduce((a, r) => a + r[k], 0);
-const ans = (mission, right = true) => (right ? 1 : 0); // choice answer=1
+// ส่งคำตอบ "ตามตำแหน่งที่แสดงจริง" (ตัวเลือกถูกสลับต่อผู้เรียน) — right=false ส่งตัวเลือกที่ผิด
+async function submit(db, u, mid, right = true) {
+  const m = db.raw.prepare('SELECT * FROM lms_missions WHERE id = ?').get(mid);
+  let a;
+  if (m.check_mode === 'read') a = right;
+  else {
+    const d = await L.getDrawnCheck(db, u.id, { ...m });
+    const shown = L.publicDrawn(d).options;
+    const correct = d.check.options[d.check.answer];
+    a = right ? shown.indexOf(correct) : shown.findIndex((o) => o !== correct);
+  }
+  return L.submitAnswer(db, u, mid, a);
+}
 const asBuyer = (skus) => {
   globalThis.__TEST_ENV = { INTERNAL_API_KEY: 'k', PIWD: { fetch: async () => new Response(JSON.stringify({ skus })) } };
 };
@@ -77,17 +89,6 @@ test('gradeAnswer: choice/value/range/read และอินพุตแปล�
   assert.ok(L.gradeAnswer({ type: 'read', question: 'q' }, true)); assert.ok(!L.gradeAnswer({ type: 'read', question: 'q' }, 'true'));
 });
 
-test('parseCheckSpec: ปฏิเสธเช็กพอยต์ที่ไม่ถูกต้อง · ปัจจุบันยอมรับคลัง 1 ข้อ (ช่องว่างที่ขั้น B จะปิด)', () => {
-  assert.equal(L.parseCheckSpec('not json'), null);
-  assert.equal(L.parseCheckSpec(JSON.stringify({ type: 'choice', question: 'q', options: ['a'], answer: 0 })), null);
-  assert.equal(L.parseCheckSpec(JSON.stringify({ type: 'choice', question: 'q', options: ['a', 'b'], answer: 2 })), null);
-  assert.equal(L.parseCheckSpec(JSON.stringify({ type: 'pool', questions: [] })), null);
-  const dup = { type: 'choice', question: 'same', options: ['a', 'b'], answer: 0 };
-  assert.equal(L.parseCheckSpec(JSON.stringify({ type: 'pool', questions: [dup, dup] })), null);
-  const one = L.parseCheckSpec(JSON.stringify({ type: 'pool', questions: [dup] }));
-  assert.equal(one.kind, 'pool'); // CURRENT BEHAVIOUR: ไม่บังคับ ≥5 ข้อ
-});
-
 test('publicCheck/publicDrawn ไม่มีเฉลยหลุด', () => {
   const c = { type: 'choice', question: 'q', options: ['a', 'b', 'c'], answer: 2 };
   assert.ok(!('answer' in L.publicCheck(c)));
@@ -103,10 +104,10 @@ test('ผ่านครั้งแรกได้ XP/เหรียญเต�
   const db = newDb();
   const { missionIds: [m1] } = seed(db, { levels: [{ free: true, missions: [{ xp: 10, coins: 7 }, { xp: 10, coins: 7 }] }] });
   const u = user();
-  const r = await L.submitAnswer(db, u, m1, 1);
+  const r = await submit(db, u, m1, true);
   assert.equal(r.ok, true); assert.equal(r.passed, true); assert.equal(r.xp, 10); assert.equal(r.coins, 7);
   assert.deepEqual(rewards(db, 'u1'), [{ source_ref: `mission:${m1}`, xp: 10, coins: 7 }]);
-  const again = await L.submitAnswer(db, u, m1, 1);
+  const again = await submit(db, u, m1, true);
   assert.equal(again.ok, true); assert.equal(again.already, true); assert.equal(again.review, true); assert.equal(again.xp, 0); assert.equal(again.coins, 0);
   assert.equal(rewards(db, 'u1').length, 1);
 });
@@ -115,7 +116,7 @@ test('ตอบผิดไม่ได้รางวัล แต่นับ 
   noBuyer();
   const db = newDb();
   const { missionIds: [m1] } = seed(db, { levels: [{ free: true, missions: [{}] }] });
-  const r = await L.submitAnswer(db, user(), m1, 0);
+  const r = await submit(db, user(), m1, false);
   assert.equal(r.passed, false); assert.equal(rewards(db, 'u1').length, 0);
   const p = db.raw.prepare('SELECT status, attempts FROM lms_progress WHERE user_sub=? AND mission_id=?').get('u1', m1);
   assert.deepEqual({ ...p }, { status: 'started', attempts: 1 });
@@ -125,11 +126,11 @@ test('ต้องผ่านภารกิจก่อนหน้า (409) �
   noBuyer();
   const db = newDb();
   const { missionIds: [m1, m2] } = seed(db, { levels: [{ free: true, missions: [{}, {}] }] });
-  const blocked = await L.submitAnswer(db, user(), m2, 1);
+  const blocked = await submit(db, user(), m2, true);
   assert.equal(blocked.ok, false); assert.equal(blocked.status, 409);
   assert.equal(rewards(db, 'u1').length, 0);
-  await L.submitAnswer(db, user(), m1, 1);
-  const ok = await L.submitAnswer(db, user(), m2, 1);
+  await submit(db, user(), m1, true);
+  const ok = await submit(db, user(), m2, true);
   assert.equal(ok.ok, true); assert.equal(ok.passed, true);
 });
 
@@ -140,9 +141,9 @@ test('ผู้ไม่มีสิทธิ์ซื้อ: ด่านไม
     products: [{ sku: 'SKU1', name: 'B', slug: 'b' }],
     levels: [{ free: true, missions: [{ xp: 10, coins: 8 }] }, { free: false, missions: [{ xp: 20, coins: 40 }] }],
   });
-  const a = await L.submitAnswer(db, user(), m1, 1);
+  const a = await submit(db, user(), m1, true);
   assert.deepEqual([a.xp, a.coins], [10, 8]);
-  const b = await L.submitAnswer(db, user(), m2, 1);
+  const b = await submit(db, user(), m2, true);
   assert.deepEqual([b.xp, b.coins], [10, 10]);
 });
 
@@ -155,8 +156,8 @@ test('ผู้มีสิทธิ์ (ซื้อ SKU ที่ผูกแ�
   });
   const u = user('buyer1', 'buyer1@example.invalid');
   const [m1] = db.raw.prepare('SELECT id FROM lms_missions ORDER BY id').all().map((r) => r.id);
-  await L.submitAnswer(db, u, m1, 1);
-  const b = await L.submitAnswer(db, u, m2, 1);
+  await submit(db, u, m1, true);
+  const b = await submit(db, u, m2, true);
   assert.deepEqual([b.xp, b.coins], [20, 40]);
   noBuyer();
 });
@@ -169,10 +170,10 @@ test('ซื้อทีหลัง: ได้ส่วนต่างย้อ
     levels: [{ free: false, missions: [{ xp: 20, coins: 40 }, { xp: 20, coins: 40 }] }],
   });
   const u = user('buyer2', 'buyer2@example.invalid');
-  await L.submitAnswer(db, u, m1, 1); // มาตรฐาน 10 XP / 10 เหรียญ
+  await submit(db, u, m1, true); // มาตรฐาน 10 XP / 10 เหรียญ
   assert.equal(sum(rewards(db, 'buyer2'), 'coins'), 10);
   asBuyer(['SKU1']);
-  await L.submitAnswer(db, u, m2, 1); // ผ่านข้อ 2 ตอนมีสิทธิ์ → เติมส่วนต่างข้อ 1
+  await submit(db, u, m2, true); // ผ่านข้อ 2 ตอนมีสิทธิ์ → เติมส่วนต่างข้อ 1
   const rows = rewards(db, 'buyer2');
   const top = rows.find((r) => r.source_ref === `topup-mission:${m1}`);
   assert.deepEqual({ xp: top.xp, coins: top.coins }, { xp: 10, coins: 30 });
@@ -192,14 +193,14 @@ test('จบแล็บ: ได้โบนัสครั้งเดียว
   const c = seed(db, { completion: { xp: 100, coins: plan.completion }, levels: levels.map((l, li) => ({ ...l, missions: l.missions.map((_, j) => ({ xp: 10, coins: plan.missions.get(li * 2 + j + 1) })) })) });
   const u = user();
   let last;
-  for (const m of c.missionIds) last = await L.submitAnswer(db, u, m, 1);
+  for (const m of c.missionIds) last = await submit(db, u, m, true);
   assert.equal(last.courseCompleted, true); assert.equal(last.bonusCoins, 45);
   const rows = rewards(db, 'u1');
   assert.equal(rows.filter((r) => r.source_ref.startsWith('course:')).length, 1);
   assert.equal(sum(rows, 'coins'), 300);
   // เริ่มใหม่แล้วผ่านซ้ำ → ไม่ได้เพิ่ม
   await L.restartCourse(db, 'u1', c.courseId);
-  for (const m of c.missionIds) last = await L.submitAnswer(db, u, m, 1);
+  for (const m of c.missionIds) last = await submit(db, u, m, true);
   assert.equal(last.bonusCoins, 0);
   assert.equal(sum(rewards(db, 'u1'), 'coins'), 300);
   assert.equal(rewards(db, 'u1').length, 5);
@@ -209,7 +210,7 @@ test('ไม่ได้โบนัสจบ ถ้ามีด่านที�
   noBuyer();
   const db = newDb();
   const c = seed(db, { levels: [{ free: true, missions: [{}] }, { free: true, missions: [{ status: 'draft' }] }] });
-  const r = await L.submitAnswer(db, user(), c.missionIds[0], 1);
+  const r = await submit(db, user(), c.missionIds[0], true);
   assert.equal(r.courseCompleted, false);
   assert.ok(!rewards(db, 'u1').some((x) => x.source_ref.startsWith('course:')));
 });
@@ -218,7 +219,7 @@ test('หลักสูตร open: ได้ XP อย่างเดียว
   noBuyer();
   const db = newDb();
   const c = seed(db, { kind: 'open', levels: [{ free: false, missions: [{ xp: 12, coins: 30, check: { type: 'read', question: 'อ่านจบ' } }] }] });
-  const r = await L.submitAnswer(db, user(), c.missionIds[0], true);
+  const r = await submit(db, user(), c.missionIds[0], true);
   assert.equal(r.ok, true); assert.deepEqual([r.xp, r.coins], [12, 0]);
 });
 
@@ -226,10 +227,10 @@ test('โหมดทดลอง/แบบร่าง: ผู้ใช้ท�
   noBuyer();
   const db = newDb();
   const c = seed(db, { status: 'draft', levels: [{ free: true, missions: [{}] }] });
-  const r = await L.submitAnswer(db, user(), c.missionIds[0], 1);
+  const r = await submit(db, user(), c.missionIds[0], true);
   assert.equal(r.ok, false); assert.equal(r.status, 404);
   const admin = user('adm', 'a@example.invalid', { role: 'super_admin' });
-  const a = await L.submitAnswer(db, admin, c.missionIds[0], 1);
+  const a = await submit(db, admin, c.missionIds[0], true);
   assert.equal(a.ok, true); assert.equal(a.coins, 0); // ดูตัวอย่าง = ไม่ได้เหรียญ
   assert.ok(rewards(db, 'adm').every((x) => x.source_ref.startsWith('exp-')));
 });
@@ -238,7 +239,7 @@ test('ภารกิจที่เป็นแบบร่าง (draft) ผ�
   noBuyer();
   const db = newDb();
   const c = seed(db, { levels: [{ free: true, missions: [{ status: 'draft' }] }] });
-  const r = await L.submitAnswer(db, user(), c.missionIds[0], 1);
+  const r = await submit(db, user(), c.missionIds[0], true);
   assert.equal(r.ok, false); assert.equal(r.status, 404);
 });
 
@@ -246,7 +247,10 @@ test('ส่งคำตอบพร้อมกัน: รางวัลภา
   noBuyer();
   const db = newDb();
   const c = seed(db, { levels: [{ free: true, missions: [{ xp: 10, coins: 7 }, { xp: 10, coins: 7 }] }] });
-  await Promise.all(Array.from({ length: 8 }, () => L.submitAnswer(db, user(), c.missionIds[0], 1)));
+  const u = user();
+  const d = await L.getDrawnCheck(db, u.id, db.raw.prepare('SELECT * FROM lms_missions WHERE id = ?').get(c.missionIds[0]));
+  const idx = L.publicDrawn(d).options.indexOf(d.check.options[d.check.answer]);
+  await Promise.all(Array.from({ length: 8 }, () => L.submitAnswer(db, u, c.missionIds[0], idx)));
   assert.equal(rewards(db, 'u1').length, 1);
   assert.equal(sum(rewards(db, 'u1'), 'coins'), 7);
 });
@@ -255,7 +259,7 @@ test('ผู้ใช้สองคนไม่ปะปนกัน', async ()
   noBuyer();
   const db = newDb();
   const c = seed(db, { levels: [{ free: true, missions: [{ xp: 10, coins: 7 }, { xp: 10, coins: 7 }] }] });
-  await L.submitAnswer(db, user('a', 'a@example.invalid'), c.missionIds[0], 1);
+  await submit(db, user('a', 'a@example.invalid'), c.missionIds[0], true);
   assert.equal(rewards(db, 'b').length, 0);
   assert.equal((await L.getLearnerStats(db, 'a')).xp, 10);
   assert.equal((await L.getLearnerStats(db, 'b')).xp, 0);
@@ -314,4 +318,151 @@ test('คลังสุ่ม: ผู้เรียนแต่ละคนม
   await L.getDrawnCheck(db, 'a', m); await L.getDrawnCheck(db, 'b', m);
   const rows = db.raw.prepare('SELECT user_sub FROM lms_check_draws').all().map((r) => r.user_sub).sort();
   assert.deepEqual(rows, ['a', 'b']);
+});
+
+// ---------- คลังคำถามแบบตาราง (migration 0029) ----------
+test('publishBlocker: ต้องมีโจทย์ที่ใช้งานอยู่ ≥5 ข้อ (ยกเว้นโหมดอ่านจบ)', () => {
+  assert.equal(L.MIN_ACTIVE_QUESTIONS, 5);
+  assert.match(L.publishBlocker('questions', 4), /5/);
+  assert.equal(L.publishBlocker('questions', 5), null);
+  assert.equal(L.publishBlocker('questions', 0) !== null, true);
+  assert.equal(L.publishBlocker('read', 0), null);
+});
+
+test('reductionBlocker: เผยแพร่แล้วลดต่ำกว่า 5 ไม่ได้ · เพิ่มได้ · draft ลดได้', () => {
+  assert.ok(L.reductionBlocker('published', 5, 4));
+  assert.equal(L.reductionBlocker('published', 6, 5), null);
+  assert.equal(L.reductionBlocker('published', 3, 4), null);   // ภารกิจเก่าที่ต่ำกว่าขั้นต่ำ: เพิ่มได้
+  assert.ok(L.reductionBlocker('published', 3, 2));            // …แต่ลดไม่ได้
+  assert.equal(L.reductionBlocker('draft', 5, 1), null);
+});
+
+test('buildQuestion: ตรวจโจทย์จากแอดมิน', () => {
+  const ok = L.buildQuestion({ type: 'choice', question: '  ชิปคืออะไร ', options: ['a', 'b'], answer: 1 });
+  assert.equal(ok.ok, true); assert.equal(ok.question, 'ชิปคืออะไร');
+  assert.deepEqual(JSON.parse(ok.spec_json), { options: ['a', 'b'], answer: 1 });
+  for (const bad of [
+    { type: 'read', question: 'q' }, { type: 'pool', question: 'q' }, { type: 'choice', question: '', options: ['a', 'b'], answer: 0 },
+    { type: 'choice', question: 'q', options: ['a'], answer: 0 }, { type: 'choice', question: 'q', options: ['a', 'b'], answer: 2 },
+    { type: 'value', question: 'q', accept: [] }, { type: 'range', question: 'q', min: 5, max: 1 },
+  ]) assert.equal(L.buildQuestion(bad).ok, false, JSON.stringify(bad));
+  assert.equal(L.buildQuestion({ type: 'range', question: 'q', min: 1, max: 2, unit: '°C' }).ok, true);
+});
+
+test('questionToCheck: spec เสีย/ไม่ครบ → null (ข้ามข้อนั้น) · ค่า null ใน spec ถือว่าไม่มี', () => {
+  assert.equal(L.questionToCheck({ id: 'x', type: 'choice', question: 'q', spec_json: 'not json' }), null);
+  assert.equal(L.questionToCheck({ id: 'x', type: 'choice', question: 'q', spec_json: '{"options":["a"],"answer":0}' }), null);
+  const v = L.questionToCheck({ id: 'x', type: 'value', question: 'q', spec_json: '{"accept":["1"],"placeholder":null}' });
+  assert.equal(v.type, 'value'); assert.equal(v.id, 'x');
+});
+
+test('โจทย์ที่ปิดใช้งาน (is_active=0) ไม่ถูกสุ่มและไม่นับ', async () => {
+  noBuyer();
+  const db = newDb();
+  const qs = [0, 1, 2, 3, 4].map((i) => ({ type: 'choice', question: `Q${i}`, options: ['w', 'r'], answer: 1, is_active: i < 2 ? 1 : 0 }));
+  seed(db, { levels: [{ free: true, missions: [{ check: { type: 'pool', questions: qs } }] }] });
+  const m = { ...db.raw.prepare('SELECT * FROM lms_missions').get() };
+  const spec = await L.getCheckSpec(db, m);
+  assert.equal(spec.questions.length, 2);
+  for (let i = 0; i < 20; i++) {
+    const d = await L.getDrawnCheck(db, `u${i}`, m);
+    assert.ok(['Q0', 'Q1'].includes(d.check.question));
+  }
+});
+
+test('ไม่มีโจทย์ที่ใช้งานอยู่ → ส่งคำตอบไม่ได้ (500 แจ้งผู้ดูแล) ไม่ใช่ผ่านฟรี', async () => {
+  noBuyer();
+  const db = newDb();
+  const c = seed(db, { levels: [{ free: true, missions: [{ check: { type: 'choice', question: 'Q', options: ['a', 'b'], answer: 0, is_active: 0 } }] }] });
+  const r = await L.submitAnswer(db, user(), c.missionIds[0], 0);
+  assert.equal(r.ok, false); assert.equal(r.status, 500);
+  assert.equal(rewards(db, 'u1').length, 0);
+});
+
+test('เฉลย/คำอธิบายไม่หลุดออกไปกับโจทย์ที่ส่งหน้าเว็บ', async () => {
+  noBuyer();
+  const db = newDb();
+  seed(db, { levels: [{ free: true, missions: [{}] }] });
+  db.raw.exec(`UPDATE lms_check_questions SET explanation = 'SECRET-EXPLANATION', learning_objective = 'SECRET-OBJECTIVE'`);
+  const m = { ...db.raw.prepare('SELECT * FROM lms_missions').get() };
+  const pub = JSON.stringify(L.publicDrawn(await L.getDrawnCheck(db, 'u1', m)));
+  assert.ok(!pub.includes('SECRET') && !pub.includes('answer'));
+});
+
+test('ข้อจำกัดของตาราง: โจทย์ซ้ำในภารกิจเดียว / type ผิด / difficulty ผิด ถูกปฏิเสธ', () => {
+  const db = newDb();
+  const c = seed(db, { levels: [{ free: true, missions: [{}] }] });
+  const ins = (id, type, q, diff = 'medium') => db.raw.prepare(`INSERT INTO lms_check_questions (id, mission_id, type, question, spec_json, difficulty) VALUES (?,?,?,?,?,?)`).run(id, c.missionIds[0], type, q, '{}', diff);
+  const existing = db.raw.prepare('SELECT question FROM lms_check_questions').get().question;
+  assert.throws(() => ins('d1', 'choice', existing), /UNIQUE|constraint/i);   // โจทย์ซ้ำกับข้อเดิมในภารกิจเดียวกัน
+  assert.throws(() => ins('d2', 'read', 'new'), /CHECK|constraint/i);
+  assert.throws(() => ins('d3', 'choice', 'new2', 'impossible'), /CHECK|constraint/i);
+  assert.throws(() => ins('d4', 'choice', '   '), /CHECK|constraint/i);
+});
+
+test('ลบภารกิจ → โจทย์ถูกลบตาม (CASCADE)', () => {
+  const db = newDb();
+  const c = seed(db, { levels: [{ free: true, missions: [{}] }] });
+  assert.equal(db.raw.prepare('SELECT COUNT(*) n FROM lms_check_questions').get().n, 1);
+  db.raw.prepare('DELETE FROM lms_missions WHERE id = ?').run(c.missionIds[0]);
+  assert.equal(db.raw.prepare('SELECT COUNT(*) n FROM lms_check_questions').get().n, 0);
+});
+
+test('checkpointGaps: รายงานภารกิจที่เผยแพร่แล้วแต่โจทย์ที่ใช้งานอยู่ <5 (ไม่รวมโหมดอ่านจบ/แบบร่าง)', async () => {
+  const db = newDb();
+  const five = { type: 'pool', questions: [0, 1, 2, 3, 4].map((i) => ({ type: 'choice', question: `Q${i}`, options: ['a', 'b'], answer: 0 })) };
+  const c = seed(db, { levels: [{ free: true, missions: [
+    { check: five },                                                              // ครบ
+    {},                                                                           // 1 ข้อ → ขาด
+    { status: 'draft' },                                                          // ร่าง → ไม่รายงาน
+    { check: { type: 'read', question: 'อ่านจบ' } },                              // อ่านจบ → ไม่รายงาน
+  ] }] });
+  const gaps = await L.checkpointGaps(db);
+  assert.deepEqual(gaps.map((g) => [g.mission_id, g.active]), [[c.missionIds[1], 1]]);
+});
+
+test('ย้ายข้อมูล 0029: pool/ข้อเดียว/อ่านจบ ย้ายถูก · ตรวจคำตอบได้เหมือนเดิม · ล้าง lms_check_draws', async () => {
+  const db = newDb({ legacy: true });
+  const raw = db.raw;
+  raw.exec('DELETE FROM lms_missions; DELETE FROM lms_levels; DELETE FROM lms_courses;');
+  raw.exec(`INSERT INTO lms_courses (id, slug, title, board) VALUES (1,'c','T','B'); INSERT INTO lms_levels (id, course_id, order_index, title) VALUES (1,1,1,'L')`);
+  const ins = (id, check) => raw.prepare(`INSERT INTO lms_missions (id, course_id, level_id, order_index, slug, title, body_md, check_json, status) VALUES (?,1,1,?,?,?,'x',?, 'published')`).run(id, id, `m${id}`, `M${id}`, JSON.stringify(check));
+  ins(1, { type: 'pool', questions: [
+    { type: 'choice', question: 'A', options: ['x', 'y', 'z'], answer: 2 },
+    { type: 'value', question: 'B', placeholder: 'ph', accept: ['150', '150mhz'] },
+    { type: 'range', question: 'C', min: 20, max: 30, unit: '°C' } ] });
+  ins(2, { type: 'choice', question: 'S', options: ['p', 'q'], answer: 0 });
+  ins(3, { type: 'read', question: 'อ่านจบ' });
+  raw.exec(`INSERT INTO lms_check_draws (user_sub, mission_id, q_id) VALUES ('u', 1, 'oldhash')`);
+  db.runMigration('0029_lms_check_questions.sql');
+  assert.equal(raw.prepare('SELECT COUNT(*) n FROM lms_check_questions').get().n, 4);
+  assert.equal(raw.prepare('SELECT COUNT(*) n FROM lms_check_draws').get().n, 0);
+  assert.deepEqual(raw.prepare('SELECT id, check_mode FROM lms_missions ORDER BY id').all().map((r) => [r.id, r.check_mode]), [[1, 'questions'], [2, 'questions'], [3, 'read']]);
+  const spec1 = await L.getCheckSpec(db, { ...raw.prepare('SELECT * FROM lms_missions WHERE id = 1').get() });
+  assert.equal(spec1.questions.length, 3);
+  const by = Object.fromEntries(spec1.questions.map((q) => [q.question, q]));
+  assert.ok(L.gradeAnswer(by.A, 2) && !L.gradeAnswer(by.A, 0));
+  assert.ok(L.gradeAnswer(by.B, '150 MHz') && by.B.placeholder === 'ph');
+  assert.ok(L.gradeAnswer(by.C, '25') && !L.gradeAnswer(by.C, '31') && by.C.unit === '°C');
+  const spec2 = await L.getCheckSpec(db, { ...raw.prepare('SELECT * FROM lms_missions WHERE id = 2').get() });
+  assert.equal(spec2.questions.length, 1); assert.ok(L.gradeAnswer(spec2.questions[0], 0));
+  const spec3 = await L.getCheckSpec(db, { ...raw.prepare('SELECT * FROM lms_missions WHERE id = 3').get() });
+  assert.equal(spec3.kind, 'single'); assert.equal(spec3.check.type, 'read');
+  // check_json เดิมยังอยู่ (ย้อนกลับโค้ดได้)
+  assert.equal(JSON.parse(raw.prepare('SELECT check_json FROM lms_missions WHERE id = 2').get().check_json).type, 'choice');
+});
+
+test('ย้ายข้อมูล 0029 กับข้อมูลตั้งต้นจริงใน migration 0007: ทุกภารกิจที่มีโจทย์ย้ายครบ ไม่มีโจทย์ว่าง', async () => {
+  const db = newDb({ legacy: true });
+  const raw = db.raw;
+  const before = raw.prepare(`SELECT COUNT(*) n FROM lms_missions WHERE json_extract(check_json,'$.type') IN ('choice','value','range')`).get().n;
+  assert.ok(before > 0);
+  db.runMigration('0029_lms_check_questions.sql');
+  const q = raw.prepare('SELECT COUNT(*) n FROM lms_check_questions').get().n;
+  assert.ok(q >= before);
+  const bad = raw.prepare(`SELECT id FROM lms_check_questions`).all();
+  for (const r of bad) {
+    const row = raw.prepare('SELECT * FROM lms_check_questions WHERE id = ?').get(r.id);
+    assert.ok(L.questionToCheck(row), `โจทย์ ${r.id} ต้องตรวจคำตอบได้`);
+  }
 });

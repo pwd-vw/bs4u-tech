@@ -111,6 +111,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           <button type="button" id="coin-apply" hidden>บันทึกตามสูตร</button>
         </div>
         <p class="hint">สูตร: โบนัสจบ 15% ของงบ 300 · ที่เหลือแบ่งตามด่าน 1 : 2 : 4 : 8 (×2 ทุกด่าน) · ภารกิจสุดท้ายของด่าน (บอส) ได้ 2 เท่า · เมกเกอร์ = ทั้งหมด / ผู้ทดสอบ · ตอบเฉลี่ย = จำนวนครั้งที่ตอบต่อคน (สูง = ยากหรือคำถามกำกวม)</p>
+        <p class="hint ed-warn" id="gaps" hidden></p>
         <div class="table-wrap"><table id="missions"><thead><tr><th>ด่าน</th><th>#</th><th>ชื่อ</th><th>XP</th><th>เหรียญ</th><th>สูตร</th><th>สถานะ</th><th>เมกเกอร์/ทดสอบ</th><th>ผ่าน</th><th>ตอบเฉลี่ย</th><th>ประวัติทดลอง</th><th></th></tr></thead><tbody></tbody></table></div>
         <form id="mission-form" class="grid" hidden>
           <input type="hidden" name="id" />
@@ -163,8 +164,14 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           </div>
           <div class="wide">
             <span class="lbl">จุดตรวจ (เช็กพอยต์) — เฉลยเก็บฝั่งเซิร์ฟเวอร์ ไม่ถูกส่งไปหน้าเว็บ</span>
-            <div class="editor" data-editor="check_json"></div>
-            <details><summary class="hint">ดู/แก้เป็น JSON (check_json)</summary><textarea name="check_json" rows="4" class="mono"></textarea></details>
+            <label>โหมดจุดตรวจ
+              <select name="check_mode">
+                <option value="questions">คลังคำถามสุ่ม — ต้องมีคำถามที่ใช้งานอยู่อย่างน้อย 5 ข้อก่อนเผยแพร่</option>
+                <option value="read">อ่านจบแล้ว (กดปุ่มยืนยัน) — สำหรับบทความ/แล็บแบบเล่นฟรี</option>
+              </select>
+            </label>
+            <label id="read-prompt-row">ข้อความบนปุ่มยืนยัน (ไม่บังคับ) <input name="read_prompt" maxlength="200" placeholder="อ่านบทนี้จบแล้ว" /></label>
+            <div class="editor" data-editor="questions" id="questions-editor"></div>
           </div>
           <div class="wide actions"><button type="submit">บันทึกภารกิจ</button><button type="button" class="danger" id="del-mission">ลบภารกิจ</button></div>
         </form>
@@ -216,7 +223,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
 
     <script>
       type Row = Record<string, any>;
-      let data: { courses: Row[]; levels: Row[]; missions: Row[]; stats: Row[]; grants: Row[]; testers: Row[]; archive: Row[]; budget: number } = { courses: [], levels: [], missions: [], stats: [], grants: [], testers: [], archive: [], budget: 300 };
+      let data: { courses: Row[]; levels: Row[]; missions: Row[]; stats: Row[]; grants: Row[]; testers: Row[]; archive: Row[]; questions: Row[]; gaps: Row[]; min_questions: number; budget: number } = { courses: [], levels: [], missions: [], stats: [], grants: [], testers: [], archive: [], questions: [], gaps: [], min_questions: 5, budget: 300 };
       let plan = new Map<number, number>();
       let courseId: number | null = null;
       const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -226,6 +233,11 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       const el = (tag: string, text = '') => { const n = document.createElement(tag); n.textContent = text; return n; };
 
       function fill(form: HTMLFormElement, row: Row) {
+        if (form === missionForm) {
+          let prompt = '';
+          try { const c = JSON.parse(String(row.check_json ?? 'null')); if (c && c.type === 'read' && typeof c.question === 'string') prompt = c.question; } catch { /* ใช้ค่าว่าง */ }
+          row = { check_mode: 'questions', read_prompt: prompt, ...row };
+        }
         for (const input of Array.from(form.elements) as HTMLInputElement[]) {
           if (!input.name) continue;
           const v = row[input.name];
@@ -233,6 +245,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           else input.value = v === null || v === undefined ? '' : String(v);
           if (input.tagName === 'TEXTAREA') input.dispatchEvent(new Event('input'));
         }
+        if (form === missionForm) form.dispatchEvent(new Event('qs-refresh'));
       }
       function read(form: HTMLFormElement): Row {
         const out: Row = {};
@@ -296,6 +309,10 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         lsel.replaceChildren(...levels.map((l) => { const o = el('option', `${l.order_index}. ${l.title}`) as HTMLOptionElement; o.value = String(l.id); return o; }));
         const stats = new Map(data.stats.map((s) => [s.mission_id, s]));
         const archive = new Map(data.archive.map((s) => [s.mission_id, s]));
+        const gaps = data.gaps.filter((g) => data.missions.some((m) => m.id === g.mission_id && m.course_id === courseId));
+        const gapBox = $('#gaps');
+        gapBox.hidden = !gaps.length;
+        gapBox.textContent = gaps.length ? `ภารกิจที่เผยแพร่แล้วแต่มีคำถามใช้งานอยู่ไม่ถึง ${data.min_questions} ข้อ (${gaps.length} ภารกิจ): ` + gaps.map((g) => `${g.title} [${g.active}]`).join(' · ') + ' — เพิ่มคำถามให้ครบ (ระบบไม่ถอดการเผยแพร่ให้อัตโนมัติ)' : '';
         const tbody = $('#missions tbody');
         tbody.replaceChildren(...data.missions.filter((m) => m.course_id === courseId).map((m) => {
           const tr = el('tr');
@@ -319,7 +336,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       levelForm.addEventListener('submit', async (e) => { e.preventDefault(); await api('POST', { entity: 'level', course_id: courseId, ...read(levelForm) }); load(); });
       $('#new-mission').addEventListener('click', () => {
         missionForm.reset(); (missionForm.elements.namedItem('id') as HTMLInputElement).value = '';
-        fill(missionForm, { xp: 10, coins: 5, status: 'draft', kit_json: '[]', links_json: '[]', faq_json: '[]', check_json: '{"type":"choice","question":"","options":["",""],"answer":0}' });
+        fill(missionForm, { xp: 10, coins: 5, status: 'draft', kit_json: '[]', links_json: '[]', faq_json: '[]', check_mode: 'questions' });
         missionForm.hidden = false; missionForm.scrollIntoView();
       });
       missionForm.addEventListener('submit', async (e) => { e.preventDefault(); const r = await api('POST', { entity: 'mission', ...read(missionForm) }); await load(); fill(missionForm, data.missions.find((m) => m.id === r.id) ?? {}); alert('บันทึกแล้ว'); });
@@ -535,16 +552,169 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       function btn(label: string, onclick: () => void, cls = ''): HTMLButtonElement {
         const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.onclick = onclick; return b;
       }
+    // ----- จุดตรวจ -----
+    type Chk = { type: string; question?: string; options?: string[]; answer?: number; accept?: string[]; placeholder?: string; unit?: string; min?: number; max?: number };
+    function normChk(c: Chk): Chk {
+      const o: Chk = { type: c.type };
+      if (c.type === 'read') { if (c.question) o.question = c.question; }
+      else {
+        o.question = c.question ?? '';
+        if (c.type === 'choice') { o.options = c.options ?? []; o.answer = c.answer ?? 0; }
+        if (c.type === 'value') { o.accept = (c.accept ?? []).filter((x) => x.trim()); if (c.placeholder) o.placeholder = c.placeholder; }
+        if (c.type === 'range') { o.min = c.min; o.max = c.max; if (c.unit) o.unit = c.unit; if (c.placeholder) o.placeholder = c.placeholder; }
+      }
+      return o;
+    }
+    // ตัวกรอกโจทย์ 1 ข้อ (ใช้ทั้งโหมดข้อเดียวและแต่ละข้อในคลังคำถาม)
+    function drawChk(c: Chk, parent: HTMLElement, onSync: () => void, rerender: () => void, allowRead: boolean) {
+      const sync = onSync;
+      const typeSel = document.createElement('select');
+      for (const [v, t] of [['choice', 'เลือกคำตอบ (ตัวเลือกหลายข้อ มี 1 ข้อที่ถูก)'], ['value', 'พิมพ์คำตอบ (ตรงกับคำตอบที่กำหนดไว้)'], ['range', 'ใส่ตัวเลขที่วัดได้ (อยู่ในช่วงที่กำหนด)'], ['read', 'อ่านจบแล้ว (กดปุ่มยืนยัน)']]) if (allowRead || v !== 'read') typeSel.append(new Option(t, v));
+      typeSel.value = c.type;
+      typeSel.onchange = () => {
+        c.type = typeSel.value;
+        if (c.type === 'choice' && !c.options?.length) { c.options = ['', '']; c.answer = 0; }
+        if (c.type === 'value' && !c.accept?.length) c.accept = [''];
+        sync(); rerender();
+      };
+      parent.append(field('รูปแบบจุดตรวจ', typeSel));
+      if (c.type === 'read') {
+        const q = inp(c.question ?? '', 'อ่านบทนี้จบแล้ว (ไม่กรอกก็ได้)'); q.oninput = () => { c.question = q.value; sync(); };
+        parent.append(field('ข้อความบนปุ่ม/โจทย์ (ไม่บังคับ)', q));
+        sync(); return;
+      }
+      const q = inp(c.question ?? '', 'เช่น Raspberry Pi Pico 2 ใช้ชิปรุ่นใด'); q.oninput = () => { c.question = q.value; sync(); };
+      parent.append(field('โจทย์ / คำถาม', q));
+
+      if (c.type === 'choice') {
+        const opts = (c.options ??= ['', '']);
+        const list = el('div'); list.className = 'ed-list';
+        const gname = `ans-${Math.random().toString(36).slice(2, 7)}`;
+        opts.forEach((o, i) => {
+          const line = el('div'); line.className = 'ed-item ed-row ed-opt';
+          const radio = document.createElement('input'); radio.type = 'radio'; radio.name = gname; radio.checked = (c.answer ?? 0) === i; radio.title = 'ข้อนี้คือคำตอบที่ถูก';
+          radio.onchange = () => { c.answer = i; sync(); };
+          const t = inp(o, `ตัวเลือกที่ ${i + 1}`); t.oninput = () => { opts[i] = t.value; sync(); };
+          const lab = el('label'); lab.className = 'ed-correct'; lab.append(radio, el('span', 'ถูก'));
+          line.append(lab, t, btn('ลบ', () => {
+            if (opts.length <= 2) return alert('ต้องมีอย่างน้อย 2 ตัวเลือก');
+            opts.splice(i, 1);
+            if ((c.answer ?? 0) === i) c.answer = 0; else if ((c.answer ?? 0) > i) c.answer = (c.answer ?? 0) - 1;
+            sync(); rerender();
+          }, 'danger'));
+          list.append(line);
+        });
+        parent.append(list, btn('+ เพิ่มตัวเลือก', () => { opts.push(''); sync(); rerender(); }));
+        parent.append(el('p', 'ติ๊กวงกลมหน้าตัวเลือกที่เป็นคำตอบที่ถูก (ผู้เล่นไม่เห็นเครื่องหมายนี้)'));
+      }
+
+      if (c.type === 'value') {
+        const t = txt((c.accept ?? []).join('\n'), 3, 'พิมพ์คำตอบที่ยอมรับ บรรทัดละ 1 แบบ\nเช่น\n150000000\n150mhz');
+        t.oninput = () => { c.accept = t.value.split('\n'); sync(); };
+        parent.append(field('คำตอบที่ยอมรับ (บรรทัดละ 1 คำตอบ)', t, 'ไม่สนตัวพิมพ์เล็ก-ใหญ่ ช่องว่างและจุลภาค (150,000,000 = 150000000) — ใส่หลายรูปแบบได้ เช่น 0x76 และ 118'));
+        const ph = inp(c.placeholder ?? '', 'เช่น 150 MHz'); ph.oninput = () => { c.placeholder = ph.value; sync(); };
+        parent.append(field('ตัวอย่างในช่องกรอก (ไม่บังคับ)', ph));
+      }
+
+      if (c.type === 'range') {
+        const row = el('div'); row.className = 'ed-row3';
+        const mn = inp(c.min === undefined ? '' : String(c.min), 'ต่ำสุด', 'number'); mn.step = 'any';
+        const mx = inp(c.max === undefined ? '' : String(c.max), 'สูงสุด', 'number'); mx.step = 'any';
+        const un = inp(c.unit ?? '', '°C, mA, cm'); const ph = inp(c.placeholder ?? '', 'เช่น 31.5');
+        mn.oninput = () => { c.min = mn.value === '' ? undefined : Number(mn.value); sync(); };
+        mx.oninput = () => { c.max = mx.value === '' ? undefined : Number(mx.value); sync(); };
+        un.oninput = () => { c.unit = un.value; sync(); };
+        ph.oninput = () => { c.placeholder = ph.value; sync(); };
+        row.append(field('ค่าต่ำสุดที่ยอมรับ', mn), field('ค่าสูงสุดที่ยอมรับ', mx), field('หน่วย', un), field('ตัวอย่างในช่องกรอก', ph));
+        parent.append(row, el('p', 'ผ่านเมื่อผู้เล่นกรอกตัวเลขที่อยู่ระหว่างค่าต่ำสุดและสูงสุด (รวมทั้งสองค่า) เหมาะกับค่าที่วัดได้จริงจากบอร์ด'));
+      }
+      sync();
+    }
+
+    // ----- คลังคำถามของภารกิจ (ตาราง lms_check_questions): แก้/บันทึก/ลบ/เปิด-ปิดใช้งานทีละข้อ -----
+    function setupQuestions(box: HTMLElement, form: HTMLFormElement) {
+      const idInput = form.elements.namedItem('id') as HTMLInputElement;
+      const modeSel = form.elements.namedItem('check_mode') as HTMLSelectElement;
+      const promptRow = $('#read-prompt-row');
+      let newItems: Chk[] = [];
+      let lastMission = '';
+      const sync = () => { const read = modeSel.value === 'read'; promptRow.hidden = !read; box.hidden = read; };
+      modeSel.addEventListener('change', sync);
+      form.addEventListener('qs-refresh', () => { if (idInput.value !== lastMission) { newItems = []; lastMission = idInput.value; } sync(); draw(); });
+      form.addEventListener('reset', () => setTimeout(() => { newItems = []; lastMission = ''; sync(); draw(); }));
+      const refresh = async () => { await load(); draw(); };
+
+      function item(c: Chk, meta: Row, saved: boolean, n: number) {
+        const wrap = el('div'); wrap.className = 'ed-item';
+        const hd = el('div'); hd.className = 'ed-head';
+        const act = document.createElement('input'); act.type = 'checkbox'; act.checked = meta.is_active !== 0 && meta.is_active !== false;
+        const actLab = el('label'); actLab.className = 'ed-correct'; actLab.append(act, el('span', 'ใช้งาน (สุ่มให้ผู้เรียน)'));
+        hd.append(el('b', saved ? `ข้อ ${n}` : `ข้อใหม่ (ยังไม่บันทึก)`), actLab);
+        wrap.append(hd);
+        const body = el('div');
+        const redraw = () => { body.replaceChildren(); drawChk(c, body, () => {}, redraw, false); };
+        redraw();
+        wrap.append(body);
+        const diff = document.createElement('select');
+        for (const [v, t] of [['easy', 'ง่าย'], ['medium', 'ปานกลาง'], ['hard', 'ยาก']]) diff.append(new Option(t, v));
+        diff.value = meta.difficulty ?? 'medium';
+        const obj = inp(meta.learning_objective ?? '', 'เช่น อธิบายหน้าที่ของขา GND ได้');
+        const exp = txt(meta.explanation ?? '', 2, 'คำอธิบายเฉลย (ยังไม่แสดงให้ผู้เรียน — เก็บไว้ใช้ทบทวนเนื้อหา)');
+        wrap.append(field('ระดับความยาก', diff), field('เป้าหมายการเรียนรู้', obj), field('คำอธิบายเฉลย', exp));
+        const actions = el('div'); actions.className = 'actions';
+        actions.append(
+          btn(saved ? 'บันทึกข้อนี้' : 'บันทึกเป็นข้อใหม่', async () => {
+            const body = { entity: 'question', mission_id: Number(idInput.value), ...(saved ? { id: meta.id } : {}), ...normChk(c), difficulty: diff.value, learning_objective: obj.value, explanation: exp.value, is_active: act.checked };
+            await api('POST', body);
+            if (!saved) newItems = newItems.filter((x) => x !== c);
+            await refresh();
+          }),
+          btn(saved ? 'ลบข้อนี้' : 'ทิ้ง', async () => {
+            if (!saved) { newItems = newItems.filter((x) => x !== c); draw(); return; }
+            if (!confirm('ลบโจทย์ข้อนี้ออกจากคลัง?')) return;
+            await api('DELETE', undefined, `?entity=question&id=${encodeURIComponent(meta.id)}`);
+            await refresh();
+          }, 'danger')
+        );
+        wrap.append(actions);
+        return wrap;
+      }
+
+      function draw() {
+        box.replaceChildren();
+        const mid = Number(idInput.value);
+        if (!mid) { box.append(el('p', 'บันทึกภารกิจเป็น draft ก่อน แล้วจึงเพิ่มคำถามในคลังได้')); return; }
+        const qs = data.questions.filter((q) => q.mission_id === mid);
+        const active = qs.filter((q) => q.is_active).length;
+        const status = (missionForm.elements.namedItem('status') as HTMLSelectElement).value;
+        const sum = el('p', `ในคลัง ${qs.length} ข้อ · ใช้งานอยู่ ${active} ข้อ · ต้องมีอย่างน้อย ${data.min_questions} ข้อก่อนเผยแพร่${active < data.min_questions ? ' — ยังไม่ครบ' + (status === 'published' ? ' (ภารกิจนี้เผยแพร่อยู่: เพิ่มได้ ลดไม่ได้)' : '') : ''}`);
+        sum.className = active < data.min_questions ? 'ed-warn' : 'hint';
+        box.append(sum, el('p', 'ระบบสุ่ม 1 ข้อจากโจทย์ที่ใช้งานอยู่ให้ผู้เรียนแต่ละคน ข้อใหม่ไม่ซ้ำข้อที่เคยได้จนกว่าจะครบคลัง ตัวเลือกสลับลำดับทุกครั้ง · แก้ข้อความโจทย์ได้โดยประวัติการสุ่มไม่หลุด'));
+        const list = el('div'); list.className = 'ed-list';
+        qs.forEach((q, i) => {
+          let spec: Row = {}; try { spec = JSON.parse(q.spec_json); } catch { /* spec เสีย — แสดงเปล่าให้แก้ */ }
+          const clean = Object.fromEntries(Object.entries(spec).filter(([, v]) => v !== null));
+          list.append(item({ type: q.type, question: q.question, ...clean } as Chk, q, true, i + 1));
+        });
+        newItems.forEach((c) => list.append(item(c, {}, false, 0)));
+        box.append(list);
+        const add = btn('+ เพิ่มคำถามในคลัง', () => { newItems.push({ type: 'choice', question: '', options: ['', ''], answer: 0 }); draw(); });
+        add.disabled = qs.length + newItems.length >= 100;
+        box.append(add);
+      }
+      sync(); draw();
+    }
+
       document.querySelectorAll<HTMLElement>('[data-editor]').forEach((box) => {
         const name = box.dataset.editor!;
         const form = box.closest('form') as HTMLFormElement;
+        if (name === 'questions') { setupQuestions(box, form); return; }
         const ta = form.querySelector(`textarea[name=${name}]`) as HTMLTextAreaElement;
         const commit = (v: unknown) => { ta.value = JSON.stringify(v); };   // เขียนค่ากลับโดยไม่วาดตัวกรอกใหม่ (ไม่ให้เคอร์เซอร์หลุด)
         const parse = (): unknown => { try { return JSON.parse(ta.value || 'null'); } catch { return null; } };
         // ค่าที่กำลังแก้ถือไว้ในหน่วยความจำ (แถวว่างที่เพิ่งกด "เพิ่ม" ยังไม่ถูกเขียนลง JSON จึงต้องไม่อ่านกลับจาก textarea ทุกครั้งที่วาดใหม่)
         const loadState = (): unknown => {
           const v = parse();
-          if (name === 'check_json') return v && typeof v === 'object' && !Array.isArray(v) ? v : { type: 'choice', question: '', options: ['', ''], answer: 0 };
           return Array.isArray(v) ? v : [];
         };
         let state: unknown = loadState();
@@ -556,7 +726,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         form.addEventListener('reset', () => setTimeout(() => { state = loadState(); redraw(); }));
 
         function draw() {
-          if (name === 'links_json') drawLinks(); else if (name === 'faq_json') drawFaq(); else drawCheck();
+          if (name === 'links_json') drawLinks(); else drawFaq();
           box.append(warn);
         }
 
@@ -600,122 +770,6 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           box.append(add);
         }
 
-        // ----- จุดตรวจ -----
-        type Chk = { type: string; question?: string; options?: string[]; answer?: number; accept?: string[]; placeholder?: string; unit?: string; min?: number; max?: number };
-        function normChk(c: Chk): Chk {
-          const o: Chk = { type: c.type };
-          if (c.type === 'read') { if (c.question) o.question = c.question; }
-          else {
-            o.question = c.question ?? '';
-            if (c.type === 'choice') { o.options = c.options ?? []; o.answer = c.answer ?? 0; }
-            if (c.type === 'value') { o.accept = (c.accept ?? []).filter((x) => x.trim()); if (c.placeholder) o.placeholder = c.placeholder; }
-            if (c.type === 'range') { o.min = c.min; o.max = c.max; if (c.unit) o.unit = c.unit; if (c.placeholder) o.placeholder = c.placeholder; }
-          }
-          return o;
-        }
-        // ตัวกรอกโจทย์ 1 ข้อ (ใช้ทั้งโหมดข้อเดียวและแต่ละข้อในคลังคำถาม)
-        function drawChk(c: Chk, parent: HTMLElement, onSync: () => void, rerender: () => void, allowRead: boolean) {
-          const sync = onSync;
-          const typeSel = document.createElement('select');
-          for (const [v, t] of [['choice', 'เลือกคำตอบ (ตัวเลือกหลายข้อ มี 1 ข้อที่ถูก)'], ['value', 'พิมพ์คำตอบ (ตรงกับคำตอบที่กำหนดไว้)'], ['range', 'ใส่ตัวเลขที่วัดได้ (อยู่ในช่วงที่กำหนด)'], ['read', 'อ่านจบแล้ว (กดปุ่มยืนยัน)']]) if (allowRead || v !== 'read') typeSel.append(new Option(t, v));
-          typeSel.value = c.type;
-          typeSel.onchange = () => {
-            c.type = typeSel.value;
-            if (c.type === 'choice' && !c.options?.length) { c.options = ['', '']; c.answer = 0; }
-            if (c.type === 'value' && !c.accept?.length) c.accept = [''];
-            sync(); rerender();
-          };
-          parent.append(field('รูปแบบจุดตรวจ', typeSel));
-          if (c.type === 'read') {
-            const q = inp(c.question ?? '', 'อ่านบทนี้จบแล้ว (ไม่กรอกก็ได้)'); q.oninput = () => { c.question = q.value; sync(); };
-            parent.append(field('ข้อความบนปุ่ม/โจทย์ (ไม่บังคับ)', q));
-            sync(); return;
-          }
-          const q = inp(c.question ?? '', 'เช่น Raspberry Pi Pico 2 ใช้ชิปรุ่นใด'); q.oninput = () => { c.question = q.value; sync(); };
-          parent.append(field('โจทย์ / คำถาม', q));
-
-          if (c.type === 'choice') {
-            const opts = (c.options ??= ['', '']);
-            const list = el('div'); list.className = 'ed-list';
-            const gname = `ans-${name}-${Math.random().toString(36).slice(2, 7)}`;
-            opts.forEach((o, i) => {
-              const line = el('div'); line.className = 'ed-item ed-row ed-opt';
-              const radio = document.createElement('input'); radio.type = 'radio'; radio.name = gname; radio.checked = (c.answer ?? 0) === i; radio.title = 'ข้อนี้คือคำตอบที่ถูก';
-              radio.onchange = () => { c.answer = i; sync(); };
-              const t = inp(o, `ตัวเลือกที่ ${i + 1}`); t.oninput = () => { opts[i] = t.value; sync(); };
-              const lab = el('label'); lab.className = 'ed-correct'; lab.append(radio, el('span', 'ถูก'));
-              line.append(lab, t, btn('ลบ', () => {
-                if (opts.length <= 2) return alert('ต้องมีอย่างน้อย 2 ตัวเลือก');
-                opts.splice(i, 1);
-                if ((c.answer ?? 0) === i) c.answer = 0; else if ((c.answer ?? 0) > i) c.answer = (c.answer ?? 0) - 1;
-                sync(); rerender();
-              }, 'danger'));
-              list.append(line);
-            });
-            parent.append(list, btn('+ เพิ่มตัวเลือก', () => { opts.push(''); sync(); rerender(); }));
-            parent.append(el('p', 'ติ๊กวงกลมหน้าตัวเลือกที่เป็นคำตอบที่ถูก (ผู้เล่นไม่เห็นเครื่องหมายนี้)'));
-          }
-
-          if (c.type === 'value') {
-            const t = txt((c.accept ?? []).join('\n'), 3, 'พิมพ์คำตอบที่ยอมรับ บรรทัดละ 1 แบบ\nเช่น\n150000000\n150mhz');
-            t.oninput = () => { c.accept = t.value.split('\n'); sync(); };
-            parent.append(field('คำตอบที่ยอมรับ (บรรทัดละ 1 คำตอบ)', t, 'ไม่สนตัวพิมพ์เล็ก-ใหญ่ ช่องว่างและจุลภาค (150,000,000 = 150000000) — ใส่หลายรูปแบบได้ เช่น 0x76 และ 118'));
-            const ph = inp(c.placeholder ?? '', 'เช่น 150 MHz'); ph.oninput = () => { c.placeholder = ph.value; sync(); };
-            parent.append(field('ตัวอย่างในช่องกรอก (ไม่บังคับ)', ph));
-          }
-
-          if (c.type === 'range') {
-            const row = el('div'); row.className = 'ed-row3';
-            const mn = inp(c.min === undefined ? '' : String(c.min), 'ต่ำสุด', 'number'); mn.step = 'any';
-            const mx = inp(c.max === undefined ? '' : String(c.max), 'สูงสุด', 'number'); mx.step = 'any';
-            const un = inp(c.unit ?? '', '°C, mA, cm'); const ph = inp(c.placeholder ?? '', 'เช่น 31.5');
-            mn.oninput = () => { c.min = mn.value === '' ? undefined : Number(mn.value); sync(); };
-            mx.oninput = () => { c.max = mx.value === '' ? undefined : Number(mx.value); sync(); };
-            un.oninput = () => { c.unit = un.value; sync(); };
-            ph.oninput = () => { c.placeholder = ph.value; sync(); };
-            row.append(field('ค่าต่ำสุดที่ยอมรับ', mn), field('ค่าสูงสุดที่ยอมรับ', mx), field('หน่วย', un), field('ตัวอย่างในช่องกรอก', ph));
-            parent.append(row, el('p', 'ผ่านเมื่อผู้เล่นกรอกตัวเลขที่อยู่ระหว่างค่าต่ำสุดและสูงสุด (รวมทั้งสองค่า) เหมาะกับค่าที่วัดได้จริงจากบอร์ด'));
-          }
-          sync();
-        }
-        function drawCheck() {
-          const st = state as { type: string; questions?: Chk[] } & Chk;
-          const isPool = st.type === 'pool';
-          const modeSel = document.createElement('select');
-          modeSel.append(new Option('ข้อเดียว — ผู้เรียนทุกคนได้โจทย์เดียวกัน', 'single'), new Option('คลังคำถามสุ่ม — ผู้เรียนแต่ละคนได้ข้อที่สุ่มจากคลัง (แนะนำ)', 'pool'));
-          modeSel.value = isPool ? 'pool' : 'single';
-          modeSel.onchange = () => {
-            if (modeSel.value === 'pool' && !isPool) {
-              const first = st.type === 'read' ? { type: 'choice', question: '', options: ['', ''], answer: 0 } : normChk(st);
-              state = { type: 'pool', questions: [first] };
-            } else if (modeSel.value === 'single' && isPool) {
-              state = (st.questions && st.questions[0]) || { type: 'choice', question: '', options: ['', ''], answer: 0 };
-            }
-            commit(state); redraw();
-          };
-          box.append(field('โหมดจุดตรวจ', modeSel));
-          if (!isPool) {
-            drawChk(st, box, () => commit(normChk(st)), redraw, true);
-            return;
-          }
-          const qs = (st.questions ??= []);
-          const syncPool = () => commit({ type: 'pool', questions: qs.map(normChk) });
-          box.append(el('p', 'ระบบสุ่ม 1 ข้อจากคลังให้ผู้เรียนแต่ละคน ข้อใหม่จะไม่ซ้ำข้อที่เคยได้จนกว่าจะครบคลัง ตัวเลือกแบบเลือกคำตอบสลับลำดับทุกครั้ง · ควรมีอย่างน้อย 5 ข้อ — ยิ่งมากยิ่งเล่นซ้ำได้นานและแชร์คำตอบกันยาก · แก้ข้อความโจทย์ = นับเป็นข้อใหม่'));
-          const list = el('div'); list.className = 'ed-list';
-          qs.forEach((q, i) => {
-            const item = el('div'); item.className = 'ed-item';
-            const hd = el('div'); hd.className = 'ed-head';
-            hd.append(el('b', `ข้อ ${i + 1}`), btn('ลบข้อนี้', () => { if (qs.length <= 1) return alert('คลังต้องมีอย่างน้อย 1 ข้อ'); qs.splice(i, 1); syncPool(); redraw(); }, 'danger'));
-            item.append(hd);
-            drawChk(q, item, syncPool, redraw, false);
-            list.append(item);
-          });
-          box.append(list);
-          const add = btn('+ เพิ่มคำถามในคลัง', () => { qs.push({ type: 'choice', question: '', options: ['', ''], answer: 0 }); syncPool(); redraw(); });
-          add.disabled = qs.length >= 100;
-          box.append(add, el('p', `ในคลัง ${qs.length} ข้อ`));
-          syncPool();
-        }
         draw();
       });
       load();
