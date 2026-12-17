@@ -10,10 +10,11 @@ import { build } from 'esbuild';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-export async function loadCourses() {
-  const out = path.join(mkdtempSync(path.join(tmpdir(), 'lms-unit-')), 'courses.mjs');
+export const loadCourses = () => loadModule('src/lib/courses.ts');
+export async function loadModule(rel) {
+  const out = path.join(mkdtempSync(path.join(tmpdir(), 'lms-unit-')), 'mod.mjs');
   await build({
-    entryPoints: [path.join(REPO, 'src/lib/courses.ts')],
+    entryPoints: [path.join(REPO, rel)],
     bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     plugins: [{
       name: 'stub-workers',
@@ -64,6 +65,7 @@ export function newDb({ legacy = false } = {}) {
   if (legacy) return d1;
   raw.exec('DELETE FROM lms_missions; DELETE FROM lms_levels; DELETE FROM lms_courses; DELETE FROM lms_progress; DELETE FROM lms_rewards');
   raw.exec(read('0029_lms_check_questions.sql'));
+  raw.exec(read('0030_lms_review_workflow.sql'));
   // ล้างข้อมูลตั้งต้นของ migration — แต่ละเทสต์สร้างข้อมูลเอง
   return d1;
 }

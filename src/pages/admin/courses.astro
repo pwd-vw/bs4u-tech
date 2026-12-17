@@ -111,6 +111,17 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           <button type="button" id="coin-apply" hidden>บันทึกตามสูตร</button>
         </div>
         <p class="hint">สูตร: โบนัสจบ 15% ของงบ 300 · ที่เหลือแบ่งตามด่าน 1 : 2 : 4 : 8 (×2 ทุกด่าน) · ภารกิจสุดท้ายของด่าน (บอส) ได้ 2 เท่า · เมกเกอร์ = ทั้งหมด / ผู้ทดสอบ · ตอบเฉลี่ย = จำนวนครั้งที่ตอบต่อคน (สูง = ยากหรือคำถามกำกวม)</p>
+        <details class="ie-panel">
+          <summary>นำเข้า / ส่งออกเนื้อหา (JSON)</summary>
+          <p class="hint">ส่งออกทั้งแล็บ (ด่าน ภารกิจ และโจทย์พร้อมเฉลย — เก็บไฟล์เป็นความลับ) · นำเข้า: ตรวจไฟล์ทั้งไฟล์ก่อนเสมอ ไม่บันทึกจนกว่าจะกดนำเข้า · ภารกิจที่นำเข้าเป็น "ร่าง" ต้องผ่านการตรวจ/อนุมัติใหม่ · ภารกิจที่ไม่อยู่ในไฟล์ไม่ถูกลบ</p>
+          <div class="row">
+            <a id="export-link" href="#" class="btn-link" download>⬇ ส่งออกแล็บนี้เป็น JSON</a>
+            <input type="file" id="imp-file" accept="application/json,.json" />
+            <button type="button" id="imp-check">ตรวจไฟล์ (ยังไม่บันทึก)</button>
+            <button type="button" id="imp-apply" hidden>นำเข้าตามรายงาน</button>
+          </div>
+          <pre id="imp-report" class="mono" hidden></pre>
+        </details>
         <p class="hint ed-warn" id="gaps" hidden></p>
         <div class="table-wrap"><table id="missions"><thead><tr><th>ด่าน</th><th>#</th><th>ชื่อ</th><th>XP</th><th>เหรียญ</th><th>สูตร</th><th>สถานะ</th><th>เมกเกอร์/ทดสอบ</th><th>ผ่าน</th><th>ตอบเฉลี่ย</th><th>ประวัติทดลอง</th><th></th></tr></thead><tbody></tbody></table></div>
         <form id="mission-form" class="grid" hidden>
@@ -122,7 +133,11 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           <label>XP <input name="xp" type="number" min="0" max="1000" /></label>
           <label>เหรียญ (รวมทั้งแล็บ ≤ 300) <input name="coins" type="number" min="0" max="300" /></label>
           <label>นาที <input name="minutes" type="number" min="1" /></label>
-          <label>สถานะ <select name="status"><option>draft</option><option>published</option></select></label>
+          <div class="wide wf-box" id="wf-box">
+            <span class="lbl">สถานะเนื้อหา: <b id="wf-state">ร่าง</b> <span class="hint" id="wf-meta"></span></span>
+            <div class="actions" id="wf-actions"></div>
+            <p class="hint">ลำดับ: ร่าง → รอตรวจ → อนุมัติแล้ว → เผยแพร่ · แก้เนื้อหาหลังส่งตรวจ/อนุมัติจะกลับเป็นร่างเพื่อตรวจใหม่ · เผยแพร่แล้วแก้ไขต้องยืนยันเขียนทับ · อนุมัติ/เผยแพร่ต้องมีคำถามที่ใช้งานอยู่ ≥ 5 ข้อ (โหมดอ่านจบยกเว้น)</p>
+          </div>
           <label class="wide">สรุป <input name="summary" /></label>
           <div class="wide md-field">
             <span class="lbl">เนื้อหา (Markdown — HTML ดิบถูกตัดทิ้งเพื่อความปลอดภัย ใช้ปุ่มด้านล่างจัดรูปแบบแทน)</span>
@@ -245,7 +260,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           else input.value = v === null || v === undefined ? '' : String(v);
           if (input.tagName === 'TEXTAREA') input.dispatchEvent(new Event('input'));
         }
-        if (form === missionForm) form.dispatchEvent(new Event('qs-refresh'));
+        if (form === missionForm) { renderWorkflow(row); form.dispatchEvent(new Event('qs-refresh')); }
       }
       function read(form: HTMLFormElement): Row {
         const out: Row = {};
@@ -255,14 +270,82 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         }
         return out;
       }
-      async function api(method: string, body?: Row, query = '') {
+      async function api(method: string, body?: Row, query = '', confirmed = false): Promise<any> {
         const res = await fetch('/api/admin/courses' + query, {
           method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined,
         });
         if (res.status === 401) { location.href = 'https://auth.bs4u-tech.com/login?redirect=' + encodeURIComponent(location.href); throw new Error('401'); }
-        if (!res.ok) { const d = await res.json().catch(() => null); alert(d?.error || 'ทำรายการไม่สำเร็จ'); throw new Error(String(res.status)); }
+        if (!res.ok) {
+          const d = await res.json().catch(() => null);
+          // เนื้อหาที่เผยแพร่แล้ว: ถามยืนยันเขียนทับ แล้วส่งซ้ำพร้อม confirm_overwrite
+          if (res.status === 409 && d?.needs_confirm && !confirmed && confirm(d.error)) {
+            return body ? api(method, { ...body, confirm_overwrite: true }, query, true) : api(method, undefined, query + (query ? '&' : '?') + 'confirm_overwrite=1', true);
+          }
+          alert(d?.error || 'ทำรายการไม่สำเร็จ'); throw new Error(String(res.status));
+        }
         return res.status === 204 ? null : res.json();
       }
+
+      // ----- workflow ตรวจ/อนุมัติ -----
+      const STATE_LABEL: Record<string, string> = { draft: 'ร่าง', in_review: 'รอตรวจ', approved: 'อนุมัติแล้ว', published: 'เผยแพร่แล้ว' };
+      function renderWorkflow(row: Row) {
+        const id = Number(row.id) || 0;
+        const state = id ? String(row.status || 'draft') : 'draft';
+        $('#wf-state').textContent = id ? (STATE_LABEL[state] ?? state) : 'ร่าง (ยังไม่บันทึก)';
+        const bits: string[] = [];
+        if (row.updated_by) bits.push(`แก้ล่าสุดโดย ${row.updated_by}`);
+        if (row.reviewed_by && state !== 'draft') bits.push(`ส่งตรวจโดย ${row.reviewed_by}`);
+        if (row.approved_by) bits.push(`อนุมัติโดย ${row.approved_by} (${row.approved_at ?? ''})`);
+        if (row.review_note) bits.push(`หมายเหตุ: ${row.review_note}`);
+        $('#wf-meta').textContent = bits.length ? '· ' + bits.join(' · ') : '';
+        const box = $('#wf-actions'); box.replaceChildren();
+        if (!id) return;
+        const go = (to: string, label: string, cls = '', ask = '') => {
+          const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls;
+          b.onclick = async () => {
+            let note = '';
+            if (ask) { note = prompt(ask) ?? ''; if (!note.trim()) return; }
+            await api('POST', { entity: 'mission_status', id, to, note });
+            await load();
+            fill(missionForm, data.missions.find((m) => m.id === id) ?? {});
+          };
+          box.append(b);
+        };
+        if (state === 'draft') go('in_review', 'ส่งตรวจ');
+        if (state === 'in_review') { go('approved', 'อนุมัติ'); go('draft', 'ส่งกลับให้แก้', 'danger', 'เหตุผลที่ส่งกลับให้แก้ไข (ผู้แก้จะเห็นข้อความนี้)'); }
+        if (state === 'approved') { go('published', 'เผยแพร่'); go('draft', 'ถอนกลับเป็นร่าง'); }
+        if (state === 'published') go('draft', 'ถอนการเผยแพร่ (กลับเป็นร่าง)', 'danger');
+      }
+
+      // ----- นำเข้า / ส่งออก JSON -----
+      let importData: unknown = null;
+      const impReport = () => $('#imp-report');
+      function showReport(r: Row) {
+        const lines: string[] = [];
+        if (r.errors?.length) lines.push('ไม่ผ่านการตรวจ:', ...r.errors.map((e: string) => '  ✗ ' + e));
+        if (r.totals) lines.push(`ด่าน ${r.totals.levels} · ภารกิจสร้างใหม่ ${r.totals.missions_create} / อัปเดต ${r.totals.missions_update} · โจทย์สร้างใหม่ ${r.totals.questions_create} / อัปเดต ${r.totals.questions_update} · เหรียญรวมของแล็บ ${r.totals.coins_total}/300`);
+        if (r.warnings?.length) lines.push('ข้อควรระวัง:', ...r.warnings.map((w: string) => '  ! ' + w));
+        if (r.needs_confirm) lines.push('⚠ ไฟล์นี้จะเขียนทับภารกิจที่เผยแพร่อยู่ (ระบบจะถามยืนยันอีกครั้งตอนนำเข้า)');
+        if (r.ok) lines.push('✓ ผ่านการตรวจ — ภารกิจที่นำเข้าทั้งหมดจะเป็น "ร่าง"');
+        impReport().textContent = lines.join('\n'); impReport().hidden = false;
+        $('#imp-apply').hidden = !r.ok;
+      }
+      async function importCall(dry: boolean, confirmed = false): Promise<void> {
+        const res = await fetch('/api/admin/courses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity: 'import', data: importData, dry_run: dry, confirm_overwrite: confirmed }) });
+        if (res.status === 401) { location.href = 'https://auth.bs4u-tech.com/login?redirect=' + encodeURIComponent(location.href); return; }
+        const r = await res.json().catch(() => ({}));
+        if (res.status === 409 && r.needs_confirm && r.error && !confirmed) { showReport(r); if (confirm(r.error)) return importCall(dry, true); return; }
+        showReport(r);
+        if (!dry && res.status === 201) { importData = null; $('#imp-apply').hidden = true; alert('นำเข้าแล้ว — ภารกิจที่นำเข้าเป็น "ร่าง" ส่งตรวจ/อนุมัติก่อนเผยแพร่'); await load(); }
+      }
+      $('#imp-file').addEventListener('change', async (e) => {
+        const f = (e.target as HTMLInputElement).files?.[0]; importData = null; $('#imp-apply').hidden = true; impReport().hidden = true;
+        if (!f) return;
+        if (f.size > 8_000_000) { alert('ไฟล์ใหญ่เกิน 8 MB'); return; }
+        try { importData = JSON.parse(await f.text()); } catch { alert('ไฟล์ไม่ใช่ JSON ที่อ่านได้'); }
+      });
+      $('#imp-check').addEventListener('click', () => { if (!importData) { alert('เลือกไฟล์ JSON ก่อน'); return; } importCall(true); });
+      $('#imp-apply').addEventListener('click', () => { if (importData && confirm('นำเข้าไฟล์นี้? (ภารกิจที่นำเข้าเป็นร่าง ต้องตรวจ/อนุมัติก่อนเผยแพร่)')) importCall(false); });
 
       async function load() {
         data = await api('GET');
@@ -309,6 +392,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         lsel.replaceChildren(...levels.map((l) => { const o = el('option', `${l.order_index}. ${l.title}`) as HTMLOptionElement; o.value = String(l.id); return o; }));
         const stats = new Map(data.stats.map((s) => [s.mission_id, s]));
         const archive = new Map(data.archive.map((s) => [s.mission_id, s]));
+        ($('#export-link') as HTMLAnchorElement).href = courseId ? `/api/admin/courses?export=${courseId}` : '#';
         const gaps = data.gaps.filter((g) => data.missions.some((m) => m.id === g.mission_id && m.course_id === courseId));
         const gapBox = $('#gaps');
         gapBox.hidden = !gaps.length;
@@ -320,7 +404,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
           const st = stats.get(m.id);
           const ar = archive.get(m.id);
           const avg = st && st.learners ? (st.attempts / st.learners).toFixed(1) : '—';
-          for (const v of [lv ? lv.order_index : '?', m.order_index, m.title, m.xp, m.coins, plan.has(m.id) ? plan.get(m.id) : '', m.status, st ? `${st.learners}/${st.testers ?? 0}` : '0/0', st ? st.passed : 0, avg, ar ? `${ar.learners} คน · ผ่าน ${ar.passed} · ตอบ ${ar.attempts}` : '']) tr.append(el('td', String(v)));
+          for (const v of [lv ? lv.order_index : '?', m.order_index, m.title, m.xp, m.coins, plan.has(m.id) ? plan.get(m.id) : '', STATE_LABEL[m.status] ?? m.status, st ? `${st.learners}/${st.testers ?? 0}` : '0/0', st ? st.passed : 0, avg, ar ? `${ar.learners} คน · ผ่าน ${ar.passed} · ตอบ ${ar.attempts}` : '']) tr.append(el('td', String(v)));
           const td = el('td'); const b = el('button', 'แก้ไข') as HTMLButtonElement; b.type = 'button';
           b.onclick = () => { fill(missionForm, m); missionForm.hidden = false; missionForm.scrollIntoView({ behavior: 'smooth' }); };
           td.append(b); tr.append(td);
@@ -686,7 +770,7 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
         if (!mid) { box.append(el('p', 'บันทึกภารกิจเป็น draft ก่อน แล้วจึงเพิ่มคำถามในคลังได้')); return; }
         const qs = data.questions.filter((q) => q.mission_id === mid);
         const active = qs.filter((q) => q.is_active).length;
-        const status = (missionForm.elements.namedItem('status') as HTMLSelectElement).value;
+        const status = String(data.missions.find((m) => m.id === mid)?.status ?? 'draft');
         const sum = el('p', `ในคลัง ${qs.length} ข้อ · ใช้งานอยู่ ${active} ข้อ · ต้องมีอย่างน้อย ${data.min_questions} ข้อก่อนเผยแพร่${active < data.min_questions ? ' — ยังไม่ครบ' + (status === 'published' ? ' (ภารกิจนี้เผยแพร่อยู่: เพิ่มได้ ลดไม่ได้)' : '') : ''}`);
         sum.className = active < data.min_questions ? 'ed-warn' : 'hint';
         box.append(sum, el('p', 'ระบบสุ่ม 1 ข้อจากโจทย์ที่ใช้งานอยู่ให้ผู้เรียนแต่ละคน ข้อใหม่ไม่ซ้ำข้อที่เคยได้จนกว่าจะครบคลัง ตัวเลือกสลับลำดับทุกครั้ง · แก้ข้อความโจทย์ได้โดยประวัติการสุ่มไม่หลุด'));
@@ -791,6 +875,12 @@ if (!isCmsAdmin(user)) return Astro.redirect('https://www.bs4u-tech.com');
       .panel h1, .panel h2 { margin: 0 0 .75rem; font-size: 1.2rem; }
       .eyebrow { font-family: var(--font-data); font-size: .8rem; letter-spacing: .15em; color: var(--text-secondary); }
       .hint { font-size: .85rem; color: var(--text-secondary); }
+      .wf-box { padding: .75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-alt); }
+      .wf-box .actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0; }
+      .ie-panel { margin: .75rem 0; padding: .5rem 1rem; border: 1px dashed var(--border); border-radius: var(--radius-md); }
+      .ie-panel summary { cursor: pointer; font-weight: 600; }
+      .ie-panel pre { white-space: pre-wrap; max-height: 16rem; overflow: auto; background: var(--surface-alt); padding: .75rem; border-radius: var(--radius-sm); }
+      .btn-link { display: inline-block; padding: .35rem .75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--white); }
       .row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
       .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem 1rem; margin-top: 1rem; }
       .grid label { display: flex; flex-direction: column; font-size: .85rem; color: var(--text-secondary); gap: .2rem; }

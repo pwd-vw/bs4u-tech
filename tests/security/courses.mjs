@@ -213,15 +213,29 @@ const addQ = (mission_id, i = 0, extra = {}) => post({ entity: 'question', missi
 const withQs = async (body, specs) => {
   const id = (await (await post({ ...body, status: 'draft' })).json()).id;
   for (const [i, spec] of specs.entries()) await post({ entity: 'question', mission_id: id, ...spec, question: spec.question ?? `โจทย์ ${i}` });
-  return { id, publish: () => post({ ...body, id, status: 'published' }) };
+  // เผยแพร่ผ่าน workflow: draft → in_review → approved → published (หยุดที่ขั้นแรกที่ถูกปฏิเสธ แล้วคืน response นั้น)
+  const publish = async () => {
+    const order = ['draft', 'in_review', 'approved', 'published'];
+    let r = new Response('{}', { status: 200 });
+    for (const to of order.slice(1)) {
+      if (order.indexOf(rows(`SELECT status FROM lms_missions WHERE id = ${id}`)[0].status) >= order.indexOf(to)) continue;
+      r = await post({ entity: 'mission_status', id, to });
+      if (r.status !== 200) return r;
+    }
+    return r;
+  };
+  return { id, publish };
 };
 const fiveValue = Array.from({ length: 5 }, (_, i) => ({ type: 'value', question: `โจทย์ ${i}`, accept: ['1'] }));
 check('admin question: โจทย์ผิดรูปแบบ (ตัวเลือก 1 ข้อ) → 400', (await post({ entity: 'question', mission_id: 1, type: 'choice', question: 'q', options: ['a'], answer: 0 })).status === 400);
 check('admin: kit_json ผิดรูปแบบ → 400', (await post({ ...base, kit_json: '[{"name":"x","slug":"javascript:alert(1)"}]' })).status === 400);
 r = await post({ ...base, status: 'published' });
-check('admin: เผยแพร่ภารกิจใหม่ที่ยังไม่มีโจทย์ → 409 (ต้องมี ≥ 5 ข้อ)', r.status === 409 && (await r.json()).error.includes('5'));
+check('admin: สร้างภารกิจใหม่พร้อม status=published ตรง ๆ ไม่ได้ (400 — ต้องผ่าน workflow)', r.status === 400);
+const empty = await withQs({ ...base, slug: 'empty-q', order_index: 7 }, []);
+r = await empty.publish();
+check('admin: ภารกิจที่ยังไม่มีโจทย์ ส่งตรวจได้แต่อนุมัติไม่ได้ (409 ต้อง ≥ 5 ข้อ)', r.status === 409 && (await r.json()).error.includes('5') && rows(`SELECT status FROM lms_missions WHERE id = ${empty.id}`)[0].status === 'in_review');
 const xm = await withQs(base, fiveValue.slice(0, 4));
-check('admin: มีโจทย์ที่ใช้งานอยู่ 4 ข้อ ยังเผยแพร่ไม่ได้ (409)', (await xm.publish()).status === 409);
+check('admin: มีโจทย์ที่ใช้งานอยู่ 4 ข้อ ยังอนุมัติ/เผยแพร่ไม่ได้ (409)', (await xm.publish()).status === 409);
 check('admin question: โจทย์ซ้ำในภารกิจเดียว → 409', (await post({ entity: 'question', mission_id: xm.id, ...fiveValue[0] })).status === 409);
 check('admin question: ผู้เรียนทั่วไปเพิ่มโจทย์ไม่ได้ (401)', (await fetch(B + '/api/admin/courses', { method: 'POST', headers: H(learner), body: JSON.stringify({ entity: 'question', mission_id: xm.id, ...fiveValue[4] }) })).status === 401);
 r = await addQ(xm.id, 4, { question: 'โจทย์ 4', explanation: 'SECRET-EXPLANATION', difficulty: 'hard', learning_objective: 'OBJ-SECRET' });
@@ -231,10 +245,64 @@ r = await xm.publish();
 check('admin: ครบ 5 ข้อ เผยแพร่ภารกิจได้ (200)', r.status === 200 || r.status === 201);
 check('admin question: เผยแพร่แล้วปิดใช้งานข้อ → เหลือ 4 ไม่ได้ (409)', (await post({ entity: 'question', id: q5, mission_id: xm.id, type: 'value', question: 'โจทย์ 4', accept: ['5'], is_active: false })).status === 409);
 check('admin question: เผยแพร่แล้วลบข้อ → เหลือ 4 ไม่ได้ (409)', (await fetch(B + `/api/admin/courses?entity=question&id=${q5}`, { method: 'DELETE', headers: H(admin) })).status === 409);
-check('admin question: เผยแพร่แล้วแก้ข้อความโจทย์ได้ (id คงเดิม)', (await post({ entity: 'question', id: q5, mission_id: xm.id, type: 'value', question: 'โจทย์ 4 (แก้)', accept: ['SENTINEL-ACCEPT-5'], explanation: 'SECRET-EXPLANATION', difficulty: 'hard', learning_objective: 'OBJ-SECRET' })).status === 200);
+const editQ = { entity: 'question', id: q5, mission_id: xm.id, type: 'value', question: 'โจทย์ 4 (แก้)', accept: ['SENTINEL-ACCEPT-5'], explanation: 'SECRET-EXPLANATION', difficulty: 'hard', learning_objective: 'OBJ-SECRET' };
+r = await post(editQ);
+check('admin question: เผยแพร่แล้วแก้โจทย์ต้องยืนยันเขียนทับ (409 needs_confirm)', r.status === 409 && (await r.json()).needs_confirm === true);
+check('admin question: ยืนยันเขียนทับแล้วแก้ข้อความโจทย์ได้ (id คงเดิม)', (await post({ ...editQ, confirm_overwrite: true })).status === 200);
 const adminData = await (await fetch(B + '/api/admin/courses', { headers: H(admin) })).json();
 check('admin GET: มี questions (พร้อมเฉลย) และ min_questions = 5', adminData.min_questions === 5 && adminData.questions.some((q) => q.id === q5 && q.explanation === 'SECRET-EXPLANATION' && q.difficulty === 'hard'));
 check('admin GET: gaps รายงานภารกิจที่เผยแพร่แล้วแต่ <5 ข้อ (ภารกิจเก่าของหลักสูตร 1)', adminData.gaps.length > 0 && adminData.gaps.every((g) => g.active < 5) && !adminData.gaps.some((g) => g.mission_id === xm.id));
+
+// ----- workflow ตรวจ/อนุมัติ + ยืนยันเขียนทับ + นำเข้า/ส่งออก (ขั้น D) -----
+const { status: _drop, ...baseNoStatus } = base;
+const wf = (id, to, note) => post({ entity: 'mission_status', id, to, note });
+check('workflow: ผู้เรียนทั่วไปเปลี่ยนสถานะไม่ได้ (401)', (await fetch(B + '/api/admin/courses', { method: 'POST', headers: H(learner), body: JSON.stringify({ entity: 'mission_status', id: xm.id, to: 'draft' }) })).status === 401);
+check('workflow: เผยแพร่แล้วข้ามไป in_review ไม่ได้ (409)', (await wf(xm.id, 'in_review')).status === 409);
+check('workflow: to ไม่ถูกต้อง → 409/400', [400, 409].includes((await wf(xm.id, 'nonsense')).status));
+const wfm = await withQs({ ...base, slug: 'wf-test', order_index: 8 }, fiveValue);
+check('workflow: draft → in_review (200)', (await wf(wfm.id, 'in_review')).status === 200);
+check('workflow: ปฏิเสธโดยไม่ระบุเหตุผล → 409', (await wf(wfm.id, 'draft')).status === 409);
+check('workflow: ปฏิเสธพร้อมเหตุผล → draft และเก็บเหตุผล', (await wf(wfm.id, 'draft', 'โจทย์ข้อ 2 กำกวม')).status === 200 && rows(`SELECT status, review_note FROM lms_missions WHERE id = ${wfm.id}`)[0].review_note === 'โจทย์ข้อ 2 กำกวม');
+await wf(wfm.id, 'in_review'); await wf(wfm.id, 'approved');
+check('workflow: แก้ภารกิจที่อนุมัติแล้ว → กลับเป็น draft (ต้องตรวจใหม่)', (await post({ ...baseNoStatus, id: wfm.id, slug: 'wf-test', order_index: 8, title: 'แก้หลังอนุมัติ' })).status === 200 && rows(`SELECT status, approved_by FROM lms_missions WHERE id = ${wfm.id}`)[0].status === 'draft');
+check('workflow: บันทึกฟอร์มพร้อมส่ง status อื่นที่ไม่ใช่สถานะปัจจุบัน → 400', (await post({ ...base, id: wfm.id, slug: 'wf-test', order_index: 8, status: 'published' })).status === 400);
+await xm.publish();
+r = await post({ ...baseNoStatus, id: xm.id, summary: 'สรุปที่แก้' });
+check('เผยแพร่แล้วแก้เนื้อหาภารกิจต้องยืนยันเขียนทับ (409 needs_confirm) และยังไม่เปลี่ยน', r.status === 409 && (await r.json()).needs_confirm === true && rows(`SELECT summary FROM lms_missions WHERE id = ${xm.id}`)[0].summary !== 'สรุปที่แก้');
+check('ยืนยันเขียนทับแล้วแก้ได้ และยังเผยแพร่อยู่', (await post({ ...baseNoStatus, id: xm.id, summary: 'สรุปที่แก้', confirm_overwrite: true })).status === 200 && rows(`SELECT status FROM lms_missions WHERE id = ${xm.id}`)[0].status === 'published');
+const logRows = rows(`SELECT action, from_status, to_status, actor FROM lms_content_log WHERE mission_id = ${wfm.id} ORDER BY id`);
+check('workflow: log บันทึกครบ (ผู้ทำ, from/to) ไม่ซ้ำ', logRows.length === 5 && logRows.every((l) => l.actor === 'a@example.invalid') && logRows.at(-1).action === 'demote', JSON.stringify(logRows));
+check('admin GET: log สำหรับแอดมิน', (await (await fetch(B + '/api/admin/courses', { headers: H(admin) })).json()).log.some((l) => l.mission_id === wfm.id));
+// ส่งออก
+check('export: ผู้เรียนทั่วไป 401', (await fetch(B + '/api/admin/courses?export=1', { headers: H(learner) })).status === 401);
+check('export: ไม่พบหลักสูตร 404', (await fetch(B + '/api/admin/courses?export=99999', { headers: H(admin) })).status === 404);
+r = await fetch(B + '/api/admin/courses?export=1', { headers: H(admin) });
+const exported = await r.json();
+check('export: ไฟล์ JSON มี format/version และโจทย์พร้อมเฉลยเฉพาะแอดมิน', r.status === 200 && exported.format === 'bs4u-lms-content' && exported.version === 1 && exported.levels.length >= 2 && exported.levels[0].missions[0].questions.length >= 1 && (r.headers.get('content-disposition') ?? '').includes('attachment'));
+// นำเข้า (ใช้หลักสูตรสมมติ imp-course — ไม่แตะหลักสูตรจริงที่เทสต์อื่นใช้ต่อ)
+const impDoc = () => ({ format: 'bs4u-lms-content', version: 1, course: { slug: 'imp-course', title: 'นำเข้า', board: 'Test', completion_coins: 10, completion_xp: 50 },
+  levels: [{ order_index: 1, title: 'ด่าน 1', is_free: true, missions: [{ order_index: 1, slug: 'imp-a', title: 'IA', body_md: 'IA body', xp: 5, coins: 10,
+    questions: fiveValue.map((q) => ({ ...q, difficulty: 'easy' })) }] }] });
+const importPost = (data, extra = {}) => post({ entity: 'import', data, ...extra });
+r = await importPost(impDoc(), { dry_run: true });
+let rep = await r.json();
+check('import: dry-run รายงานผล ไม่เขียนข้อมูล (ไม่สร้างหลักสูตร)', r.status === 200 && rep.ok === true && rep.dry_run === true && rep.totals.missions_create === 1 && rep.totals.questions_create === 5 && rows(`SELECT COUNT(*) n FROM lms_courses WHERE slug = 'imp-course'`)[0].n === 0);
+check('import: ไฟล์ผิดรูปแบบ → 400 พร้อมรายการ error และไม่เขียน', await (async () => { const bad = impDoc(); bad.levels[0].missions[0].slug = 'Bad Slug'; const x = await importPost(bad); const j = await x.json(); return x.status === 400 && j.errors.length > 0 && rows(`SELECT COUNT(*) n FROM lms_courses WHERE slug = 'imp-course'`)[0].n === 0; })());
+check('import: ผู้เรียนทั่วไป 401', (await fetch(B + '/api/admin/courses', { method: 'POST', headers: H(learner), body: JSON.stringify({ entity: 'import', data: impDoc() }) })).status === 401);
+r = await importPost(impDoc());
+check('import: สร้างหลักสูตรใหม่ (draft) พร้อมภารกิจ draft และโจทย์ 5 ข้อ (201)', r.status === 201 && rows(`SELECT status FROM lms_courses WHERE slug = 'imp-course'`)[0].status === 'draft' && rows(`SELECT m.status, (SELECT COUNT(*) FROM lms_check_questions q WHERE q.mission_id = m.id) n FROM lms_missions m WHERE m.slug = 'imp-a'`).every((x) => x.status === 'draft' && x.n === 5));
+const impId = rows(`SELECT id FROM lms_missions WHERE slug = 'imp-a'`)[0].id;
+const impWf = async (to) => (await post({ entity: 'mission_status', id: impId, to })).status;
+check('import: ภารกิจที่นำเข้าต้องผ่าน workflow ก่อนเผยแพร่ (ข้าม draft→published ไม่ได้)', (await impWf('published')) === 409);
+await impWf('in_review'); await impWf('approved');
+check('import: ผ่าน workflow แล้วเผยแพร่ได้', (await impWf('published')) === 200);
+const changed = impDoc(); changed.levels[0].missions[0].title = 'IA แก้ไข';
+r = await importPost(changed);
+check('import: ไฟล์ที่ทับภารกิจที่เผยแพร่อยู่ ต้อง confirm (409 needs_confirm) และยังไม่เขียน', r.status === 409 && (await r.json()).needs_confirm === true && rows(`SELECT title, status FROM lms_missions WHERE id = ${impId}`)[0].title === 'IA' && rows(`SELECT status FROM lms_missions WHERE id = ${impId}`)[0].status === 'published');
+r = await importPost(changed, { confirm_overwrite: true });
+check('import: ยืนยันแล้วเขียนทับได้ (201) ภารกิจกลับเป็น draft โจทย์ไม่ซ้ำ (จับคู่ด้วยข้อความ)', r.status === 201 && rows(`SELECT title, status FROM lms_missions WHERE id = ${impId}`)[0].title === 'IA แก้ไข' && rows(`SELECT status FROM lms_missions WHERE id = ${impId}`)[0].status === 'draft' && rows(`SELECT COUNT(*) n FROM lms_check_questions WHERE mission_id = ${impId}`)[0].n === 5);
+check('import: บันทึก log การนำเข้า', rows(`SELECT COUNT(*) n FROM lms_content_log WHERE mission_id = ${impId} AND action = 'import'`)[0].n === 2);
+check('import: ส่งออกแล้วนำเข้ากลับ (ไฟล์จาก export) ผ่านการตรวจ', await (async () => { const ex = await (await fetch(B + `/api/admin/courses?export=${rows(`SELECT id FROM lms_courses WHERE slug = 'imp-course'`)[0].id}`, { headers: H(admin) })).json(); const x = await importPost(ex, { dry_run: true }); const j = await x.json(); return x.status === 200 && j.ok && j.totals.missions_update === 1 && j.totals.questions_update === 5; })());
 t = await (await get(`${C}xss-test/`, learner)).text();
 const answerLeaks = ['SECRET-EXPLANATION', 'OBJ-SECRET', 'SENTINEL-ACCEPT-5', 'spec_json'].filter((x) => t.includes(x));
 check('หน้าภารกิจ: ไม่มีเฉลย/คำอธิบายเฉลย/เป้าหมายการเรียนรู้ หลุดไปหน้าเว็บ', answerLeaks.length === 0, answerLeaks.join(','));
@@ -253,7 +321,7 @@ check('admin grant: ผู้ได้รับสิทธิ์เห็นร
 check('admin grant: GET แสดงรายการสิทธิ์', (await (await fetch(B + '/api/admin/courses', { headers: H(admin) })).json()).grants.some((g) => g.email === 'l2@example.invalid' && g.created_by === 'a@example.invalid'));
 check('admin grant: ยกเลิกสิทธิ์ (204) แล้วกลับเป็นรางวัลมาตรฐาน', (await fetch(B + '/api/admin/courses?entity=grant&id=1&email=l2%40example.invalid', { method: 'DELETE', headers: H(admin) })).status === 204 && (await (await get(`${C}${m6.slug}/`, learner2)).text()).includes('+10 XP'));
 // งบเหรียญ 300 + สูตรอัตโนมัติ
-sql(`DELETE FROM lms_missions WHERE id = 900`);
+sql(`DELETE FROM lms_missions WHERE id IN (900, ${empty.id}, ${wfm.id})`);
 check('admin: เหรียญภารกิจทำให้เกินงบ 300 → 400', (await post({ entity: 'mission', id: 1, level_id: 1, order_index: 1, slug: 'meet-pico-2', title: 'x', body_md: 'x', status: 'published', coins: 10 })).status === 400);
 check('admin: โบนัสจบทำให้เกินงบ 300 → 400', (await post({ entity: 'course', id: 1, slug: 'raspberry-pi-pico-2', title: 'Pico', board: 'Pico', status: 'published', completion_coins: 46 })).status === 400);
 r = await post({ entity: 'coin_plan', course_id: 1 });

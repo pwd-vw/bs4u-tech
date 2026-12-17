@@ -2,68 +2,32 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { getSessionUser, isCmsAdmin, unauthorized, json, jsonError, d1ErrorResponse } from '../../../lib/adminAuth';
 import { renderArticle } from '../../../lib/content';
+import { changeMissionStatus, exportCourse, guardContentEdit, int, optStr, planImport, productList, SLUG, str, validateMission, type Body } from '../../../lib/lmsContent';
 import { archiveExperimentProgress, buildQuestion, checkpointGaps, COURSE_COIN_BUDGET, DIFFICULTIES, MAX_QUESTIONS_PER_MISSION, MIN_ACTIVE_QUESTIONS, planCoins, publishBlocker, reductionBlocker, type QuestionRow } from '../../../lib/courses';
 
 export const prerender = false;
 
 // แอดมินหลักสูตร (LMS) — GET ทั้งหมด · POST {entity: course|level|mission|grant|tester|coin_plan, ...} สร้าง/แก้
 // DELETE ?entity=&id= (grant/tester: id=course_id&email=) · งบเหรียญต่อหลักสูตร (ภารกิจทั้งหมด + โบนัสจบ) ≤ COURSE_COIN_BUDGET
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const COURSE_STATUS = ['draft', 'experiment', 'coming_soon', 'published'];
-const MISSION_STATUS = ['draft', 'published'];
-type Body = Record<string, unknown>;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const requireCmsAdmin = async (request: Request) => {
   const u = await getSessionUser(request, env);
   return u && isCmsAdmin(u) ? u : null;
 };
 
-const str = (b: Body, k: string) => (typeof b[k] === 'string' ? (b[k] as string).trim() : '');
-const optStr = (b: Body, k: string) => str(b, k) || null;
-const int = (b: Body, k: string, min: number, max: number, def?: number): number | null => {
-  const v = b[k] === undefined || b[k] === '' || b[k] === null ? def : Number(b[k]);
-  return v !== undefined && Number.isInteger(v) && v >= min && v <= max ? v : null;
-};
-/** [{label, url https}] สูงสุด 6 ลิงก์ */
-function linkList(raw: unknown): string | null {
-  if (raw === undefined || raw === null || raw === '') return '[]';
-  let v: unknown;
-  try { v = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return null; }
-  if (!Array.isArray(v) || v.length > 6) return null;
-  const ok = v.every((l) => l && typeof l === 'object' && typeof l.label === 'string' && l.label.trim() && typeof l.url === 'string' && /^https:\/\/[^\s"'<>]+$/.test(l.url));
-  return ok ? JSON.stringify(v.map((l) => ({ label: l.label.trim().slice(0, 60), url: l.url }))) : null;
-}
-/** [{q, a}] สูงสุด 20 ข้อ (ใช้สร้าง FAQ + JSON-LD) */
-function faqList(raw: unknown): string | null | false {
-  if (raw === undefined || raw === null || raw === '') return null;
-  let v: unknown;
-  try { v = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return false; }
-  if (!Array.isArray(v) || v.length > 20 || !v.every((f) => f && typeof f.q === 'string' && typeof f.a === 'string')) return false;
-  return JSON.stringify(v);
-}
 const id = (b: Body) => (b.id === undefined || b.id === null || b.id === '' ? null : int(b, 'id', 1, 1e9));
-
-/** รายการสินค้า [{name, slug, sku?}] — ใช้ทั้ง products_json และ kit_json */
-function productList(raw: unknown): string | null {
-  if (raw === undefined || raw === null || raw === '') return '[]';
-  let v: unknown;
-  try {
-    v = typeof raw === 'string' ? JSON.parse(raw) : raw;
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(v) || v.length > 50) return null;
-  const ok = v.every(
-    (p) => p && typeof p === 'object' && typeof p.name === 'string' && p.name.trim() && typeof p.slug === 'string' && SLUG.test(p.slug) &&
-      (p.sku === undefined || typeof p.sku === 'string')
-  );
-  return ok ? JSON.stringify(v.map((p) => ({ ...(p.sku ? { sku: p.sku } : {}), name: p.name.trim(), slug: p.slug }))) : null;
-}
 
 export const GET: APIRoute = async ({ request }) => {
   if (!(await requireCmsAdmin(request))) return unauthorized();
   try {
-  const [c, l, m, p, g, t, a, q] = await env.DB.batch([
+  const exportId = new URL(request.url).searchParams.get('export');
+  if (exportId !== null) {
+    const doc = Number.isInteger(Number(exportId)) ? await exportCourse(env.DB, Number(exportId)) : null;
+    if (!doc) return jsonError('ไม่พบหลักสูตร', 404);
+    return new Response(JSON.stringify(doc, null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="lms-${(doc.course as { slug: string }).slug}.json"`, 'Cache-Control': 'no-store' } });
+  }
+  const [c, l, m, p, g, t, a, q, lg] = await env.DB.batch([
     env.DB.prepare(`SELECT * FROM lms_courses ORDER BY sort_order, id`),
     env.DB.prepare(`SELECT * FROM lms_levels ORDER BY course_id, order_index`),
     env.DB.prepare(`SELECT * FROM lms_missions ORDER BY course_id, level_id, order_index`),
@@ -72,9 +36,10 @@ export const GET: APIRoute = async ({ request }) => {
     env.DB.prepare(`SELECT * FROM lms_testers ORDER BY created_at DESC LIMIT 1000`),
     env.DB.prepare(`SELECT mission_id, COUNT(*) learners, SUM(status = 'passed') passed, SUM(attempts) attempts FROM lms_progress_archive GROUP BY mission_id`),
     env.DB.prepare(`SELECT * FROM lms_check_questions ORDER BY mission_id, position, rowid`),
+    env.DB.prepare(`SELECT * FROM lms_content_log ORDER BY id DESC LIMIT 200`),
   ]);
   // questions มีเฉลย — ส่งเฉพาะแอดมิน (ผ่าน requireCmsAdmin ด้านบน)
-  return json({ courses: c.results, levels: l.results, missions: m.results, stats: p.results, grants: g.results, testers: t.results, archive: a.results, questions: q.results, gaps: await checkpointGaps(env.DB), min_questions: MIN_ACTIVE_QUESTIONS, budget: COURSE_COIN_BUDGET });
+  return json({ courses: c.results, levels: l.results, missions: m.results, stats: p.results, grants: g.results, testers: t.results, archive: a.results, questions: q.results, log: lg.results, gaps: await checkpointGaps(env.DB), min_questions: MIN_ACTIVE_QUESTIONS, budget: COURSE_COIN_BUDGET });
   } catch (err) {
     return d1ErrorResponse(err);
   }
@@ -131,52 +96,53 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     if (b.entity === 'mission') {
-      const levelId = int(b, 'level_id', 1, 1e9), order = int(b, 'order_index', 1, 999);
-      const slug = str(b, 'slug'), title = str(b, 'title'), body = typeof b.body_md === 'string' ? b.body_md : '';
-      const status = str(b, 'status') || 'draft';
-      const xp = int(b, 'xp', 0, 1000, 10), coins = int(b, 'coins', 0, COURSE_COIN_BUDGET, 5), minutes = b.minutes === '' || b.minutes == null ? null : int(b, 'minutes', 1, 600);
-      const kit = productList(b.kit_json);
-      // โหมดจุดตรวจ: questions = คลังคำถามในตาราง lms_check_questions (จัดการผ่าน entity "question") · read = อ่านจบ (ข้อความปุ่มเก็บใน check_json)
-      const mode = str(b, 'check_mode') || 'questions';
-      const readPrompt = str(b, 'read_prompt').slice(0, 200) || 'อ่านบทนี้จบแล้ว';
-      // null = ไม่แตะ check_json เดิม (โหมดคลังคำถามไม่ใช้คอลัมน์นี้แล้ว)
-      const checkRaw = mode === 'read' ? JSON.stringify({ type: 'read', question: readPrompt }) : null;
-      if (!levelId || !order || !SLUG.test(slug) || !title || !body.trim()) return jsonError('ต้องมี level_id, order_index, slug (a-z 0-9 -), title และ body_md');
-      if (!MISSION_STATUS.includes(status)) return jsonError('status ต้องเป็น draft / published');
-      if (xp === null || coins === null || (b.minutes !== '' && b.minutes != null && minutes === null)) return jsonError(`ตัวเลขไม่ถูกต้อง (เหรียญต่อภารกิจ 0–${COURSE_COIN_BUDGET})`);
-      if (kit === null) return jsonError('kit_json ต้องเป็น [{"name":"…","slug":"…"}]');
-      if (mode !== 'questions' && mode !== 'read') return jsonError('check_mode ต้องเป็น questions / read');
-      const links = linkList(b.links_json);
-      if (links === null) return jsonError('ลิงก์ต้องเป็น [{"label":"…","url":"https://…"}] ไม่เกิน 6 รายการ');
-      const faq = faqList(b.faq_json);
-      if (faq === false) return jsonError('FAQ ต้องเป็น [{"q":"คำถาม","a":"คำตอบ"}]');
+      const levelId = int(b, 'level_id', 1, 1e9);
+      if (!levelId) return jsonError('ต้องมี level_id');
+      const val = validateMission(b);
+      if (!val.ok) return jsonError(val.error);
+      const v = val.v;
+      // สถานะเปลี่ยนผ่าน workflow (entity mission_status) เท่านั้น — บันทึกฟอร์มไม่เปลี่ยนสถานะ
+      const prev = rowId ? await db.prepare(`SELECT status FROM lms_missions WHERE id = ?`).bind(rowId).first<{ status: string }>() : null;
+      if (rowId && !prev) return jsonError('ไม่พบภารกิจ', 404);
+      const reqStatus = str(b, 'status');
+      if (reqStatus && reqStatus !== (prev?.status ?? 'draft')) return jsonError('เปลี่ยนสถานะผ่านปุ่ม workflow (entity mission_status) เท่านั้น — ภารกิจใหม่เริ่มเป็น draft');
       const level = await db.prepare(`SELECT course_id FROM lms_levels WHERE id = ?`).bind(levelId).first<{ course_id: number }>();
       if (!level) return jsonError('ไม่พบด่าน (level_id)');
-      // กฎเผยแพร่: ภารกิจแบบคลังคำถามต้องมีโจทย์ที่ใช้งานอยู่ ≥ MIN_ACTIVE_QUESTIONS ข้อ
-      // ใช้เมื่อเปลี่ยนเป็น published หรือเปลี่ยนโหมด — ภารกิจเก่าที่เผยแพร่อยู่แล้วแก้เนื้อหาอื่นได้ตามปกติ (รายงานช่องว่างอยู่ที่ gaps ใน GET)
-      if (status === 'published') {
-        const prevM = rowId ? await db.prepare(`SELECT status, check_mode, (SELECT COUNT(*) FROM lms_check_questions WHERE mission_id = lms_missions.id AND is_active = 1) active FROM lms_missions WHERE id = ?`).bind(rowId).first<{ status: string; check_mode: string; active: number }>() : null;
-        if (rowId && !prevM) return jsonError('ไม่พบภารกิจ', 404);
-        if (!prevM || prevM.status !== 'published' || prevM.check_mode !== mode) {
-          const blocker = publishBlocker(mode, prevM?.active ?? 0);
-          if (blocker) return jsonError(blocker, 409);
-        }
-      }
       const budget = await db
         .prepare(`SELECT (SELECT COALESCE(SUM(coins),0) FROM lms_missions WHERE course_id = ?1 AND id != ?2) others, (SELECT completion_coins FROM lms_courses WHERE id = ?1) completion`)
         .bind(level.course_id, rowId ?? 0)
         .first<{ others: number; completion: number }>();
-      const total = (budget?.others ?? 0) + (budget?.completion ?? 0) + coins;
+      const total = (budget?.others ?? 0) + (budget?.completion ?? 0) + v.coins;
       if (total > COURSE_COIN_BUDGET) return jsonError(`เหรียญรวมของหลักสูตรจะเป็น ${total} เกินงบ ${COURSE_COIN_BUDGET} — ลดเหรียญ หรือกด "คำนวณเหรียญอัตโนมัติ"`);
-      const vals = [level.course_id, levelId, order, slug, title, optStr(b, 'summary'), body, kit, checkRaw, mode, xp, coins, minutes, status,
-        optStr(b, 'seo_title'), optStr(b, 'seo_description'), faq, links, optStr(b, 'tags')];
+      const vals = [level.course_id, levelId, v.order_index, v.slug, v.title, v.summary, v.body_md, v.kit_json, v.check_json, v.check_mode, v.xp, v.coins, v.minutes,
+        v.seo_title, v.seo_description, v.faq_json, v.links_json, v.tags, admin.email];
       if (rowId) {
-        await db.prepare(`UPDATE lms_missions SET course_id=?, level_id=?, order_index=?, slug=?, title=?, summary=?, body_md=?, kit_json=?, check_json=COALESCE(?, check_json), check_mode=?, xp=?, coins=?, minutes=?, status=?, seo_title=?, seo_description=?, faq_json=?, links_json=?, tags=?, updated_at=datetime('now') WHERE id=?`).bind(...vals, rowId).run();
-        return json({ id: rowId });
+        // เผยแพร่แล้วต้องยืนยันเขียนทับ · รอตรวจ/อนุมัติแล้วแก้ → กลับเป็น draft
+        const g = await guardContentEdit(db, rowId, b.confirm_overwrite === true, admin.email);
+        if (!g.ok) return json({ error: g.error, needs_confirm: g.needs_confirm === true }, g.status);
+        await db.prepare(`UPDATE lms_missions SET course_id=?, level_id=?, order_index=?, slug=?, title=?, summary=?, body_md=?, kit_json=?, check_json=COALESCE(?, check_json), check_mode=?, xp=?, coins=?, minutes=?, seo_title=?, seo_description=?, faq_json=?, links_json=?, tags=?, updated_by=?, updated_at=datetime('now') WHERE id=?`).bind(...vals, rowId).run();
+        return json({ id: rowId, demoted: g.demoted });
       }
-      const r = await db.prepare(`INSERT INTO lms_missions (course_id, level_id, order_index, slug, title, summary, body_md, kit_json, check_json, check_mode, xp, coins, minutes, status, seo_title, seo_description, faq_json, links_json, tags) VALUES (?,?,?,?,?,?,?,?,COALESCE(?, '{"type":"questions"}'),?,?,?,?,?,?,?,?,?,?)`).bind(...vals).run();
+      const r = await db.prepare(`INSERT INTO lms_missions (course_id, level_id, order_index, slug, title, summary, body_md, kit_json, check_json, check_mode, xp, coins, minutes, seo_title, seo_description, faq_json, links_json, tags, updated_by, status) VALUES (?,?,?,?,?,?,?,?,COALESCE(?, '{"type":"questions"}'),?,?,?,?,?,?,?,?,?,?, 'draft')`).bind(...vals).run();
       return json({ id: r.meta.last_row_id }, 201);
     }
+
+    // workflow สถานะภารกิจ: draft → in_review → approved → published (ปฏิเสธ/ถอนกลับเป็น draft ได้) — บันทึก log ทุกครั้ง
+    if (b.entity === 'mission_status') {
+      if (!rowId) return jsonError('ต้องมี id ของภารกิจ');
+      const r = await changeMissionStatus(db, rowId, b.to, admin.email, str(b, 'note'));
+      return r.ok ? json({ id: rowId, from: r.from, to: r.to }) : jsonError(r.error, r.status);
+    }
+
+    // นำเข้าเนื้อหาจากไฟล์ JSON — ตรวจทั้งไฟล์ก่อน (dry_run: true ดูรายงานอย่างเดียว) · บันทึกแบบ batch เดียว · ทุกภารกิจเป็น draft
+    if (b.entity === 'import') {
+      const { report, statements } = await planImport(db, b.data, admin.email);
+      if (b.dry_run === true || !report.ok) return json({ dry_run: b.dry_run === true, ...report }, report.ok ? 200 : 400);
+      if (report.needs_confirm && b.confirm_overwrite !== true) return json({ dry_run: false, ...report, error: 'ไฟล์นี้จะเขียนทับภารกิจที่เผยแพร่อยู่ — ยืนยันเขียนทับ (confirm_overwrite) แล้วลองอีกครั้ง' }, 409);
+      await db.batch(statements);
+      return json({ dry_run: false, ...report }, 201);
+    }
+
     // โจทย์เช็กพอยต์ 1 ข้อ — แก้ทีละข้อ (สร้าง/แก้/เปิด-ปิดใช้งาน) · เผยแพร่แล้วห้ามลดจำนวนที่ใช้งานอยู่ให้ต่ำกว่าขั้นต่ำ
     if (b.entity === 'question') {
       const missionId = int(b, 'mission_id', 1, 1e9);
@@ -201,6 +167,9 @@ export const POST: APIRoute = async ({ request }) => {
       if (blocked) return jsonError(blocked, 409);
       const dup = await db.prepare(`SELECT 1 ok FROM lms_check_questions WHERE mission_id = ? AND question = ? AND id != ?`).bind(missionId, built.question, qid ?? '').first();
       if (dup) return jsonError('มีโจทย์ข้อความนี้ในคลังแล้ว', 409);
+      // ภารกิจที่เผยแพร่อยู่ต้องยืนยันเขียนทับ · รอตรวจ/อนุมัติแล้วแก้ → กลับเป็น draft
+      const guard = await guardContentEdit(db, missionId, b.confirm_overwrite === true, admin.email);
+      if (!guard.ok) return json({ error: guard.error, needs_confirm: guard.needs_confirm === true }, guard.status);
       if (qid) {
         await db.prepare(`UPDATE lms_check_questions SET type=?, question=?, spec_json=?, explanation=?, difficulty=?, learning_objective=?, is_active=?, updated_at=datetime('now') WHERE id=? AND mission_id=?`)
           .bind(built.type, built.question, built.spec_json, explanation, difficulty, objective, active, qid, missionId).run();
@@ -261,7 +230,7 @@ export const POST: APIRoute = async ({ request }) => {
       }
       return json({ applied: b.apply === true, completion: plan.completion, missions: rows, total: plan.completion + rows.reduce((t, r) => t + r.coins, 0) });
     }
-    return jsonError('entity ต้องเป็น course / level / mission / question / grant / tester / coin_plan');
+    return jsonError('entity ต้องเป็น course / level / mission / mission_status / question / import / grant / tester / coin_plan');
   } catch (err) {
     return d1ErrorResponse(err);
   }
@@ -269,7 +238,8 @@ export const POST: APIRoute = async ({ request }) => {
 
 // ลบได้เฉพาะรายการที่ยังไม่มีผู้เรียนทำ — ถ้ามีแล้วให้เปลี่ยนเป็น draft แทน (เก็บประวัติผู้เรียนไว้)
 export const DELETE: APIRoute = async ({ request }) => {
-  if (!(await requireCmsAdmin(request))) return unauthorized();
+  const admin = await requireCmsAdmin(request);
+  if (!admin) return unauthorized();
   const u = new URL(request.url);
   const entity = u.searchParams.get('entity');
   if (entity === 'question') {
@@ -280,6 +250,8 @@ export const DELETE: APIRoute = async ({ request }) => {
     const after = q.active - (q.is_active ? 1 : 0);
     const blocked = reductionBlocker(q.status, q.active, after);
     if (blocked) return jsonError(blocked, 409);
+    const guard = await guardContentEdit(env.DB, q.mission_id, u.searchParams.get('confirm_overwrite') === '1', admin.email);
+    if (!guard.ok) return json({ error: guard.error, needs_confirm: guard.needs_confirm === true }, guard.status);
     await env.DB.prepare(`DELETE FROM lms_check_questions WHERE id = ?`).bind(qid).run();
     return new Response(null, { status: 204 });
   }
